@@ -4,6 +4,7 @@ import { render } from '../../../testing/render';
 import { KataTransport } from '../../core/transport/kata-transport';
 import { MockTransport } from '../../core/transport/mock-transport';
 import { seedCatalog } from '../../lib/mock';
+import { MOCK_SINGLE_FOLDER } from '../../lib/sdlc-mock';
 import { SdlcHome } from './sdlc-home';
 import { SdlcHomeViewModel } from './sdlc-home.view-model';
 
@@ -134,7 +135,7 @@ describe('SdlcHome', () => {
   it('lists every master when there is more than one', async () => {
     const transport = new MockTransport();
     vi.spyOn(transport, 'sdlcScan').mockResolvedValue({
-      folder: 'D:/Work/acme-commerce', layout: 'workspace', repos: ['a', 'b'], master: { kind: 'many', repos: ['a', 'b'] }, master_folder: null, marker: null, marker_error: null, no_repositories: false, setup_offered: true,
+      folder: 'D:/Work/acme-commerce', layout: 'workspace', repos: ['a', 'b'], master: { kind: 'many', repos: ['a', 'b'] }, master_folder: null, marker: null, marker_error: null, no_repositories: false, setup_offered: true, add_offer: { kind: 'blocked', reason: 'many' },
     });
     const { container } = await mount(transport);
     expect(container.textContent).toContain('More than one master repo');
@@ -145,7 +146,7 @@ describe('SdlcHome', () => {
   it('says the master repo is gone when no repo holds the marker', async () => {
     const transport = new MockTransport();
     vi.spyOn(transport, 'sdlcScan').mockResolvedValue({
-      folder: 'D:/Work/acme-commerce', layout: 'workspace', repos: ['a'], master: { kind: 'none' }, master_folder: null, marker: null, marker_error: null, no_repositories: false, setup_offered: true,
+      folder: 'D:/Work/acme-commerce', layout: 'workspace', repos: ['a'], master: { kind: 'none' }, master_folder: null, marker: null, marker_error: null, no_repositories: false, setup_offered: true, add_offer: { kind: 'setup' },
     });
     const { container } = await mount(transport);
     expect(container.textContent).toContain('No master repo found');
@@ -313,5 +314,36 @@ describe('SdlcHome of a single-repo repository', () => {
     demoAt('demo=single-repo');
     const { container } = await mount();
     expect(text(container)).not.toContain('In progress on other branches');
+  });
+
+  it('crosses the seam: Add workspace lets the user select Single repo, browse, and add with that layout', async () => {
+    const transport = new MockTransport();
+    vi.spyOn(transport, 'sdlcWorkspaces').mockResolvedValue([]);
+    vi.spyOn(transport, 'catalog').mockResolvedValue([
+      ...seedCatalog,
+      { kind: 'plugin', name: 'hoshin', description: '', source: 'user', path: '', provides: [], mcp_servers: [] },
+    ]);
+    vi.spyOn(transport, 'pickDirectory').mockResolvedValue(MOCK_SINGLE_FOLDER);
+    const scan = vi.spyOn(transport, 'sdlcScan');
+    const add = vi.spyOn(transport, 'sdlcAddWorkspace');
+
+    const { container } = await mount(transport);
+    Array.from(container.querySelectorAll('button')).find((b) => b.textContent!.includes('Add workspace'))!.click();
+    await settle();
+
+    const dlg = () => document.body.querySelector('[role="dialog"]')!;
+    const dlgBtn = (label: string) =>
+      Array.from(dlg().querySelectorAll('button')).find((b) => b.textContent!.trim() === label)!;
+
+    dlgBtn('Single repo').click();
+    await settle();
+    dlgBtn('Browse…').click();
+    await settle();
+
+    expect(scan).toHaveBeenCalledWith(MOCK_SINGLE_FOLDER, 'single-repo');
+    dlgBtn('Add workspace').click();
+    await settle();
+
+    expect(add).toHaveBeenCalledWith('kata', MOCK_SINGLE_FOLDER, 'single-repo');
   });
 });

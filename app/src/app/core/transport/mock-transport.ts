@@ -6,6 +6,7 @@ import type { RunSpec } from '@bindings/RunSpec';
 import type { CatalogEntry } from '@bindings/CatalogEntry';
 import type { Preset } from '@bindings/Preset';
 import type { KataListing } from '@bindings/KataListing';
+import type { Layout } from '@bindings/Layout';
 import type { Settings } from '@bindings/Settings';
 import type { WorkspaceChoice } from '@bindings/WorkspaceChoice';
 import type { WorkspaceEntry } from '@bindings/WorkspaceEntry';
@@ -328,21 +329,34 @@ export class MockTransport extends KataTransport {
   sdlcOpenWorkspace(id: string): Promise<WorkspaceChoice> {
     try { return Promise.resolve(this.sdlc.openWorkspace(id)); } catch (e) { return Promise.reject(e); }
   }
-  sdlcAddWorkspace(name: string, folder: string): Promise<WorkspaceChoice> { return Promise.resolve(this.sdlc.addWorkspace(name, folder)); }
+  sdlcAddWorkspace(name: string, folder: string, layout?: Layout): Promise<WorkspaceChoice> { return Promise.resolve(this.sdlc.addWorkspace(name, folder, layout)); }
   sdlcRemoveWorkspace(id: string): Promise<WorkspaceChoice> { return Promise.resolve(this.sdlc.removeWorkspace(id)); }
   /** Same rule as the backend's `current_workspace`: the highest last_opened, the earliest in the list on a tie. */
   sdlcCurrentWorkspace(): Promise<string | null> {
     return Promise.resolve(this.sdlc.currentWorkspace());
   }
-  sdlcScan(folder: string): Promise<WorkspaceScan> {
+  sdlcScan(folder: string, layout?: Layout): Promise<WorkspaceScan> {
     // The first scan of the demo folder that needs setup is slow, so the "Checking workspace" steps are visible.
     if (folder === MOCK_SETUP_FOLDER && !this.setupScanned) {
       this.setupScanned = true;
-      return new Promise((ok) => setTimeout(() => ok(this.sdlc.scan(folder)), SETUP_SCAN_MS));
+      return new Promise((ok) => setTimeout(() => ok(this.sdlc.scan(folder, layout)), SETUP_SCAN_MS));
     }
     // The real scan does not fail for an ai-sdlc folder: it finds no master repository, and the migration offer comes from `sdlcMigration`.
-    if (folder === MOCK_LEGACY_FOLDER && !this.migrated) return Promise.resolve({ folder, layout: 'workspace', repos: [], master: { kind: 'none' }, master_folder: null, marker: null, marker_error: null, no_repositories: true, setup_offered: true });
-    return Promise.resolve(this.sdlc.scan(folder));
+    if (folder === MOCK_LEGACY_FOLDER && !this.migrated) {
+      return Promise.resolve({
+        folder,
+        layout: layout ?? 'workspace',
+        repos: [],
+        master: { kind: 'none' },
+        master_folder: null,
+        marker: null,
+        marker_error: null,
+        no_repositories: true,
+        setup_offered: layout !== 'single-repo',
+        add_offer: { kind: 'blocked', reason: 'No git repositories found in this folder. Pick a workspace folder or switch to Single repo.' },
+      });
+    }
+    return Promise.resolve(this.sdlc.scan(folder, layout));
   }
   sdlcContextHealth(_folder: string, _master: string, _system: string, repo: string): Promise<ContextState> { return Promise.resolve(this.sdlc.contextHealth(repo)); }
   sdlcReadContext(_master: string, _system: string, repo: string): Promise<string | null> { return Promise.resolve(this.sdlc.readContext(repo)); }

@@ -105,7 +105,7 @@ import type { WorkspaceEntry } from '@bindings/WorkspaceEntry';
 import type { WorkspaceScan } from '@bindings/WorkspaceScan';
 import { DEMO_SETUP_FOLDER, DEMO_WORKSPACE_FOLDER } from './demo';
 import { PENDING_PERMISSION, type ScriptStep } from './mock';
-import { masterPath } from './sdlc-workspace';
+import { folderName, masterPath } from './sdlc-workspace';
 
 export const MOCK_WORKSPACE_FOLDER = DEMO_WORKSPACE_FOLDER;
 /** A folder the demo can add that has repos but no committed `.hoshin.json`, so adding it runs setup. */
@@ -867,11 +867,11 @@ export class SdlcMock {
     return this.choice();
   }
 
-  addWorkspace(name: string, folder: string): WorkspaceChoice {
+  addWorkspace(name: string, folder: string, layout?: Layout): WorkspaceChoice {
     const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'workspace';
     let id = slug;
     for (let n = 2; this.workspaces.some((w) => w.id === id); n++) id = `${slug}-${n}`;
-    this.workspaces.push({ id, name, folder, last_opened: this.stamp(id), layout: 'workspace' });
+    this.workspaces.push({ id, name, folder, last_opened: this.stamp(id), layout: layout ?? 'workspace' });
     return this.choice();
   }
 
@@ -880,16 +880,61 @@ export class SdlcMock {
     return this.choice();
   }
 
-  scan(folder: string): WorkspaceScan {
+  scan(folder: string, layout?: Layout): WorkspaceScan {
     if (folder === MOCK_SINGLE_FOLDER) {
+      if (layout === 'workspace') {
+        return {
+          folder,
+          layout: 'workspace',
+          repos: [],
+          master: { kind: 'none' },
+          master_folder: null,
+          marker: null,
+          marker_error: null,
+          no_repositories: true,
+          setup_offered: true,
+          add_offer: { kind: 'blocked', reason: 'No git repositories found in this folder. Pick a workspace folder or switch to Single repo.' },
+        };
+      }
       return {
         folder,
         layout: 'single-repo',
         repos: [],
         master: { kind: 'one', repo: MOCK_SINGLE_SYSTEM, committed: true },
         master_folder: folder,
-        marker: { version: 2, systems: { [MOCK_SINGLE_SYSTEM]: { repos: [] } } },
-        marker_error: null, no_repositories: false, setup_offered: false,
+        marker: { version: 1, systems: { [MOCK_SINGLE_SYSTEM]: { repos: [] } } },
+        marker_error: null,
+        no_repositories: false,
+        setup_offered: false,
+        add_offer: { kind: 'add' },
+      };
+    }
+    if (layout === 'single-repo') {
+      if (folder === MOCK_SETUP_FOLDER) {
+        return {
+          folder,
+          layout: 'single-repo',
+          repos: [],
+          master: { kind: 'none' },
+          master_folder: null,
+          marker: null,
+          marker_error: null,
+          no_repositories: true,
+          setup_offered: false,
+          add_offer: { kind: 'blocked', reason: 'This folder is not a git repository. Pick a git repository or switch to Multiple repos.' },
+        };
+      }
+      return {
+        folder,
+        layout: 'single-repo',
+        repos: [],
+        master: { kind: 'one', repo: folderName(folder), committed: false },
+        master_folder: folder,
+        marker: null,
+        marker_error: null,
+        no_repositories: false,
+        setup_offered: false,
+        add_offer: { kind: 'blocked', reason: 'This repository is not set up yet: there is no committed .hoshin.json. Run the hoshin setup skill in this repository first.' },
       };
     }
     if (folder === MOCK_SETUP_FOLDER) {
@@ -900,7 +945,10 @@ export class SdlcMock {
         master: { kind: 'one', repo: 'billing-intent', committed: true },
         master_folder: masterPath(folder, 'billing-intent'),
         marker: this.setupDone ? { version: 1, systems: { billing: { repos: MOCK_SETUP_REPOS } } } : null,
-        marker_error: null, no_repositories: false, setup_offered: true,
+        marker_error: null,
+        no_repositories: false,
+        setup_offered: true,
+        add_offer: this.setupDone ? { kind: 'add' } : { kind: 'setup' },
       };
     }
     return {
@@ -910,7 +958,10 @@ export class SdlcMock {
       master: { kind: 'one', repo: MOCK_MASTER, committed: true },
       master_folder: masterPath(folder, MOCK_MASTER),
       marker: { version: 1, systems: { [MOCK_SYSTEM]: { repos: MOCK_REPOS }, ...(this.demo === 'finished-many' || this.threeSystems() ? { [MOCK_SECOND_SYSTEM]: { repos: ['commerce-core'] } } : {}), ...(this.threeSystems() ? { [MOCK_THIRD_SYSTEM]: { repos: ['commerce-core'] } } : {}) } },
-      marker_error: null, no_repositories: false, setup_offered: true,
+      marker_error: null,
+      no_repositories: false,
+      setup_offered: true,
+      add_offer: { kind: 'add' },
     };
   }
 

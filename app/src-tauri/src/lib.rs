@@ -769,9 +769,40 @@ async fn sdlc_open_workspace(id: String) -> Result<sdlc::store::WorkspaceChoice,
 fn sdlc_add_workspace(
     name: String,
     folder: String,
+    layout: Option<sdlc::layout::Layout>,
 ) -> Result<sdlc::store::WorkspaceChoice, String> {
-    let (root, layout) = resolve_added(state_inputs(&folder).0.as_ref(), &folder)?;
+    let (root, layout) = add_target(
+        layout
+            .is_none()
+            .then(|| state_inputs(&folder).0)
+            .flatten()
+            .as_ref(),
+        &folder,
+        layout,
+    )?;
     sdlc::store::add_workspace(&name, &root, layout, now_secs()).map_err(|e| e.to_string())
+}
+
+/// The folder and layout to save when adding `folder`. When the engineer chose a layout, `folder`
+/// is validated directly with `scan_as(folder, layout)` and saved verbatim only when ready (`AddOffer::Add`);
+/// the directory tree is never walked.
+fn add_target(
+    program: Option<&sdlc::hoshin::Program>,
+    folder: &str,
+    chosen: Option<sdlc::layout::Layout>,
+) -> Result<(String, Option<sdlc::layout::Layout>), String> {
+    if let Some(layout) = chosen {
+        let scan =
+            sdlc::workspace::scan_as(Path::new(folder), layout).map_err(|e| e.to_string())?;
+        return match scan.add_offer {
+            sdlc::workspace::AddOffer::Add => Ok((folder.to_string(), Some(layout))),
+            sdlc::workspace::AddOffer::Setup => {
+                Err("This workspace is not set up yet: there is no committed .hoshin.json.".into())
+            }
+            sdlc::workspace::AddOffer::Blocked { reason } => Err(reason),
+        };
+    }
+    resolve_added(program, folder)
 }
 
 /// The folder to save for an added `folder` and its layout: the program's root for it. Without a program
@@ -796,19 +827,37 @@ async fn sdlc_remove_workspace(id: String) -> Result<sdlc::store::WorkspaceChoic
     sdlc::store::remove_workspace(&id).map_err(|e| e.to_string())
 }
 
-#[tauri::command(async)]
-fn sdlc_scan(folder: String) -> Result<sdlc::workspace::WorkspaceScan, String> {
-    // Ask the program first. A single-repo repository scans as itself; everything else, including a
-    // refusal or a mode that is not ready, scans the folder as before, so the home shows its setup state.
-    let (program, _) = state_inputs(&folder);
+/// Scan `folder` using the resolved `layout` when known, falling back to asking `program` only when none is known.
+fn scan_folder(
+    folder: &Path,
+    layout: Option<sdlc::layout::Layout>,
+    program: Option<&sdlc::hoshin::Program>,
+) -> Result<sdlc::workspace::WorkspaceScan, String> {
+    if let Some(layout) = layout {
+        return sdlc::workspace::scan_as(folder, layout).map_err(|e| e.to_string());
+    }
     if let Some(program) = program {
-        if let Ok(opened) = sdlc::layout::open(&program, Path::new(&folder)) {
+        if let Ok(opened) = sdlc::layout::open(program, folder) {
             if opened.layout == sdlc::layout::Layout::SingleRepo {
                 return Ok(sdlc::workspace::scan_single_repo(&opened.root));
             }
         }
     }
-    sdlc::workspace::scan(Path::new(&folder)).map_err(|e| e.to_string())
+    sdlc::workspace::scan(folder).map_err(|e| e.to_string())
+}
+
+#[tauri::command(async)]
+fn sdlc_scan(
+    folder: String,
+    layout: Option<sdlc::layout::Layout>,
+) -> Result<sdlc::workspace::WorkspaceScan, String> {
+    let path = Path::new(&folder);
+    let known = layout.or_else(|| sdlc::store::saved_entry(path).and_then(|w| w.layout));
+    if known.is_some() {
+        return scan_folder(path, known, None);
+    }
+    let (program, _) = state_inputs(&folder);
+    scan_folder(path, None, program.as_ref())
 }
 
 #[tauri::command(async)]
@@ -2863,6 +2912,166 @@ mod tests {
         let (root, layout) = resolve_added(Some(&program), app.to_str().unwrap()).unwrap();
         assert_eq!(Path::new(&root), repo);
         assert_eq!(layout, Some(sdlc::layout::Layout::SingleRepo));
+    }
+
+    #[allow(clippy::disallowed_methods)]
+    fn test_git(dir: &Path, args: &[&str]) {
+        let out = std::process::Command::new("git")
+            .arg("-C")
+            .arg(dir)
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "git {args:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+
+    fn init_committed_repo(dir: &Path, marker: Option<&str>) {
+        std::fs::create_dir_all(dir).unwrap();
+        test_git(dir, &["init", "-q", "-b", "main"]);
+        test_git(dir, &["config", "user.name", "Test"]);
+        test_git(dir, &["config", "user.email", "test@example.com"]);
+        test_git(dir, &["config", "commit.gpgsign", "false"]);
+        std::fs::write(dir.join("README.md"), "init\n").unwrap();
+        if let Some(json) = marker {
+            std::fs::write(dir.join(".hoshin.json"), json).unwrap();
+        }
+        test_git(dir, &["add", "-A"]);
+        test_git(dir, &["commit", "-q", "-m", "init"]);
+    }
+
+    #[test]
+    fn explicit_layout_validates_and_saves_the_chosen_folder_without_consulting_the_program() {
+        let tmp = tempfile::tempdir().unwrap();
+        let other = tmp.path().join("other-workspace");
+        std::fs::create_dir_all(&other).unwrap();
+        let plugin = tmp.path().join("plugin");
+        std::fs::create_dir_all(plugin.join("tools")).unwrap();
+        // A program that would redirect to `other` if it were ever consulted.
+        let answer = serde_json::json!({
+            "master": other,
+            "workspace": tmp.path(),
+            "layout": "single-repo",
+        });
+        std::fs::write(
+            plugin.join("tools").join("hoshin.ts"),
+            format!("console.log(JSON.stringify({answer}));\n"),
+        )
+        .unwrap();
+        let program = sdlc::hoshin::Program::locate(&plugin);
+
+        // Valid multi-repo workspace.
+        let ws = tmp.path().join("my-ws");
+        init_committed_repo(
+            &ws.join("hub"),
+            Some(r#"{"version":1,"systems":{"app":{"repos":["svc"]}}}"#),
+        );
+        let (root, layout) = add_target(
+            Some(&program),
+            ws.to_str().unwrap(),
+            Some(sdlc::layout::Layout::Workspace),
+        )
+        .unwrap();
+        assert_eq!(Path::new(&root), ws);
+        assert_eq!(layout, Some(sdlc::layout::Layout::Workspace));
+
+        // Valid single-repo repository.
+        let single = tmp.path().join("my-single");
+        init_committed_repo(
+            &single,
+            Some(r#"{"version":1,"layout":"single-repo","systems":{"kata":{"apps":{"app":"."}}}}"#),
+        );
+        let (root, layout) = add_target(
+            Some(&program),
+            single.to_str().unwrap(),
+            Some(sdlc::layout::Layout::SingleRepo),
+        )
+        .unwrap();
+        assert_eq!(Path::new(&root), single);
+        assert_eq!(layout, Some(sdlc::layout::Layout::SingleRepo));
+
+        // Plain folder, repo subfolder, workspace master as single-repo, and un-set-up workspace are all refused.
+        let plain = tmp.path().join("plain");
+        std::fs::create_dir_all(&plain).unwrap();
+        let sub = single.join("sub");
+        std::fs::create_dir_all(&sub).unwrap();
+        let unset = tmp.path().join("unset-ws");
+        init_committed_repo(&unset.join("svc"), None);
+
+        assert!(add_target(
+            Some(&program),
+            plain.to_str().unwrap(),
+            Some(sdlc::layout::Layout::SingleRepo),
+        )
+        .is_err());
+        assert!(add_target(
+            Some(&program),
+            sub.to_str().unwrap(),
+            Some(sdlc::layout::Layout::SingleRepo),
+        )
+        .is_err());
+        assert!(add_target(
+            Some(&program),
+            ws.join("hub").to_str().unwrap(),
+            Some(sdlc::layout::Layout::SingleRepo),
+        )
+        .is_err());
+        assert!(add_target(
+            Some(&program),
+            unset.to_str().unwrap(),
+            Some(sdlc::layout::Layout::Workspace),
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn scan_folder_with_explicit_layout_never_walks_to_another_workspace_in_the_tree() {
+        let tmp = tempfile::tempdir().unwrap();
+        let other = tmp.path().join("other-single-repo");
+        let chosen = tmp.path().join("new-workspace");
+        std::fs::create_dir_all(&other).unwrap();
+        std::fs::create_dir_all(&chosen).unwrap();
+        // Put a git repo inside `chosen` without a marker so multi-repo scan sees it as un-set-up.
+        std::fs::create_dir_all(chosen.join("svc").join(".git")).unwrap();
+
+        let plugin = tmp.path().join("plugin");
+        std::fs::create_dir_all(plugin.join("tools")).unwrap();
+        let answer = serde_json::json!({
+            "master": other,
+            "workspace": tmp.path(),
+            "layout": "single-repo",
+        });
+        std::fs::write(
+            plugin.join("tools").join("hoshin.ts"),
+            format!("console.log(JSON.stringify({answer}));\n"),
+        )
+        .unwrap();
+        let program = sdlc::hoshin::Program::locate(&plugin);
+
+        let as_ws = scan_folder(
+            &chosen,
+            Some(sdlc::layout::Layout::Workspace),
+            Some(&program),
+        )
+        .unwrap();
+        assert_eq!(as_ws.layout, sdlc::layout::Layout::Workspace);
+        assert_eq!(Path::new(&as_ws.folder), chosen);
+        assert_eq!(as_ws.repos, vec!["svc"]);
+        assert_eq!(as_ws.master, sdlc::workspace::MasterState::None);
+
+        let as_single = scan_folder(
+            &chosen,
+            Some(sdlc::layout::Layout::SingleRepo),
+            Some(&program),
+        )
+        .unwrap();
+        assert_eq!(as_single.layout, sdlc::layout::Layout::SingleRepo);
+        assert_eq!(Path::new(&as_single.folder), chosen);
+        assert!(as_single.no_repositories);
+        assert_eq!(as_single.master, sdlc::workspace::MasterState::None);
     }
 
     #[test]

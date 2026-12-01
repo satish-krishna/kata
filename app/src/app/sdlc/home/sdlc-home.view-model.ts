@@ -10,6 +10,7 @@ import type { HomeRow } from '@bindings/HomeRow';
 import type { Refresh } from '@bindings/Refresh';
 import type { ContextState } from '@bindings/ContextState';
 import type { InstructionsState } from '@bindings/InstructionsState';
+import type { Layout } from '@bindings/Layout';
 import type { Readiness } from '@bindings/Readiness';
 import type { Settings } from '@bindings/Settings';
 import type { WorkspaceChoice } from '@bindings/WorkspaceChoice';
@@ -241,7 +242,13 @@ export class SdlcHomeViewModel {
   readonly settings = computed<Settings | null>(() => this.modes.settings());
 
   // --- dialogs
+  readonly addOpen = signal(false);
+  readonly addLayout = signal<Layout>('workspace');
+  readonly addFolder = signal<string | null>(null);
+  readonly addScanning = signal(false);
+  readonly addScanError = signal<string | null>(null);
   readonly candidate = signal<WorkspaceCandidate | null>(null);
+  private addScanSeq = 0;
 
   // --- migrating an ai-sdlc workspace
   /** The backend's offer for the current folder (the program's dry run, and whether it takes the whole page), whatever the scan found; null when there is none. */
@@ -548,103 +555,116 @@ export class SdlcHomeViewModel {
 
   async addWorkspace(picked: string | null = null): Promise<void> {
     if (this.refuseWhileLocked()) return;
-    let folder: string | null = picked;
+    if (picked !== null) {
+      const existing = this.workspaces().find((w) => sameFolder(w.folder, picked));
+      if (existing) {
+        this.toasts.info('That folder is already in the list.');
+        await this.selectWorkspace(existing.id);
+        return;
+      }
+    }
+    this.addScanSeq++;
+    this.addLayout.set('workspace');
+    this.addFolder.set(null);
+    this.candidate.set(null);
+    this.addScanError.set(null);
+    this.addScanning.set(false);
+    this.addOpen.set(true);
+    if (picked !== null) await this.scanCandidate(picked, 'workspace');
+  }
+
+  async pickAddFolder(): Promise<void> {
+    if (!this.addOpen() || this.addScanning()) return;
+    const seq = this.addScanSeq;
+    let folder: string | null;
     try {
-      folder ??= await this.transport.pickDirectory();
+      folder = await this.transport.pickDirectory();
     } catch (e) {
+      if (seq !== this.addScanSeq || !this.addOpen()) return;
       this.toasts.error(`Could not open the folder picker: ${message(e)}`);
       return;
     }
-    if (!folder) return;
-    const dir = folder;
-    const existing = this.workspaces().find((w) => sameFolder(w.folder, dir));
+    if (seq !== this.addScanSeq || !this.addOpen() || !folder) return;
+    const existing = this.workspaces().find((w) => sameFolder(w.folder, folder));
     if (existing) {
+      this.cancelAddWorkspace();
       this.toasts.info('That folder is already in the list.');
       await this.selectWorkspace(existing.id);
       return;
     }
+    await this.scanCandidate(folder, this.addLayout());
+  }
 
-    const found: { scan: WorkspaceScan | null; contexts: Record<string, ContextState> } = { scan: null, contexts: {} };
-    const outcome = await this.lock.runSteps('Checking workspace', [
-      {
-        label: 'Scan folder for repos',
-        run: async () => {
-          found.scan = await this.transport.sdlcScan(dir);
-          return plural(found.scan.repos.length, 'repo', 'repos');
-        },
-      },
-      {
-        label: 'Find master repo',
-        run: async () => {
-          const m = found.scan?.master;
-          return m?.kind === 'one' ? m.repo : m?.kind === 'many' ? `${m.repos.length} candidates` : 'none';
-        },
-      },
-      {
-        label: 'Read .hoshin.json',
-        run: async () => {
-          const s = found.scan;
-          if (s?.marker) return plural(Object.keys(s.marker.systems).length, 'system', 'systems');
-          return s?.marker_error ?? 'not committed';
-        },
-      },
-      {
-        label: 'Check context staleness',
-        run: async () => {
-          if (!found.scan || !isSetUp(found.scan)) return 'skipped';
-          found.contexts = await this.readContexts(dir, found.scan);
-          return plural(Object.keys(found.contexts).length, 'repo', 'repos');
-        },
-      },
-      {
-        label: 'List changes',
-        run: async () => {
-          if (!found.scan || !isSetUp(found.scan)) return 'skipped';
-          return plural((await this.readViews(dir, found.scan)).systems.flatMap((v) => v.changes).length, 'change', 'changes');
-        },
-      },
-    ]);
-    let scan = found.scan as WorkspaceScan | null;
-    if (outcome === 'cancelled') {
-      this.toasts.info('Workspace check cancelled. Nothing was added.');
-      return;
-    }
-    if (outcome !== 'done' || scan === null) return;
+  async setAddLayout(layout: Layout): Promise<void> {
+    if (!this.addOpen() || this.addScanning() || layout === this.addLayout()) return;
+    this.addLayout.set(layout);
+    const folder = this.addFolder();
+    if (folder !== null) await this.scanCandidate(folder, layout);
+  }
 
-    const name = folderName(dir);
-    if (scan.no_repositories || scan.master.kind === 'many') {
-      this.candidate.set({ folder: dir, name, scan, contexts: {} });
+  private async scanCandidate(dir: string, layout: Layout): Promise<void> {
+    const seq = ++this.addScanSeq;
+    this.addFolder.set(dir);
+    this.candidate.set(null);
+    this.addScanError.set(null);
+    this.addScanning.set(true);
+    try {
+      const scan = await this.transport.sdlcScan(dir, layout);
+      if (seq !== this.addScanSeq || !this.addOpen()) return;
+      const contexts = scan.add_offer.kind === 'add' ? await this.readContexts(dir, scan) : {};
+      if (seq !== this.addScanSeq || !this.addOpen()) return;
+      this.candidate.set({ folder: dir, name: folderName(dir), scan, contexts });
+    } catch (e) {
+      if (seq !== this.addScanSeq || !this.addOpen()) return;
+      this.addScanError.set(message(e));
+    } finally {
+      if (seq === this.addScanSeq) this.addScanning.set(false);
+    }
+  }
+
+  async setupAddWorkspace(): Promise<void> {
+    const c = this.candidate();
+    const layout = this.addLayout();
+    if (!c || c.scan.add_offer.kind !== 'setup') return;
+    this.cancelAddWorkspace();
+    const ran = await this.runSetup(c.folder, c.scan, layout);
+    if (ran === null) {
+      // Restore the dialog with the folder and layout unless the leftover dialog took focus.
+      if (this.leftovers() === null) {
+        this.addLayout.set(layout);
+        this.addFolder.set(c.folder);
+        this.addScanError.set(null);
+        this.addScanning.set(false);
+        this.candidate.set(c);
+        this.addOpen.set(true);
+      }
       return;
     }
-    if (scan.marker_error !== null) {
-      this.toasts.error(`.hoshin.json could not be read: ${scan.marker_error}`);
+    let contexts: Record<string, ContextState>;
+    try {
+      contexts = await this.readContexts(c.folder, ran);
+    } catch (e) {
+      this.toasts.error(`Could not read the context health: ${message(e)}`);
       return;
     }
-    let contexts = found.contexts;
-    if (!isSetUp(scan)) {
-      if (!scan.setup_offered) {
-        this.candidate.set({ folder: dir, name, scan, contexts: {} });
-        return;
-      }
-      const ran = await this.runSetup(dir, scan);
-      if (ran === null) return;
-      scan = ran;
-      try {
-        contexts = await this.readContexts(dir, scan);
-      } catch (e) {
-        this.toasts.error(`Could not read the context health: ${message(e)}`);
-        return;
-      }
+    if (masterRepo(ran) === null) {
+      this.toasts.error('Setup finished, but no master repo was found.');
+      return;
     }
-    if (masterRepo(scan) === null) return;
-    this.candidate.set({ folder: dir, name, scan, contexts });
+    this.addLayout.set(layout);
+    this.addFolder.set(c.folder);
+    this.addScanError.set(null);
+    this.addScanning.set(false);
+    this.candidate.set({ folder: c.folder, name: c.name, scan: ran, contexts });
+    this.addOpen.set(true);
   }
 
   async confirmAddWorkspace(): Promise<void> {
     const c = this.candidate();
-    this.candidate.set(null);
-    if (!c || !isSetUp(c.scan)) return;
-    const choice = await this.change(() => this.transport.sdlcAddWorkspace(c.name, c.folder));
+    const layout = this.addLayout();
+    this.cancelAddWorkspace();
+    if (!c || c.scan.add_offer.kind !== 'add') return;
+    const choice = await this.change(() => this.transport.sdlcAddWorkspace(c.name, c.folder, layout));
     if (choice === null) return;
     this.adopt(choice);
     this.clearDetail();
@@ -653,6 +673,11 @@ export class SdlcHomeViewModel {
   }
 
   cancelAddWorkspace(): void {
+    this.addScanSeq++;
+    this.addOpen.set(false);
+    this.addScanning.set(false);
+    this.addScanError.set(null);
+    this.addFolder.set(null);
     this.candidate.set(null);
   }
 
@@ -1089,7 +1114,7 @@ export class SdlcHomeViewModel {
   }
 
   /** Run first-time setup for a folder. Returns the rescanned workspace, or null when it did not end set up. */
-  private async runSetup(folder: string, scan: WorkspaceScan): Promise<WorkspaceScan | null> {
+  private async runSetup(folder: string, scan: WorkspaceScan, layout: Layout): Promise<WorkspaceScan | null> {
     const repo = masterRepo(scan);
     const master = scan.master_folder;
     if (master && repo && !(await this.onBase(master, repo))) return null;
@@ -1107,7 +1132,7 @@ export class SdlcHomeViewModel {
     if (out.state !== 'success') return null;
     let after: WorkspaceScan;
     try {
-      after = await this.transport.sdlcScan(folder);
+      after = await this.transport.sdlcScan(folder, layout);
     } catch (e) {
       this.toasts.error(`Could not rescan ${folder}: ${message(e)}`);
       return null;
