@@ -13,6 +13,7 @@ const SCAN: WorkspaceScan = {
   marker: { version: 1, systems: { commerce: { repos: ['customer-portal', 'billing-api'] } } },
   master_folder: null,
   marker_error: null, no_repositories: false, setup_offered: true,
+  add_offer: { kind: 'add' },
 };
 const candidate = (scan: Partial<WorkspaceScan> = {}): WorkspaceCandidate => ({
   folder: 'D:/Work/acme-commerce',
@@ -88,7 +89,12 @@ describe('AddWorkspaceDialog', () => {
   });
 
   it('says so and offers no Add when a multi-repo folder has no git repos', async () => {
-    await render(AddWorkspaceDialog, inputs({ candidate: candidate({ repos: [], no_repositories: true, master: { kind: 'none' }, marker: null }) }));
+    await render(AddWorkspaceDialog, inputs({
+      candidate: candidate({
+        repos: [], no_repositories: true, master: { kind: 'none' }, marker: null,
+        add_offer: { kind: 'blocked', reason: 'No git repositories found in this folder. Pick a workspace folder or switch to Single repo.' },
+      }),
+    }));
     await settle();
     expect(text()).toContain('No git repositories found');
     expect(button('Add workspace')).toBeUndefined();
@@ -98,7 +104,10 @@ describe('AddWorkspaceDialog', () => {
   it('says the folder is not a git repository when single-repo scan finds none', async () => {
     await render(AddWorkspaceDialog, inputs({
       layout: 'single-repo',
-      candidate: candidate({ layout: 'single-repo', repos: [], no_repositories: true, setup_offered: false, master: { kind: 'none' }, marker: null }),
+      candidate: candidate({
+        layout: 'single-repo', repos: [], no_repositories: true, setup_offered: false, master: { kind: 'none' }, marker: null,
+        add_offer: { kind: 'blocked', reason: 'This folder is not a git repository. Pick a git repository or switch to Multiple repos.' },
+      }),
     }));
     await settle();
     expect(text()).toContain('This folder is not a git repository');
@@ -115,6 +124,7 @@ describe('AddWorkspaceDialog', () => {
         setup_offered: false,
         master: { kind: 'one', repo: 'kata', committed: true },
         marker: { version: 1, systems: { kata: { repos: ['kata'] } } },
+        add_offer: { kind: 'add' },
       }),
     }));
     await settle();
@@ -125,7 +135,7 @@ describe('AddWorkspaceDialog', () => {
 
   it('offers Run setup for an un-set-up multi-repo folder and emits setup when clicked', async () => {
     const { fixture } = await render(AddWorkspaceDialog, inputs({
-      candidate: candidate({ master: { kind: 'none' }, marker: null, setup_offered: true }),
+      candidate: candidate({ master: { kind: 'none' }, marker: null, setup_offered: true, add_offer: { kind: 'setup' } }),
     }));
     await settle();
     let setups = 0;
@@ -139,7 +149,11 @@ describe('AddWorkspaceDialog', () => {
   it('does not offer Run setup for an un-set-up single-repo folder', async () => {
     await render(AddWorkspaceDialog, inputs({
       layout: 'single-repo',
-      candidate: candidate({ layout: 'single-repo', repos: [], no_repositories: false, setup_offered: false, master: { kind: 'none' }, marker: null }),
+      candidate: candidate({
+        layout: 'single-repo', repos: [], no_repositories: false, setup_offered: false,
+        master: { kind: 'one', repo: 'kata', committed: false }, marker: null,
+        add_offer: { kind: 'blocked', reason: 'This repository is not set up yet: there is no committed .hoshin.json. Run the hoshin setup skill in this repository first.' },
+      }),
     }));
     await settle();
     expect(text()).toContain('Run the hoshin setup skill');
@@ -147,9 +161,10 @@ describe('AddWorkspaceDialog', () => {
     expect(button('Add workspace')).toBeUndefined();
   });
 
-  it('shows marker_error inside the dialog and withholds Add and Setup', async () => {
+  it('shows blocked marker_error inside the dialog and withholds Add and Setup', async () => {
+    const reason = 'kata/.hoshin.json is configured for a single-repo layout, not a multi-repo workspace.';
     await render(AddWorkspaceDialog, inputs({
-      candidate: candidate({ marker: null, marker_error: 'kata/.hoshin.json is configured for a single-repo layout, not a multi-repo workspace.' }),
+      candidate: candidate({ marker: null, marker_error: reason, add_offer: { kind: 'blocked', reason } }),
     }));
     await settle();
     expect(text()).toContain('configured for a single-repo layout');
@@ -157,7 +172,7 @@ describe('AddWorkspaceDialog', () => {
     expect(button('Run setup')).toBeUndefined();
   });
 
-  it('shows scanning status and scanError inside the dialog', async () => {
+  it('shows scanning status inside the dialog', async () => {
     await render(AddWorkspaceDialog, inputs({ candidate: null, scanning: true }));
     await settle();
     expect(text()).toContain('Checking folder');
@@ -165,7 +180,12 @@ describe('AddWorkspaceDialog', () => {
   });
 
   it('lists every marker when more than one repo holds .hoshin.json and offers no Add', async () => {
-    await render(AddWorkspaceDialog, inputs({ candidate: candidate({ master: { kind: 'many', repos: ['intent-a', 'intent-b'] } }) }));
+    await render(AddWorkspaceDialog, inputs({
+      candidate: candidate({
+        master: { kind: 'many', repos: ['intent-a', 'intent-b'] },
+        add_offer: { kind: 'blocked', reason: 'A workspace has exactly one .hoshin.json. Found it in: intent-a, intent-b.' },
+      }),
+    }));
     await settle();
     const t = text();
     expect(t).toContain('exactly one');

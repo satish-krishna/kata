@@ -342,7 +342,20 @@ export class MockTransport extends KataTransport {
       return new Promise((ok) => setTimeout(() => ok(this.sdlc.scan(folder, layout)), SETUP_SCAN_MS));
     }
     // The real scan does not fail for an ai-sdlc folder: it finds no master repository, and the migration offer comes from `sdlcMigration`.
-    if (folder === MOCK_LEGACY_FOLDER && !this.migrated) return Promise.resolve({ folder, layout: layout ?? 'workspace', repos: [], master: { kind: 'none' }, master_folder: null, marker: null, marker_error: null, no_repositories: true, setup_offered: layout !== 'single-repo' });
+    if (folder === MOCK_LEGACY_FOLDER && !this.migrated) {
+      return Promise.resolve({
+        folder,
+        layout: layout ?? 'workspace',
+        repos: [],
+        master: { kind: 'none' },
+        master_folder: null,
+        marker: null,
+        marker_error: null,
+        no_repositories: true,
+        setup_offered: layout !== 'single-repo',
+        add_offer: { kind: 'blocked', reason: 'No git repositories found in this folder. Pick a workspace folder or switch to Single repo.' },
+      });
+    }
     return Promise.resolve(this.sdlc.scan(folder, layout));
   }
   sdlcContextHealth(_folder: string, _master: string, _system: string, repo: string): Promise<ContextState> { return Promise.resolve(this.sdlc.contextHealth(repo)); }

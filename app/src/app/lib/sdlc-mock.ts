@@ -881,26 +881,60 @@ export class SdlcMock {
   }
 
   scan(folder: string, layout?: Layout): WorkspaceScan {
-    if (layout === 'single-repo' || (layout === undefined && folder === MOCK_SINGLE_FOLDER)) {
+    if (folder === MOCK_SINGLE_FOLDER) {
+      if (layout === 'workspace') {
+        return {
+          folder,
+          layout: 'workspace',
+          repos: [],
+          master: { kind: 'none' },
+          master_folder: null,
+          marker: null,
+          marker_error: null,
+          no_repositories: true,
+          setup_offered: true,
+          add_offer: { kind: 'blocked', reason: 'No git repositories found in this folder. Pick a workspace folder or switch to Single repo.' },
+        };
+      }
       return {
         folder,
         layout: 'single-repo',
         repos: [],
-        master: { kind: 'one', repo: folder === MOCK_SINGLE_FOLDER ? MOCK_SINGLE_SYSTEM : folderName(folder), committed: true },
+        master: { kind: 'one', repo: MOCK_SINGLE_SYSTEM, committed: true },
         master_folder: folder,
-        marker: { version: 1, systems: { [folder === MOCK_SINGLE_FOLDER ? MOCK_SINGLE_SYSTEM : folderName(folder)]: { repos: [] } } },
-        marker_error: null, no_repositories: false, setup_offered: false,
+        marker: { version: 1, systems: { [MOCK_SINGLE_SYSTEM]: { repos: [] } } },
+        marker_error: null,
+        no_repositories: false,
+        setup_offered: false,
+        add_offer: { kind: 'add' },
       };
     }
-    if (layout === 'workspace' && folder === MOCK_SINGLE_FOLDER) {
+    if (layout === 'single-repo') {
+      if (folder === MOCK_SETUP_FOLDER) {
+        return {
+          folder,
+          layout: 'single-repo',
+          repos: [],
+          master: { kind: 'none' },
+          master_folder: null,
+          marker: null,
+          marker_error: null,
+          no_repositories: true,
+          setup_offered: false,
+          add_offer: { kind: 'blocked', reason: 'This folder is not a git repository. Pick a git repository or switch to Multiple repos.' },
+        };
+      }
       return {
         folder,
-        layout: 'workspace',
+        layout: 'single-repo',
         repos: [],
-        master: { kind: 'none' },
-        master_folder: null,
+        master: { kind: 'one', repo: folderName(folder), committed: false },
+        master_folder: folder,
         marker: null,
-        marker_error: null, no_repositories: true, setup_offered: true,
+        marker_error: null,
+        no_repositories: false,
+        setup_offered: false,
+        add_offer: { kind: 'blocked', reason: 'This repository is not set up yet: there is no committed .hoshin.json. Run the hoshin setup skill in this repository first.' },
       };
     }
     if (folder === MOCK_SETUP_FOLDER) {
@@ -911,7 +945,10 @@ export class SdlcMock {
         master: { kind: 'one', repo: 'billing-intent', committed: true },
         master_folder: masterPath(folder, 'billing-intent'),
         marker: this.setupDone ? { version: 1, systems: { billing: { repos: MOCK_SETUP_REPOS } } } : null,
-        marker_error: null, no_repositories: false, setup_offered: true,
+        marker_error: null,
+        no_repositories: false,
+        setup_offered: true,
+        add_offer: this.setupDone ? { kind: 'add' } : { kind: 'setup' },
       };
     }
     return {
@@ -921,7 +958,10 @@ export class SdlcMock {
       master: { kind: 'one', repo: MOCK_MASTER, committed: true },
       master_folder: masterPath(folder, MOCK_MASTER),
       marker: { version: 1, systems: { [MOCK_SYSTEM]: { repos: MOCK_REPOS }, ...(this.demo === 'finished-many' || this.threeSystems() ? { [MOCK_SECOND_SYSTEM]: { repos: ['commerce-core'] } } : {}), ...(this.threeSystems() ? { [MOCK_THIRD_SYSTEM]: { repos: ['commerce-core'] } } : {}) } },
-      marker_error: null, no_repositories: false, setup_offered: true,
+      marker_error: null,
+      no_repositories: false,
+      setup_offered: true,
+      add_offer: { kind: 'add' },
     };
   }
 

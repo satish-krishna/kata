@@ -9,7 +9,6 @@ import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import {
   contextLabel,
-  isSetUp,
   repoRows,
   systemNames,
   type RepoRole,
@@ -55,38 +54,21 @@ export class AddWorkspaceDialog {
       : 'A folder holding one master repo and the product repos beside it.',
   );
 
-  protected readonly ready = computed(() => {
-    const c = this.candidate();
-    return c !== null && isSetUp(c.scan);
-  });
   protected readonly masters = computed(() => {
     const m = this.candidate()?.scan.master;
     return m?.kind === 'many' ? m.repos : [];
   });
   protected readonly canAdd = computed(() => {
     const c = this.candidate();
-    return (
-      !this.scanning() &&
-      this.scanError() === null &&
-      c !== null &&
-      !c.scan.no_repositories &&
-      c.scan.marker_error === null &&
-      this.masters().length <= 1 &&
-      this.ready()
-    );
+    return !this.scanning() && this.scanError() === null && c?.scan.add_offer.kind === 'add';
   });
   protected readonly canSetup = computed(() => {
     const c = this.candidate();
-    return (
-      !this.scanning() &&
-      this.scanError() === null &&
-      c !== null &&
-      !c.scan.no_repositories &&
-      c.scan.marker_error === null &&
-      this.masters().length <= 1 &&
-      !this.ready() &&
-      c.scan.setup_offered
-    );
+    return !this.scanning() && this.scanError() === null && c?.scan.add_offer.kind === 'setup';
+  });
+  protected readonly blockedReason = computed(() => {
+    const offer = this.candidate()?.scan.add_offer;
+    return offer?.kind === 'blocked' ? offer.reason : null;
   });
   protected readonly systems = computed(() => {
     const c = this.candidate();

@@ -31,27 +31,17 @@
       } @else if (scanError(); as err) {
         <p class="k-left__warn" role="alert">{{ err }}</p>
       } @else if (candidate(); as c) {
-        @if (c.scan.no_repositories) {
-          @if (layout() === 'single-repo') {
-            <p class="k-left__warn">This folder is not a git repository. Pick a git repository or switch to Multiple repos.</p>
-          } @else {
-            <p class="k-left__warn">No git repositories found in this folder. Pick a workspace folder or switch to Single repo.</p>
-          }
-        } @else if (c.scan.marker_error; as err) {
-          <p class="k-left__warn" role="alert">{{ err }}</p>
-        } @else if (masters().length > 1) {
+        @if (masters().length > 1) {
           <p class="k-left__warn">A workspace has exactly one .hoshin.json. Found it in:</p>
           <ul class="k-left__list">
             @for (m of masters(); track m) {
               <li class="k-mono">{{ m }}</li>
             }
           </ul>
-        } @else if (!ready()) {
-          @if (canSetup()) {
-            <p class="k-left__warn">This workspace is not set up yet: there is no committed .hoshin.json.</p>
-          } @else {
-            <p class="k-left__warn">This repository is not set up yet: there is no committed .hoshin.json. Run the hoshin setup skill in this repository first.</p>
-          }
+        } @else if (blockedReason(); as reason) {
+          <p class="k-left__warn" role="alert">{{ reason }}</p>
+        } @else if (canSetup()) {
+          <p class="k-left__warn">This workspace is not set up yet: there is no committed .hoshin.json.</p>
         } @else {
           <dl class="k-facts">
             <dt>Systems</dt>

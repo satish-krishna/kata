@@ -575,14 +575,16 @@ export class SdlcHomeViewModel {
 
   async pickAddFolder(): Promise<void> {
     if (!this.addOpen() || this.addScanning()) return;
+    const seq = this.addScanSeq;
     let folder: string | null;
     try {
       folder = await this.transport.pickDirectory();
     } catch (e) {
+      if (seq !== this.addScanSeq || !this.addOpen()) return;
       this.toasts.error(`Could not open the folder picker: ${message(e)}`);
       return;
     }
-    if (!folder) return;
+    if (seq !== this.addScanSeq || !this.addOpen() || !folder) return;
     const existing = this.workspaces().find((w) => sameFolder(w.folder, folder));
     if (existing) {
       this.cancelAddWorkspace();
@@ -609,7 +611,7 @@ export class SdlcHomeViewModel {
     try {
       const scan = await this.transport.sdlcScan(dir, layout);
       if (seq !== this.addScanSeq || !this.addOpen()) return;
-      const contexts = isSetUp(scan) ? await this.readContexts(dir, scan) : {};
+      const contexts = scan.add_offer.kind === 'add' ? await this.readContexts(dir, scan) : {};
       if (seq !== this.addScanSeq || !this.addOpen()) return;
       this.candidate.set({ folder: dir, name: folderName(dir), scan, contexts });
     } catch (e) {
@@ -623,10 +625,21 @@ export class SdlcHomeViewModel {
   async setupAddWorkspace(): Promise<void> {
     const c = this.candidate();
     const layout = this.addLayout();
-    if (!c || !c.scan.setup_offered || isSetUp(c.scan)) return;
+    if (!c || c.scan.add_offer.kind !== 'setup') return;
     this.cancelAddWorkspace();
     const ran = await this.runSetup(c.folder, c.scan, layout);
-    if (ran === null) return;
+    if (ran === null) {
+      // Restore the dialog with the folder and layout unless the leftover dialog took focus.
+      if (this.leftovers() === null) {
+        this.addLayout.set(layout);
+        this.addFolder.set(c.folder);
+        this.addScanError.set(null);
+        this.addScanning.set(false);
+        this.candidate.set(c);
+        this.addOpen.set(true);
+      }
+      return;
+    }
     let contexts: Record<string, ContextState>;
     try {
       contexts = await this.readContexts(c.folder, ran);
@@ -634,7 +647,10 @@ export class SdlcHomeViewModel {
       this.toasts.error(`Could not read the context health: ${message(e)}`);
       return;
     }
-    if (masterRepo(ran) === null) return;
+    if (masterRepo(ran) === null) {
+      this.toasts.error('Setup finished, but no master repo was found.');
+      return;
+    }
     this.addLayout.set(layout);
     this.addFolder.set(c.folder);
     this.addScanError.set(null);
@@ -647,7 +663,7 @@ export class SdlcHomeViewModel {
     const c = this.candidate();
     const layout = this.addLayout();
     this.cancelAddWorkspace();
-    if (!c || !isSetUp(c.scan)) return;
+    if (!c || c.scan.add_offer.kind !== 'add') return;
     const choice = await this.change(() => this.transport.sdlcAddWorkspace(c.name, c.folder, layout));
     if (choice === null) return;
     this.adopt(choice);

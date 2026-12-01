@@ -33,7 +33,7 @@ import { SdlcRunner } from '../../core/sdlc/sdlc-runner';
 import { RunPreviewViewModel } from '../../core/given/run-preview.view-model';
 import { KataTransport, type NamingState } from '../../core/transport/kata-transport';
 import { MockTransport } from '../../core/transport/mock-transport';
-import { MOCK_WORKSPACE_FOLDER, MOCK_MASTER } from '../../lib/sdlc-mock';
+import { MOCK_WORKSPACE_FOLDER, MOCK_MASTER, MOCK_SINGLE_FOLDER } from '../../lib/sdlc-mock';
 import { seedCatalog, seedSpec } from '../../lib/mock';
 import { documentForm } from '../../lib/build-host';
 import { SdlcHomeViewModel } from './sdlc-home.view-model';
@@ -69,16 +69,27 @@ function setup(over: { catalogHasPlugin?: boolean; preview?: 'confirm' | 'real';
 
 const previewReady = (preview: RunPreviewViewModel) => vi.waitFor(() => expect(preview.isOpen() && !preview.busy()).toBe(true));
 
-const scanOf = (over: Partial<WorkspaceScan>): WorkspaceScan => ({
-  folder: NEW_FOLDER,
-  layout: 'workspace',
-  repos: ['commerce-docs', 'customer-portal'],
-  master: { kind: 'one', repo: 'commerce-docs', committed: true },
-  marker: { version: 1, systems: { commerce: { repos: ['customer-portal'] } } },
-  master_folder: `${NEW_FOLDER}/commerce-docs`,
-  marker_error: null, no_repositories: false, setup_offered: true,
-  ...over,
-});
+const scanOf = (over: Partial<WorkspaceScan>): WorkspaceScan => {
+  const base: Omit<WorkspaceScan, 'add_offer'> = {
+    folder: NEW_FOLDER,
+    layout: 'workspace',
+    repos: ['commerce-docs', 'customer-portal'],
+    master: { kind: 'one', repo: 'commerce-docs', committed: true },
+    marker: { version: 1, systems: { commerce: { repos: ['customer-portal'] } } },
+    master_folder: `${NEW_FOLDER}/commerce-docs`,
+    marker_error: null, no_repositories: false, setup_offered: true,
+    ...over,
+  };
+  const add_offer: WorkspaceScan['add_offer'] = over.add_offer ?? (
+    base.no_repositories ? { kind: 'blocked', reason: 'no repos' }
+    : base.marker_error !== null ? { kind: 'blocked', reason: base.marker_error }
+    : base.master.kind === 'many' ? { kind: 'blocked', reason: 'many' }
+    : base.master.kind === 'one' && base.master.committed && base.marker !== null ? { kind: 'add' }
+    : base.setup_offered ? { kind: 'setup' }
+    : { kind: 'blocked', reason: 'not set up' }
+  );
+  return { ...base, add_offer };
+};
 const specOf = (runAgent: { mock: { calls: unknown[][] } }, n = 0) => runAgent.mock.calls[n][1] as RunSpec;
 
 afterEach(() => toastState.reset());
@@ -225,28 +236,30 @@ describe('SdlcHomeViewModel add workspace', () => {
 
   it('re-scans immediately when switching layout in the dialog and saves the chosen layout', async () => {
     const { vm, transport, addWorkspace } = setup();
-    vi.spyOn(transport, 'pickDirectory').mockResolvedValue(NEW_FOLDER);
+    vi.spyOn(transport, 'pickDirectory').mockResolvedValue(MOCK_SINGLE_FOLDER);
     const scan = vi.spyOn(transport, 'sdlcScan');
     await vm.init();
     scan.mockClear();
 
     await vm.addWorkspace();
     await vm.pickAddFolder();
-    expect(scan).toHaveBeenLastCalledWith(NEW_FOLDER, 'workspace');
+    expect(scan).toHaveBeenLastCalledWith(MOCK_SINGLE_FOLDER, 'workspace');
+    expect(vm.candidate()?.scan.add_offer.kind).toBe('blocked');
 
     await vm.setAddLayout('single-repo');
     expect(vm.addLayout()).toBe('single-repo');
-    expect(scan).toHaveBeenLastCalledWith(NEW_FOLDER, 'single-repo');
+    expect(scan).toHaveBeenLastCalledWith(MOCK_SINGLE_FOLDER, 'single-repo');
     expect(vm.candidate()?.scan.layout).toBe('single-repo');
+    expect(vm.candidate()?.scan.add_offer.kind).toBe('add');
 
     await vm.confirmAddWorkspace();
-    expect(addWorkspace).toHaveBeenCalledWith('new-ws', NEW_FOLDER, 'single-repo');
-    expect(vm.workspaces().find((w) => w.folder === NEW_FOLDER)).toMatchObject({ layout: 'single-repo' });
+    expect(addWorkspace).toHaveBeenCalledWith('kata', MOCK_SINGLE_FOLDER, 'single-repo');
+    expect(vm.workspaces().find((w) => w.folder === MOCK_SINGLE_FOLDER)).toMatchObject({ layout: 'single-repo' });
   });
 
   it('allows selecting Single repo before browsing for a folder', async () => {
     const { vm, transport } = setup();
-    vi.spyOn(transport, 'pickDirectory').mockResolvedValue(NEW_FOLDER);
+    vi.spyOn(transport, 'pickDirectory').mockResolvedValue(MOCK_SINGLE_FOLDER);
     const scan = vi.spyOn(transport, 'sdlcScan');
     await vm.init();
     scan.mockClear();
@@ -255,8 +268,28 @@ describe('SdlcHomeViewModel add workspace', () => {
     await vm.setAddLayout('single-repo');
     expect(scan).not.toHaveBeenCalled();
     await vm.pickAddFolder();
-    expect(scan).toHaveBeenCalledWith(NEW_FOLDER, 'single-repo');
+    expect(scan).toHaveBeenCalledWith(MOCK_SINGLE_FOLDER, 'single-repo');
     expect(vm.candidate()?.scan.layout).toBe('single-repo');
+    expect(vm.candidate()?.scan.add_offer.kind).toBe('add');
+  });
+
+  it('ignores a stale folder picker result if the dialog was closed while browsing', async () => {
+    const { vm, transport } = setup();
+    let resolvePick!: (v: string | null) => void;
+    vi.spyOn(transport, 'pickDirectory').mockImplementation(() => new Promise((r) => { resolvePick = r; }));
+    const scan = vi.spyOn(transport, 'sdlcScan');
+    await vm.init();
+    scan.mockClear();
+
+    await vm.addWorkspace();
+    const pending = vm.pickAddFolder();
+    vm.cancelAddWorkspace();
+    resolvePick(NEW_FOLDER);
+    await pending;
+
+    expect(scan).not.toHaveBeenCalled();
+    expect(vm.addOpen()).toBe(false);
+    expect(vm.candidate()).toBeNull();
   });
 
   it('does not auto-start setup on scan; Run setup starts one sdlc-setup run, then reopens the dialog with the rescanned workspace', async () => {
@@ -269,7 +302,7 @@ describe('SdlcHomeViewModel add workspace', () => {
     await vm.pickAddFolder();
     expect(runAgent).not.toHaveBeenCalled();
     expect(vm.addOpen()).toBe(true);
-    expect(vm.candidate()?.scan.setup_offered).toBe(true);
+    expect(vm.candidate()?.scan.add_offer.kind).toBe('setup');
 
     await vm.setupAddWorkspace();
     expect(runAgent).toHaveBeenCalledTimes(1);
@@ -483,7 +516,7 @@ describe('SdlcHomeViewModel runs', () => {
     expect(specOf(runAgent).name).toBe('sdlc-commerce-context');
   });
 
-  it('first-time setup of a new folder opens the preview first; cancel starts nothing', async () => {
+  it('first-time setup of a new folder opens the preview first; cancel starts nothing and restores the dialog', async () => {
     const { vm, transport, runAgent, preview } = setup({ preview: 'real' });
     vi.spyOn(transport, 'pickDirectory').mockResolvedValue(NEW_FOLDER);
     await vm.init();
@@ -496,7 +529,10 @@ describe('SdlcHomeViewModel runs', () => {
     preview.cancel();
     await added;
     expect(runAgent).not.toHaveBeenCalled();
-    expect(vm.candidate()).toBeNull();
+    expect(vm.addOpen()).toBe(true);
+    expect(vm.addFolder()).toBe(NEW_FOLDER);
+    expect(vm.addLayout()).toBe('workspace');
+    expect(vm.candidate()?.folder).toBe(NEW_FOLDER);
   });
 
   it('a new change previews in the AI-SDLC mode before any branch is made', async () => {

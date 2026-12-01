@@ -53,6 +53,20 @@ pub enum MasterState {
     Many { repos: Vec<String> },
 }
 
+/// What the Add workspace flow may do with a scanned folder: add it, run first-time setup, or refuse it.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export, export_to = "../../../app/src/bindings/"))]
+pub enum AddOffer {
+    /// The folder is set up and ready to be added.
+    Add,
+    /// The folder has repositories and no committed marker yet; setup may be run from the Workbench.
+    Setup,
+    /// The folder cannot be added or set up from the Workbench, with the reason.
+    Blocked { reason: String },
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "ts", ts(export, export_to = "../../../app/src/bindings/"))]
@@ -73,6 +87,8 @@ pub struct WorkspaceScan {
     /// True when the Workbench may run setup on this folder. A single-repo repository is set up with
     /// the plugin's setup skill, never from the Workbench, so its scan is never offered setup.
     pub setup_offered: bool,
+    /// The backend's verdict on what Add workspace may do with this scanned folder.
+    pub add_offer: AddOffer,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -152,57 +168,125 @@ pub fn scan_as(folder: &Path, layout: crate::layout::Layout) -> Result<Workspace
     }
 }
 
+fn add_offer_for(
+    layout: crate::layout::Layout,
+    no_repositories: bool,
+    master: &MasterState,
+    marker: &Option<Marker>,
+    marker_error: &Option<String>,
+    setup_offered: bool,
+) -> AddOffer {
+    if no_repositories {
+        return AddOffer::Blocked {
+            reason: match layout {
+                crate::layout::Layout::SingleRepo => {
+                    "This folder is not a git repository. Pick a git repository or switch to Multiple repos."
+                        .into()
+                }
+                crate::layout::Layout::Workspace => {
+                    "No git repositories found in this folder. Pick a workspace folder or switch to Single repo."
+                        .into()
+                }
+            },
+        };
+    }
+    if let Some(err) = marker_error {
+        return AddOffer::Blocked {
+            reason: err.clone(),
+        };
+    }
+    if let MasterState::Many { repos } = master {
+        return AddOffer::Blocked {
+            reason: format!(
+                "A workspace has exactly one .hoshin.json. Found it in: {}.",
+                repos.join(", ")
+            ),
+        };
+    }
+    let set_up = matches!(
+        master,
+        MasterState::One {
+            committed: true,
+            ..
+        }
+    ) && marker.is_some();
+    if set_up {
+        AddOffer::Add
+    } else if setup_offered {
+        AddOffer::Setup
+    } else {
+        AddOffer::Blocked {
+            reason: "This repository is not set up yet: there is no committed .hoshin.json. Run the hoshin setup skill in this repository first."
+                .into(),
+        }
+    }
+}
+
 /// The scan of a single-repo repository at `root`: it is its own master, and there are no sibling
 /// repositories to list, so `repos` is empty. Only `root` itself is inspected.
 pub fn scan_single_repo(root: &Path) -> WorkspaceScan {
     let folder = root.to_string_lossy().into_owned();
     if !root.join(".git").exists() {
+        let master = MasterState::None;
+        let marker = None;
+        let marker_error = None;
+        let add_offer = add_offer_for(
+            crate::layout::Layout::SingleRepo,
+            true,
+            &master,
+            &marker,
+            &marker_error,
+            false,
+        );
         return WorkspaceScan {
             layout: crate::layout::Layout::SingleRepo,
             folder,
             repos: Vec::new(),
-            master: MasterState::None,
+            master,
             master_folder: None,
-            marker: None,
-            marker_error: None,
+            marker,
+            marker_error,
             no_repositories: true,
             setup_offered: false,
+            add_offer,
         };
     }
     let marker_path = root.join(MARKER);
-    if !marker_path.is_file() {
-        return WorkspaceScan {
-            layout: crate::layout::Layout::SingleRepo,
-            folder,
-            repos: Vec::new(),
-            master: MasterState::None,
-            master_folder: None,
-            marker: None,
-            marker_error: None,
-            no_repositories: false,
-            setup_offered: false,
+    let (marker, marker_error, committed) = if marker_path.is_file() {
+        let (m, err) = match std::fs::read_to_string(&marker_path) {
+            Ok(text) => parse_marker(&text, crate::layout::Layout::SingleRepo, MARKER),
+            Err(e) => (None, Some(e.to_string())),
         };
-    }
-    let (marker, marker_error) = match std::fs::read_to_string(&marker_path) {
-        Ok(text) => parse_marker(&text, crate::layout::Layout::SingleRepo, MARKER),
-        Err(e) => (None, Some(e.to_string())),
+        (m, err, is_committed(root, MARKER))
+    } else {
+        (None, None, false)
     };
+    let master = MasterState::One {
+        repo: root
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default(),
+        committed,
+    };
+    let add_offer = add_offer_for(
+        crate::layout::Layout::SingleRepo,
+        false,
+        &master,
+        &marker,
+        &marker_error,
+        false,
+    );
     WorkspaceScan {
         layout: crate::layout::Layout::SingleRepo,
         folder: folder.clone(),
         repos: Vec::new(),
-        master: MasterState::One {
-            repo: root
-                .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_default(),
-            committed: is_committed(root, MARKER),
-        },
+        master,
         master_folder: Some(folder),
         marker,
         marker_error,
         no_repositories: false,
         setup_offered: false,
+        add_offer,
     }
 }
 
@@ -256,6 +340,14 @@ pub fn scan(folder: &Path) -> Result<WorkspaceScan, ScanError> {
         MasterState::One { repo, .. } => Some(folder.join(repo).to_string_lossy().into_owned()),
         _ => None,
     };
+    let add_offer = add_offer_for(
+        crate::layout::Layout::Workspace,
+        no_repositories,
+        &master,
+        &marker,
+        &marker_error,
+        true,
+    );
     Ok(WorkspaceScan {
         layout: crate::layout::Layout::Workspace,
         folder: folder.to_string_lossy().into_owned(),
@@ -266,6 +358,7 @@ pub fn scan(folder: &Path) -> Result<WorkspaceScan, ScanError> {
         marker_error,
         no_repositories,
         setup_offered: true,
+        add_offer,
     })
 }
 
@@ -413,6 +506,7 @@ mod tests {
             marker_error: None,
             no_repositories: false,
             setup_offered: false,
+            add_offer: AddOffer::Add,
         };
         assert!(system_repos(&scan, "kata").is_empty());
     }
@@ -790,10 +884,11 @@ mod tests {
         assert_eq!(found.marker, None);
         assert_eq!(found.marker_error, None);
         assert!(!found.setup_offered);
+        assert!(matches!(found.add_offer, AddOffer::Blocked { .. }));
     }
 
     #[test]
-    fn scan_single_repo_reports_missing_marker_as_not_set_up_without_marker_error() {
+    fn scan_single_repo_reports_missing_marker_as_uncommitted_master_and_blocked_add_offer() {
         let tmp = tempfile::tempdir().unwrap();
         // Even with a sibling single-repo workspace in the same parent, scanning this repo inspects only itself.
         let _sibling = crate::testutil::single_repo(tmp.path(), "other", &[("app", "app")]);
@@ -802,10 +897,18 @@ mod tests {
         assert_eq!(found.layout, crate::layout::Layout::SingleRepo);
         assert!(same(&found.folder, &target));
         assert!(!found.no_repositories);
-        assert_eq!(found.master, MasterState::None);
+        assert_eq!(
+            found.master,
+            MasterState::One {
+                repo: "plain-repo".into(),
+                committed: false,
+            }
+        );
+        assert!(same(found.master_folder.as_deref().unwrap(), &target));
         assert_eq!(found.marker, None);
         assert_eq!(found.marker_error, None);
         assert!(!found.setup_offered);
+        assert!(matches!(found.add_offer, AddOffer::Blocked { .. }));
     }
 
     #[test]
@@ -828,6 +931,7 @@ mod tests {
             "{:?}",
             found.marker_error
         );
+        assert!(matches!(found.add_offer, AddOffer::Blocked { .. }));
     }
 
     #[test]
@@ -844,6 +948,35 @@ mod tests {
                 .is_some_and(|e| e.contains("single-repo layout")),
             "{:?}",
             found.marker_error
+        );
+        assert!(matches!(found.add_offer, AddOffer::Blocked { .. }));
+    }
+
+    #[test]
+    fn add_offer_covers_add_setup_and_blocked() {
+        let tmp = tempfile::tempdir().unwrap();
+        let ws = tmp.path().join("ws");
+        std::fs::create_dir(&ws).unwrap();
+        let hub = repo(&ws, "hub");
+        assert_eq!(
+            scan_as(&ws, crate::layout::Layout::Workspace)
+                .unwrap()
+                .add_offer,
+            AddOffer::Setup
+        );
+        commit_file(&hub, MARKER, r#"{"version":1,"systems":{}}"#, "marker");
+        assert_eq!(
+            scan_as(&ws, crate::layout::Layout::Workspace)
+                .unwrap()
+                .add_offer,
+            AddOffer::Add
+        );
+        let single = crate::testutil::single_repo(tmp.path(), "kata", &[("app", "app")]);
+        assert_eq!(
+            scan_as(&single, crate::layout::Layout::SingleRepo)
+                .unwrap()
+                .add_offer,
+            AddOffer::Add
         );
     }
 
