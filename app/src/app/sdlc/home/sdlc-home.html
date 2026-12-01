@@ -260,7 +260,19 @@
     [elapsed]="vm.lockElapsed()"
     (cancel)="vm.cancelLock()"
   />
-  <app-add-workspace-dialog [candidate]="vm.candidate()" (add)="vm.confirmAddWorkspace()" (cancel)="vm.cancelAddWorkspace()" />
+  <app-add-workspace-dialog
+    [open]="vm.addOpen()"
+    [layout]="vm.addLayout()"
+    [folder]="vm.addFolder()"
+    [candidate]="vm.candidate()"
+    [scanning]="vm.addScanning()"
+    [scanError]="vm.addScanError()"
+    (layoutChange)="vm.setAddLayout($event)"
+    (pickFolder)="vm.pickAddFolder()"
+    (setup)="vm.setupAddWorkspace()"
+    (add)="vm.confirmAddWorkspace()"
+    (cancel)="vm.cancelAddWorkspace()"
+  />
   <app-new-change-dialog
     [open]="vm.newChangeOpen()"
     [systems]="vm.systems()"

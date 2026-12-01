@@ -314,4 +314,35 @@ describe('SdlcHome of a single-repo repository', () => {
     const { container } = await mount();
     expect(text(container)).not.toContain('In progress on other branches');
   });
+
+  it('crosses the seam: Add workspace lets the user select Single repo, browse, and add with that layout', async () => {
+    const transport = new MockTransport();
+    vi.spyOn(transport, 'sdlcWorkspaces').mockResolvedValue([]);
+    vi.spyOn(transport, 'catalog').mockResolvedValue([
+      ...seedCatalog,
+      { kind: 'plugin', name: 'hoshin', description: '', source: 'user', path: '', provides: [], mcp_servers: [] },
+    ]);
+    vi.spyOn(transport, 'pickDirectory').mockResolvedValue('D:/Work/my-single');
+    const scan = vi.spyOn(transport, 'sdlcScan');
+    const add = vi.spyOn(transport, 'sdlcAddWorkspace');
+
+    const { container } = await mount(transport);
+    Array.from(container.querySelectorAll('button')).find((b) => b.textContent!.includes('Add workspace'))!.click();
+    await settle();
+
+    const dlg = () => document.body.querySelector('[role="dialog"]')!;
+    const dlgBtn = (label: string) =>
+      Array.from(dlg().querySelectorAll('button')).find((b) => b.textContent!.trim() === label)!;
+
+    dlgBtn('Single repo').click();
+    await settle();
+    dlgBtn('Browse…').click();
+    await settle();
+
+    expect(scan).toHaveBeenCalledWith('D:/Work/my-single', 'single-repo');
+    dlgBtn('Add workspace').click();
+    await settle();
+
+    expect(add).toHaveBeenCalledWith('my-single', 'D:/Work/my-single', 'single-repo');
+  });
 });

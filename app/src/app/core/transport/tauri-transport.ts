@@ -11,6 +11,7 @@ import type { CatalogEntry } from '@bindings/CatalogEntry';
 import type { Readiness } from '@bindings/Readiness';
 import type { Preset } from '@bindings/Preset';
 import type { KataListing } from '@bindings/KataListing';
+import type { Layout } from '@bindings/Layout';
 import type { Settings } from '@bindings/Settings';
 import type { WorkspaceChoice } from '@bindings/WorkspaceChoice';
 import type { WorkspaceEntry } from '@bindings/WorkspaceEntry';
@@ -118,10 +119,10 @@ export class TauriTransport extends KataTransport {
   sdlcSaveSettings(settings: Settings) { return this.ipc.invoke<void>('sdlc_save_settings', { settings }); }
   sdlcWorkspaces() { return this.ipc.invoke<WorkspaceEntry[]>('sdlc_workspaces'); }
   sdlcOpenWorkspace(id: string) { return this.ipc.invoke<WorkspaceChoice>('sdlc_open_workspace', { id }); }
-  sdlcAddWorkspace(name: string, folder: string) { return this.ipc.invoke<WorkspaceChoice>('sdlc_add_workspace', { name, folder }); }
+  sdlcAddWorkspace(name: string, folder: string, layout?: Layout) { return this.ipc.invoke<WorkspaceChoice>('sdlc_add_workspace', layout === undefined ? { name, folder } : { name, folder, layout }); }
   sdlcRemoveWorkspace(id: string) { return this.ipc.invoke<WorkspaceChoice>('sdlc_remove_workspace', { id }); }
   sdlcCurrentWorkspace() { return this.ipc.invoke<string | null>('sdlc_current_workspace'); }
-  sdlcScan(folder: string) { return this.ipc.invoke<WorkspaceScan>('sdlc_scan', { folder }); }
+  sdlcScan(folder: string, layout?: Layout) { return this.ipc.invoke<WorkspaceScan>('sdlc_scan', layout === undefined ? { folder } : { folder, layout }); }
   sdlcContextHealth(folder: string, master: string, system: string, repo: string) { return this.ipc.invoke<ContextState>('sdlc_context_health', { folder, master, system, repo }); }
   sdlcReadContext(master: string, system: string, repo: string) { return this.ipc.invoke<string | null>('sdlc_read_context', { master, system, repo }); }
   sdlcInstructions(folder: string, masterRepo: string) { return this.ipc.invoke<InstructionsState>('sdlc_instructions', { folder, masterRepo }); }

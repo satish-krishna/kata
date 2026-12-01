@@ -105,7 +105,7 @@ import type { WorkspaceEntry } from '@bindings/WorkspaceEntry';
 import type { WorkspaceScan } from '@bindings/WorkspaceScan';
 import { DEMO_SETUP_FOLDER, DEMO_WORKSPACE_FOLDER } from './demo';
 import { PENDING_PERMISSION, type ScriptStep } from './mock';
-import { masterPath } from './sdlc-workspace';
+import { folderName, masterPath } from './sdlc-workspace';
 
 export const MOCK_WORKSPACE_FOLDER = DEMO_WORKSPACE_FOLDER;
 /** A folder the demo can add that has repos but no committed `.hoshin.json`, so adding it runs setup. */
@@ -867,11 +867,11 @@ export class SdlcMock {
     return this.choice();
   }
 
-  addWorkspace(name: string, folder: string): WorkspaceChoice {
+  addWorkspace(name: string, folder: string, layout?: Layout): WorkspaceChoice {
     const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'workspace';
     let id = slug;
     for (let n = 2; this.workspaces.some((w) => w.id === id); n++) id = `${slug}-${n}`;
-    this.workspaces.push({ id, name, folder, last_opened: this.stamp(id), layout: 'workspace' });
+    this.workspaces.push({ id, name, folder, last_opened: this.stamp(id), layout: layout ?? 'workspace' });
     return this.choice();
   }
 
@@ -880,16 +880,27 @@ export class SdlcMock {
     return this.choice();
   }
 
-  scan(folder: string): WorkspaceScan {
-    if (folder === MOCK_SINGLE_FOLDER) {
+  scan(folder: string, layout?: Layout): WorkspaceScan {
+    if (layout === 'single-repo' || (layout === undefined && folder === MOCK_SINGLE_FOLDER)) {
       return {
         folder,
         layout: 'single-repo',
         repos: [],
-        master: { kind: 'one', repo: MOCK_SINGLE_SYSTEM, committed: true },
+        master: { kind: 'one', repo: folder === MOCK_SINGLE_FOLDER ? MOCK_SINGLE_SYSTEM : folderName(folder), committed: true },
         master_folder: folder,
-        marker: { version: 2, systems: { [MOCK_SINGLE_SYSTEM]: { repos: [] } } },
+        marker: { version: 1, systems: { [folder === MOCK_SINGLE_FOLDER ? MOCK_SINGLE_SYSTEM : folderName(folder)]: { repos: [] } } },
         marker_error: null, no_repositories: false, setup_offered: false,
+      };
+    }
+    if (layout === 'workspace' && folder === MOCK_SINGLE_FOLDER) {
+      return {
+        folder,
+        layout: 'workspace',
+        repos: [],
+        master: { kind: 'none' },
+        master_folder: null,
+        marker: null,
+        marker_error: null, no_repositories: true, setup_offered: true,
       };
     }
     if (folder === MOCK_SETUP_FOLDER) {

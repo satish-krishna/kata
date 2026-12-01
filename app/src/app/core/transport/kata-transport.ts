@@ -8,6 +8,7 @@ import type { CatalogEntry } from '@bindings/CatalogEntry';
 import type { Readiness } from '@bindings/Readiness';
 import type { Preset } from '@bindings/Preset';
 import type { KataListing } from '@bindings/KataListing';
+import type { Layout } from '@bindings/Layout';
 import type { Settings } from '@bindings/Settings';
 import type { WorkspaceChoice } from '@bindings/WorkspaceChoice';
 import type { WorkspaceEntry } from '@bindings/WorkspaceEntry';
@@ -167,11 +168,11 @@ export abstract class KataTransport {
   abstract sdlcSaveSettings(settings: Settings): Promise<void>;
   abstract sdlcWorkspaces(): Promise<WorkspaceEntry[]>;
   abstract sdlcOpenWorkspace(id: string): Promise<WorkspaceChoice>;
-  abstract sdlcAddWorkspace(name: string, folder: string): Promise<WorkspaceChoice>;
+  abstract sdlcAddWorkspace(name: string, folder: string, layout?: Layout): Promise<WorkspaceChoice>;
   abstract sdlcRemoveWorkspace(id: string): Promise<WorkspaceChoice>;
   /** The id of the workspace the home opens on, decided in the backend from the saved list; null when there is none. */
   abstract sdlcCurrentWorkspace(): Promise<string | null>;
-  abstract sdlcScan(folder: string): Promise<WorkspaceScan>;
+  abstract sdlcScan(folder: string, layout?: Layout): Promise<WorkspaceScan>;
   abstract sdlcContextHealth(folder: string, master: string, system: string, repo: string): Promise<ContextState>;
   abstract sdlcInstructions(folder: string, masterRepo: string): Promise<InstructionsState>;
   /** The text of `intent/<system>/context/<repo>.md` in the master, or null when the file is not there. */
