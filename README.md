@@ -49,22 +49,24 @@ The workspace home lists your workspaces (add or remove one, switch between them
 | Pick the mode | The workspace's changes |
 | --- | --- |
 | ![Choosing between the Workbench and AI-SDLC modes](docs/images/sdlc-mode.png) | ![AI-SDLC workspace home](docs/images/sdlc-home.png) |
-| **Switch between workspaces** | **Triage routes a new change** |
-| ![The workspace switcher open](docs/images/sdlc-switcher-open.png) | ![Start triage recommending the light track](docs/images/sdlc-start-triage.png) |
-| **The intent, in the product owner's words** | **The spec, with its diagrams drawn** |
-| ![A change's intent document](docs/images/sdlc-change-intent.png) | ![A spec awaiting acceptance, with its flow diagram](docs/images/sdlc-change-spec.png) |
-| **The spec's requirements as Gherkin scenarios** | **The plan, awaiting acceptance** |
-| ![A spec requirement with its scenarios and an examples table](docs/images/sdlc-spec-scenarios.png) | ![A plan awaiting acceptance](docs/images/sdlc-change-plan.png) |
-| **Send feedback and run the step again** | **A light-track fix awaiting acceptance** |
-| ![Feedback on a plan before it runs again](docs/images/sdlc-feedback.png) | ![A light-track fix awaiting acceptance](docs/images/sdlc-fix.png) |
-| **What a run will start with** | **A run paused on a question** |
-| ![The run settings preview before a build](docs/images/sdlc-run-settings.png) | ![A spec run paused on a question](docs/images/sdlc-lock-ask.png) |
-| **What a cancelled run left behind** | **Watch the build, one agent per repository** |
-| ![The files a cancelled run left behind, before they are discarded](docs/images/sdlc-leftovers.png) | ![The build page in Watch mode](docs/images/sdlc-build.png) |
-| **Each changed file, diffed against the base** | **Review findings by repository, beside the diff** |
-| ![A changed file in the side-by-side diff](docs/images/sdlc-changes.png) | ![The build page in Review mode](docs/images/sdlc-review.png) |
-| **Did each test fail first?** | **Done, with one pull request per repository** |
-| ![A task whose test passed before its code, with the recorded run](docs/images/sdlc-red.png) | ![A finished change with its pull requests](docs/images/sdlc-done-pr.png) |
+| **Switch between workspaces** | **Add a workspace: multiple repos or a single repo** |
+| ![The workspace switcher open](docs/images/sdlc-switcher-open.png) | ![The add workspace dialog with its layout picker and repositories](docs/images/sdlc-add-workspace.png) |
+| **Triage routes a new change** | **The intent, in the product owner's words** |
+| ![Start triage recommending the light track](docs/images/sdlc-start-triage.png) | ![A change's intent document](docs/images/sdlc-change-intent.png) |
+| **The spec, with its diagrams drawn** | **The spec's requirements as Gherkin scenarios** |
+| ![A spec awaiting acceptance, with its flow diagram](docs/images/sdlc-change-spec.png) | ![A spec requirement with its scenarios and an examples table](docs/images/sdlc-spec-scenarios.png) |
+| **The plan, awaiting acceptance** | **Send feedback and run the step again** |
+| ![A plan awaiting acceptance](docs/images/sdlc-change-plan.png) | ![Feedback on a plan before it runs again](docs/images/sdlc-feedback.png) |
+| **A light-track fix awaiting acceptance** | **What a run will start with** |
+| ![A light-track fix awaiting acceptance](docs/images/sdlc-fix.png) | ![The run settings preview before a build](docs/images/sdlc-run-settings.png) |
+| **A run paused on a question** | **What a cancelled run left behind** |
+| ![A spec run paused on a question](docs/images/sdlc-lock-ask.png) | ![The files a cancelled run left behind, before they are discarded](docs/images/sdlc-leftovers.png) |
+| **Watch the build, one agent per repository** | **Each changed file, diffed against the base** |
+| ![The build page in Watch mode](docs/images/sdlc-build.png) | ![A changed file in the side-by-side diff](docs/images/sdlc-changes.png) |
+| **Review findings by repository, beside the diff** | **Did each test fail first?** |
+| ![The build page in Review mode](docs/images/sdlc-review.png) | ![A task whose test passed before its code, with the recorded run](docs/images/sdlc-red.png) |
+| **Done, with one pull request per repository** | |
+| ![A finished change with its pull requests](docs/images/sdlc-done-pr.png) | |
 
 ### Building a change
 

@@ -37,7 +37,7 @@ import { StepStore } from '../../core/step/step.store';
 import type { ChangeRef } from '@bindings/ChangeRef';
 import { shownChangeList } from '../../lib/doc-notice';
 import { hasHoshinPlugin, specFor, type StartTrack } from '../../lib/sdlc';
-import { DEMO_SETUP_FOLDER, DEMO_START_IDEA, DEMO_START_SYSTEM } from '../../lib/demo';
+import { DEMO_ADD_FOLDER, DEMO_SETUP_FOLDER, DEMO_START_IDEA, DEMO_START_SYSTEM } from '../../lib/demo';
 import {
   folderName,
   isSetUp,
@@ -483,7 +483,7 @@ export class SdlcHomeViewModel {
     return w ? (this.scan()?.master_folder ?? null) : null;
   });
 
-  /** `demo` is the `?demo=` query value: `sdlc-setup` opens the add-workspace flow on a folder that needs setup, and `start` triages a described change with a scripted run. Browser only. `context` is the `?context=` query value, a repo the context screen handed over to run or refresh its context. */
+  /** `demo` is the `?demo=` query value: `sdlc-setup` opens the add-workspace flow on a folder that needs setup, `add-workspace` opens it on a set-up workspace with its repositories listed, and `start` triages a described change with a scripted run. Browser only. `context` is the `?context=` query value, a repo the context screen handed over to run or refresh its context. */
   async init(demo: string | null = null, context: string | null = null): Promise<void> {
     // Seed the running steps from the backend and follow them, so a start or a removal left running when the engineer left this page shows.
     void this.steps.follow().then(() => this.leftRunning.set(new Set(this.steps.running().map((s) => `${s.change.system}/${s.change.change}`))));
@@ -502,6 +502,7 @@ export class SdlcHomeViewModel {
     await Promise.all([this.loadCatalog(), this.loadCurrent(), this.refreshMissing()]);
     // Browser dev/review only: never fires under Tauri.
     if (!inTauri() && demo === 'sdlc-setup') await this.addWorkspace(DEMO_SETUP_FOLDER);
+    if (!inTauri() && demo === 'add-workspace') await this.addWorkspace(DEMO_ADD_FOLDER);
     if (!inTauri() && demo === 'start') await this.newChange(DEMO_START_SYSTEM, DEMO_START_IDEA, 'decide');
     if (context !== null) {
       // Drop the hand-off from the address first, so going back to this screen never starts the run again.
