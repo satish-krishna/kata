@@ -110,6 +110,8 @@ export const VIEWS = [
   { name: 'sdlc-home', path: '/sdlc', ready: '.k-rowlink' },
   { name: 'sdlc-switcher-open', path: '/sdlc', ready: '.k-rowlink',
     act: async (p) => { await p.getByRole('button', { name: 'Switch workspace' }).click(); await p.getByRole('menuitemradio').first().waitFor({ state: 'visible' }); } },
+  // The add-workspace dialog on a set-up workspace: the layout picker, its systems and each repository's context.
+  { name: 'sdlc-add-workspace', path: '/sdlc?demo=add-workspace', ready: '[role="dialog"] table' },
   { name: 'sdlc-lock-ask', path: CHANGE_SPEC + '?demo=sdlc', ready: '[role="dialog"]', act: lockAsk },
   { name: 'sdlc-leftovers', path: CHANGE_SPEC + '?demo=sdlc', ready: '[role="dialog"]', act: cancelToLeftovers },
   { name: 'sdlc-change-spec', path: CHANGE_SPEC, ready: '.k-md__diagram svg' },
