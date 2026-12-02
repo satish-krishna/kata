@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <PackageId>Kata.Workflows</PackageId>
+    <!-- Overridden in CI via -p:Version from the release tag or workflow_dispatch input. -->
+    <Version>0.1.0-local</Version>
+    <Authors>SatishKrishna Pilla</Authors>
+    <Description>Shokunin workflow steps for launching and validating Kata coding-agent runs (kata-launch, kata-validate) against Kata's frozen schema=1 run-spec and NDJSON event protocol.</Description>
+    <PackageTags>kata;shokunin;workflow;workflow-core;orchestration;agent</PackageTags>
+    <RepositoryUrl>https://github.com/satish-krishna/kata</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591;CS1574;CS1734</NoWarn>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <!-- GitHub Packages does not host a separate .snupkg symbol server; embed PDBs in the assembly. -->
+    <DebugType>embedded</DebugType>
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="..\..\README.md" Pack="true" PackagePath="README.md" Visible="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Options" />
+    <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" />
+    <PackageReference Include="Shokunin.Workflows" />
+  </ItemGroup>
+
+</Project>
