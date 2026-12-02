@@ -1,0 +1,26 @@
+<Project>
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Shokunin workflow engine -->
+    <PackageVersion Include="Shokunin.Workflows" Version="0.1.0" />
+
+    <!-- Microsoft.Extensions (aligned with Shokunin's 9.0.22 pin) -->
+    <PackageVersion Include="Microsoft.Extensions.Configuration" Version="9.0.22" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration.Abstractions" Version="9.0.22" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="9.0.22" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="9.0.22" />
+    <PackageVersion Include="Microsoft.Extensions.Logging" Version="9.0.22" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="9.0.22" />
+    <PackageVersion Include="Microsoft.Extensions.Options" Version="9.0.22" />
+    <PackageVersion Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="9.0.22" />
+
+    <!-- Tests (aligned with Shokunin's test stack) -->
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.9.0" />
+    <PackageVersion Include="xunit" Version="2.7.0" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="2.5.4" />
+    <PackageVersion Include="FluentAssertions" Version="6.12.0" />
+    <PackageVersion Include="Corvus.Text.Json.Validator" Version="5.8.12" />
+  </ItemGroup>
+</Project>

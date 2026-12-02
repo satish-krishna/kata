@@ -19,3 +19,8 @@ app/.angular/
 app/parity/actual/
 app/parity/diff/
 /.angular/cache
+
+# .NET (Kata.Workflows)
+dotnet/artifacts/
+**/bin/
+**/obj/

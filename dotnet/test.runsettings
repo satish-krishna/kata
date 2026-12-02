@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RunSettings>
+  <!-- Defense-in-depth serialization within a vstest invocation, matching Shokunin's test.runsettings.
+       Solution-wide runs should also pass -maxcpucount:1 on the command line. -->
+  <RunConfiguration>
+    <MaxCpuCount>1</MaxCpuCount>
+  </RunConfiguration>
+</RunSettings>

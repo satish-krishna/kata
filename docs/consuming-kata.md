@@ -8,6 +8,8 @@ Separately, if you are Rust, you may **link the `kata-core` crate for the pure, 
 
 **The two things that are contractual** — stable across languages and versions — are the **run-spec** (what to run) and the **event protocol** (what comes back). The Rust API is the reference implementation of those contracts, not itself a stability-frozen surface: the crate's signatures can shift between releases even though the contracts do not. If you can, depend on the contracts, not the crate.
 
+For .NET / Shokunin workflow hosts, this repository also ships the `Kata.Workflows` NuGet package under `dotnet/` (see [`dotnet/README.md`](../dotnet/README.md)), which wraps `kata run` (`kata-launch` + `waitFor` `kata.done`) and `kata validate` (`kata-validate`) over these frozen contracts.
+
 ---
 
 ## Out-of-process (any language)

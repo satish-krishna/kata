@@ -21,6 +21,7 @@ A Cargo workspace plus a Tauri app. Four crates in `[workspace].members`:
   The claim rule, in `runs.rs`, by lane. A run is on the `Solo` lane (the Workbench, the library: outside any workspace) or on a `Change` lane (a run of one change, `build` true for a build run). Never two runs in one folder, on any lane. A `Change` lane is refused while its copy is being removed, and every lane is refused under a workspace that is being migrated to hoshin (`RunTable::begin_migrating`, one decision with the build host's holds, lifted on every path; the migration itself is refused while a run or a hold works under the workspace). Two `Solo` runs never overlap. Different changes never block each other on the table, and the build host's holds add the one more limit: a product repository is held by at most one change at a time for its build and its review, taken for every repository a build needs at once or not at all, in memory only. A change started before copies existed lives in the engineer's checkout of the master, so two such changes run one at a time.
 - `crates/kata-cli` — the `kata` binary. Thin CLI over `kata-core` with five subcommands: `init`, `validate`, `catalog`, `run`, `bundle`, plus a hidden `mcp-ask` that every run depends on for `ask_user` (claude launches it as `<current exe> mcp-ask`).
 - `app/src-tauri` — the Workbench desktop backend (`kata-app`). See "The Workbench" below.
+- `dotnet/` — the .NET 10 Shokunin workflow steps NuGet package (`Kata.Workflows`, consuming `Shokunin.Workflows` from GitHub Packages) plus its test suite (`Kata.Workflows.Tests`). Ships `kata-launch` (`KataLaunchStep` / `InProcessKataLauncher`) and `kata-validate` (`KataValidateStep` / `InProcessKataValidator`), carrying over Shokunin's .NET standards (`Directory.Build.props`, `Directory.Packages.props`, `global.json`, `System.Text.Json` `camelCase` + strict string enums, DI-primary step construction). Schema tests validate `KataRunSpecWriter` directly against `schema/kata-runspec.schema.json`. Published via `.github/workflows/publish-packages.yml`.
 
 `examples/katas/` holds version-controlled reference run-specs (the superpowers brainstorm → plan → execute trio) with a README; they are documentation, not seeded at runtime.
 
@@ -103,6 +104,12 @@ App (run from `app/`):
 - Frontend tests: `npm test -- --watch=false` (Vitest through `ng test`)
 - Regenerate the TS event types from `schema/kata-events.schema.json`: `npm run gen:events`
 - Browser gates (need Playwright Chromium): `npm run check:boot` (every route renders), `npm run check:interaction` (every overlay opens and closes), `npm run check:parity` (pixel diff against the frozen baseline in `app/parity/baseline/`; local only, the baseline is Windows-rendered; `-- --only a,b` checks named views, and `-- --update --only a,b` re-blesses the named views with the owner's sign-off), `npm run check:responsive` (1280 and 1600 for every route, plus the change page toolbar, the workspace home, the pull request popover and the Build strip, through `scripts/check-change-toolbar.mjs`, `check-home-page.mjs` and `check-doc-layout.mjs`; the Build strip is also measured at 768, 1024 and 1440), `npm run check:changes` (the Monaco diff editor under the desktop CSP, zoom and widths), `npm run check:build` (the build page at 1280 by 800 against the scripted build, `?demo=build-long`), `npm run check:start-flow` (the light track: fix routes, New change with the Track field, the scripted triage at `?demo=start`), `npm run check:wiring` (fails on a public ViewModel or component member no template references), `npm run screenshots` (capture the README and release images)
+
+.NET (run from `dotnet/`, with `SHOKUNIN_NUGET_TOKEN` set for GitHub Packages):
+
+- Restore & build: `dotnet restore Kata.Workflows.sln && dotnet build Kata.Workflows.sln --no-restore --configuration Release -maxcpucount:1`
+- Test: `dotnet test Kata.Workflows.sln --no-build --configuration Release -maxcpucount:1`
+- Pack: `dotnet pack src/Kata.Workflows/Kata.Workflows.csproj --no-restore --configuration Release -p:Version=<semver> -maxcpucount:1`
 
 ## Testing notes
 

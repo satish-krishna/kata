@@ -1,0 +1,25 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Corvus.Text.Json (brought in transitively via Shokunin.Workflows) bundles analyzer CTJ001
+         suggesting "lit"u8 on every string literal passed to System.Text.Json APIs (including test
+         fixtures); suppress it repo-wide, matching Shokunin's root Directory.Build.props. -->
+    <NoWarn>$(NoWarn);CTJ001</NoWarn>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <!-- Centralize bin/obj/publish/package under a single artifacts/ tree (SDK-native; handles
+         Configuration/TFM layering correctly), matching Shokunin's build layout. -->
+    <UseArtifactsOutput>true</UseArtifactsOutput>
+    <!-- Pin to an absolute path anchored at this file's directory so nested Directory.Build.props
+         files cannot silently split the artifacts tree. -->
+    <ArtifactsPath>$(MSBuildThisFileDirectory)artifacts</ArtifactsPath>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <RunSettingsFilePath>$(MSBuildThisFileDirectory)test.runsettings</RunSettingsFilePath>
+  </PropertyGroup>
+</Project>
