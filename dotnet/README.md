@@ -36,13 +36,28 @@ dotnet add package Kata.Workflows
 
 ## Wiring into a Shokunin host
 
-Register the steps and services in DI via `AddKataWorkflows()`, and merge `KataStepTypes.All` into your `StepTypeRegistry`:
+`Kata.Workflows` needs `Shokunin.Workflows` 0.4.1 or later. Both steps carry the `StepMetadata` Shokunin requires at registration, so they show in Studio's step palette under **Agents**.
+
+In a host built with `Shokunin.Hosting` (`AddShokuninWeb` or `AddShokunin`), register the steps on the Shokunin builder and the services with `AddKataWorkflows()`. Shokunin builds the `IStepTypeRegistry` from its `AddStep` calls, so do not register a `StepTypeRegistry` of your own: it would replace Shokunin's and drop every other step.
 
 ```csharp
 using Kata.Workflows;
-using Shokunin.Workflows.Loading;
 
-services.AddKataWorkflows(); // binds "Kata" config section lazily (boot-safe when absent)
+builder.Services.AddKataWorkflows(); // binds the "Kata" config section lazily (boot-safe when absent)
+
+builder.AddShokuninWeb(shokunin =>
+{
+    foreach (var (logicalName, stepType) in KataStepTypes.All)
+    {
+        shokunin.AddStep(logicalName, stepType);
+    }
+});
+```
+
+In a host that wires the engine by hand, without `Shokunin.Hosting`, merge `KataStepTypes.All` into the one `StepTypeRegistry` you build:
+
+```csharp
+services.AddKataWorkflows();
 
 var stepMap = new Dictionary<string, Type>(KataStepTypes.All)
 {
@@ -50,6 +65,8 @@ var stepMap = new Dictionary<string, Type>(KataStepTypes.All)
 };
 services.AddSingleton<IStepTypeRegistry>(new StepTypeRegistry(stepMap));
 ```
+
+If your `nuget.config` maps package patterns to sources, map `Kata.*` to the GitHub Packages source as well as `Shokunin.*`, or `Kata.Workflows` is looked up on nuget.org and the restore fails.
 
 Configuration (`appsettings.json` or environment variables):
 
@@ -76,6 +93,7 @@ Starts `kata run <spec-file>` asynchronously on a background task and returns `{
 {
   "id": "agent-task",
   "version": 1,
+  "metadata": { "displayName": "Agent task", "description": "Validates a Kata run-spec, runs it, and waits for the outcome.", "category": "Agents" },
   "steps": [
     { "id": "validate", "stepType": "kata-validate", "inputPath": "$.spec", "outputPath": "$.validation", "outcomeFrom": "$.validation.status", "outcomes": { "valid": "launch" }, "default": "reject" },
     { "id": "launch", "stepType": "kata-launch", "inputPath": "$.spec", "outputPath": "$.kata", "next": "wait" },
