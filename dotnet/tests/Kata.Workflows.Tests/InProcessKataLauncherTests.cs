@@ -27,6 +27,7 @@ public sealed class InProcessKataLauncherTests
     {
       "id": "kata-launch-and-wait",
       "version": 1,
+      "metadata": { "displayName": "Kata test workflow", "description": "Test fixture for Kata.Workflows.", "category": "Tests" },
       "steps": [
         { "id": "launch", "stepType": "kata-launch", "inputPath": "$.spec", "outputPath": "$.kata", "next": "wait" },
         { "id": "wait", "stepType": "noop", "waitFor": { "event": "kata.done", "key": "$.kata.correlationKey" }, "outputPath": "$.outcome" }

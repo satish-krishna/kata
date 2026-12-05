@@ -1,3 +1,4 @@
+using Shokunin.Workflows.Metadata;
 using Shokunin.Workflows.Steps;
 using WorkflowCore.Interface;
 
@@ -24,8 +25,19 @@ public sealed class KataValidateOut
 /// <see cref="KataRunSpec"/> through <see cref="IKataValidator"/> (<c>kata validate &lt;spec&gt;</c>)
 /// without spawning Claude or starting a run.
 /// </summary>
-public sealed class KataValidateStep : SchemaStep<KataRunSpec, KataValidateOut>
+public sealed class KataValidateStep : SchemaStep<KataRunSpec, KataValidateOut>, IStepMetadata
 {
+    /// <summary>
+    /// Step metadata Shokunin requires at registration (from <c>Shokunin.Workflows</c> 0.4) and
+    /// shows in Studio's step palette.
+    /// </summary>
+    public static StepMetadata Metadata { get; } = new(
+        DisplayName: "Kata Validate",
+        Description: "Checks a Kata run-spec with kata validate without starting Claude, and writes valid, status, exitCode and errors to workflow data.",
+        Category: "Agents",
+        Tags: ["kata", "agent", "validation"],
+        Version: "1.0.0");
+
     private readonly IKataValidator _validator;
 
     public KataValidateStep(IKataValidator validator)

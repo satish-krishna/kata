@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Shokunin.Workflows.Binding;
 using Shokunin.Workflows.ErrorHandling;
 using Shokunin.Workflows.Loading;
+using Shokunin.Workflows.Metadata;
 using Shokunin.Workflows.Schemas;
 using Xunit;
 
@@ -50,6 +51,7 @@ public sealed class KataWorkflowsRegistrationTests
         {
           "id": "validate-then-launch",
           "version": 1,
+          "metadata": { "displayName": "Kata test workflow", "description": "Test fixture for Kata.Workflows.", "category": "Tests" },
           "steps": [
             { "id": "validate", "stepType": "kata-validate", "inputPath": "$.spec", "outputPath": "$.validation", "next": "launch" },
             { "id": "launch", "stepType": "kata-launch", "inputPath": "$.spec", "outputPath": "$.kata", "next": "wait" },
@@ -74,5 +76,19 @@ public sealed class KataWorkflowsRegistrationTests
         var act = () => loader.Load(workflowJson);
 
         act.Should().NotThrow();
+    }
+
+    [Theory]
+    [InlineData(KataStepTypes.Launch)]
+    [InlineData(KataStepTypes.Validate)]
+    public void Every_Kata_step_carries_the_StepMetadata_Shokunin_requires_at_registration(string logicalName)
+    {
+        var stepType = KataStepTypes.All[logicalName];
+
+        var metadata = StepMetadataResolver.ResolveRequired(stepType, logicalName);
+
+        metadata.DisplayName.Should().NotBeNullOrWhiteSpace();
+        metadata.Description.Should().NotBeNullOrWhiteSpace();
+        metadata.Category.Should().Be("Agents");
     }
 }

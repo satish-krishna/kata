@@ -75,6 +75,7 @@ public sealed class KataLaunchStepTests
         {
           "id": "kata-launch-only",
           "version": 1,
+          "metadata": { "displayName": "Kata test workflow", "description": "Test fixture for Kata.Workflows.", "category": "Tests" },
           "steps": [
             { "id": "launch", "stepType": "kata-launch", "inputPath": "$.spec", "outputPath": "$.kata" }
           ]

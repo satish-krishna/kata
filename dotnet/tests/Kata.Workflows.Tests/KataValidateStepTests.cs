@@ -94,6 +94,7 @@ public sealed class KataValidateStepTests
         {
           "id": "kata-validate-only",
           "version": 1,
+          "metadata": { "displayName": "Kata test workflow", "description": "Test fixture for Kata.Workflows.", "category": "Tests" },
           "steps": [
             { "id": "validate", "stepType": "kata-validate", "inputPath": "$.spec", "outputPath": "$.validation" }
           ]

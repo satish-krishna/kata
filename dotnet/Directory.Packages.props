@@ -4,7 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- Shokunin workflow engine -->
-    <PackageVersion Include="Shokunin.Workflows" Version="0.1.0" />
+    <PackageVersion Include="Shokunin.Workflows" Version="0.4.1" />
 
     <!-- Microsoft.Extensions (aligned with Shokunin's 9.0.22 pin) -->
     <PackageVersion Include="Microsoft.Extensions.Configuration" Version="9.0.22" />

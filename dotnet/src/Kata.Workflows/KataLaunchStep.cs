@@ -1,3 +1,4 @@
+using Shokunin.Workflows.Metadata;
 using Shokunin.Workflows.Steps;
 using WorkflowCore.Interface;
 
@@ -97,8 +98,19 @@ public sealed class KataLaunchOut
 /// the run via <see cref="IKataLauncher"/>, and writes the key back to workflow data so a
 /// downstream <c>waitFor</c> step on <c>kata.done</c> binds its <c>EventKey</c> from it.
 /// </summary>
-public sealed class KataLaunchStep : SchemaStep<KataLaunchIn, KataLaunchOut>
+public sealed class KataLaunchStep : SchemaStep<KataLaunchIn, KataLaunchOut>, IStepMetadata
 {
+    /// <summary>
+    /// Step metadata Shokunin requires at registration (from <c>Shokunin.Workflows</c> 0.4) and
+    /// shows in Studio's step palette.
+    /// </summary>
+    public static StepMetadata Metadata { get; } = new(
+        DisplayName: "Kata Launch",
+        Description: "Starts a headless Kata coding-agent run from a run-spec in workflow data and returns a correlation key; pair it with a waitFor step on kata.done to receive the run's outcome.",
+        Category: "Agents",
+        Tags: ["kata", "agent", "claude"],
+        Version: "1.0.0");
+
     private readonly IKataLauncher _launcher;
 
     public KataLaunchStep(IKataLauncher launcher)
