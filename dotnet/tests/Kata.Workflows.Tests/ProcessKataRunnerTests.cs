@@ -196,6 +196,21 @@ public sealed class ProcessKataRunnerTests : IDisposable
     }
 
     [Fact]
+    public async Task The_buffer_size_is_not_a_cap_a_reader_gets_every_event()
+    {
+        await using var run = await Start("chatty", bufferSize: 4);
+
+        var count = 0;
+        await foreach (var ev in run.ReadEventsAsync().WithCancellation(Timeout()))
+        {
+            count++;
+        }
+
+        count.Should().Be(3001, "3000 assistant.text events and run.completed all pass a 4-event buffer");
+        (await run.Completion.WaitAsync(Deadline)).Result.Should().Be("chatty done");
+    }
+
+    [Fact]
     public async Task Disposing_without_reading_does_not_hang_on_a_full_event_buffer()
     {
         var run = await Start("chatty");
@@ -258,14 +273,18 @@ public sealed class ProcessKataRunnerTests : IDisposable
         await start.Should().ThrowAsync<KataRunStartException>();
     }
 
-    private async Task<IKataRun> Start(string fakeMode, bool interactive = true)
+    private async Task<IKataRun> Start(string fakeMode, bool interactive = true, int bufferSize = 1024)
     {
         File.Exists(FakeKataBinaryPath).Should().BeTrue();
         Environment.SetEnvironmentVariable("KATA_FAKE_MODE", fakeMode);
         var runner = new ProcessKataRunner(
             Options.Create(new KataOptions { BinaryPath = FakeKataBinaryPath }),
             NullLogger<ProcessKataRunner>.Instance);
-        return await runner.StartAsync(new KataRunRequest(Spec(), "runner-" + fakeMode) { Interactive = interactive });
+        return await runner.StartAsync(new KataRunRequest(Spec(), "runner-" + fakeMode)
+        {
+            Interactive = interactive,
+            EventBufferSize = bufferSize,
+        });
     }
 
     private KataRunSpec Spec() => new() { Task = "test", Workdir = _workdir };

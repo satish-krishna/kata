@@ -253,6 +253,21 @@ public sealed class KataEventFold
     /// <summary>Folds one already-parsed event object.</summary>
     public void Add(JsonElement root) => KataEventStreamParser.Apply(root, this);
 
+    /// <summary>
+    /// Folds one event. Only <c>run.diff</c> and the terminal events carry outcome fields, so every
+    /// other event costs nothing here and its line is never parsed.
+    /// </summary>
+    public void Add(KataEvent ev)
+    {
+        ArgumentNullException.ThrowIfNull(ev);
+        if (ev.Type is not ("run.diff" or "run.completed" or "run.error" or "run.cancelled"))
+        {
+            return;
+        }
+
+        AddLine(ev.RawJson);
+    }
+
     /// <summary>The summary of every event folded so far.</summary>
     public KataEventSummary ToSummary() => new(
         TerminalType,

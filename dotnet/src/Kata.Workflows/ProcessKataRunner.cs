@@ -80,8 +80,6 @@ public sealed class ProcessKataRunner : IKataRunner
 /// <summary>One running <c>kata run</c> child process.</summary>
 internal sealed class ProcessKataRun : IKataRun
 {
-    /// <summary>Events held for a slow reader before the engine is made to wait.</summary>
-    internal const int EventBufferSize = 1024;
 
     private static readonly TimeSpan DefaultCancelGrace = TimeSpan.FromSeconds(10);
 
@@ -89,13 +87,7 @@ internal sealed class ProcessKataRun : IKataRun
     private readonly KataRunRequest _request;
     private readonly string _workdir;
     private readonly ILogger _logger;
-    private readonly Channel<KataEvent> _events = Channel.CreateBounded<KataEvent>(
-        new BoundedChannelOptions(EventBufferSize)
-        {
-            FullMode = BoundedChannelFullMode.Wait,
-            SingleReader = true,
-            SingleWriter = true,
-        });
+    private readonly Channel<KataEvent> _events;
     private readonly KataEventFold _fold = new();
     private readonly SemaphoreSlim _stdinLock = new(1, 1);
     private readonly CancellationTokenSource _stopDelivering = new();
@@ -112,6 +104,13 @@ internal sealed class ProcessKataRun : IKataRun
         _request = request;
         _workdir = workdir;
         _logger = logger;
+        _events = Channel.CreateBounded<KataEvent>(
+            new BoundedChannelOptions(request.EventBufferSize)
+            {
+                FullMode = BoundedChannelFullMode.Wait,
+                SingleReader = true,
+                SingleWriter = true,
+            });
     }
 
     public string RunId => _request.RunId;
@@ -252,9 +251,11 @@ internal sealed class ProcessKataRun : IKataRun
             string? line;
             while ((line = await _process.StandardOutput.ReadLineAsync().ConfigureAwait(false)) is not null)
             {
-                _fold.AddLine(line);
+                // One forward scan for the type; the line is parsed in full only for the
+                // outcome-bearing events, or when a reader asks for Data.
                 if (KataEvent.TryParse(line) is { } ev)
                 {
+                    _fold.Add(ev);
                     await DeliverAsync(ev).ConfigureAwait(false);
                 }
             }

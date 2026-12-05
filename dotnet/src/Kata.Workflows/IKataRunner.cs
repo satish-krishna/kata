@@ -19,6 +19,23 @@ public sealed record KataRunRequest(KataRunSpec Spec, string RunId)
     /// </summary>
     public bool Interactive { get; init; } = true;
 
+    /// <summary>
+    /// How many events may wait for the reader (default 1,024). It is not a limit on how many
+    /// events a run has: the reader takes them as they come. Only when the reader falls this far
+    /// behind does the runner stop reading stdout until it catches up, so no event is ever dropped
+    /// and the engine waits on its own output meanwhile. Control calls are not affected: they go
+    /// to stdin and never pass through this buffer.
+    /// </summary>
+    public int EventBufferSize
+    {
+        get => _eventBufferSize;
+        init => _eventBufferSize = value >= 1
+            ? value
+            : throw new ArgumentOutOfRangeException(nameof(EventBufferSize), "Must be at least 1.");
+    }
+
+    private readonly int _eventBufferSize = 1024;
+
     /// <summary>Passes <c>--full-payloads</c> to <c>kata run</c>.</summary>
     public bool FullPayloads { get; init; }
 
@@ -53,8 +70,9 @@ public interface IKataRunner
 }
 
 /// <summary>
-/// One started Kata run. Read <see cref="ReadEventsAsync"/> to the end (or dispose the run): the
-/// event buffer is bounded, so a run whose events nobody reads stops at the buffer's limit.
+/// One started Kata run. Read <see cref="ReadEventsAsync"/> to the end (or dispose the run): events
+/// wait in a bounded buffer (<see cref="KataRunRequest.EventBufferSize"/>), and a reader that stops
+/// reading makes the engine wait rather than lose events.
 /// </summary>
 public interface IKataRun : IAsyncDisposable
 {
