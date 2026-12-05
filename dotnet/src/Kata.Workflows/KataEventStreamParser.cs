@@ -70,90 +70,64 @@ public static class KataEventStreamParser
             return KataEventSummary.Empty;
         }
 
-        string? terminalType = null;
-        int? terminalExitCode = null;
-        var isError = false;
-        int? numTurns = null;
-        double? costUsd = null;
-        long? durationMs = null;
-        string? result = null;
-        string? errorMessage = null;
-        KataDiffSummary? diff = null;
-
+        var fold = new KataEventFold();
         using var reader = new StringReader(stdout);
         string? line;
         while ((line = reader.ReadLine()) is not null)
         {
-            if (string.IsNullOrWhiteSpace(line))
-            {
-                continue;
-            }
-
-            try
-            {
-                using var doc = JsonDocument.Parse(line);
-                if (doc.RootElement.ValueKind != JsonValueKind.Object)
-                {
-                    continue;
-                }
-
-                var root = doc.RootElement;
-                if (!root.TryGetProperty("type", out var typeProp) || typeProp.ValueKind != JsonValueKind.String)
-                {
-                    continue;
-                }
-
-                switch (typeProp.GetString())
-                {
-                    case "run.diff":
-                        diff = ParseDiff(root);
-                        break;
-
-                    case "run.completed":
-                        terminalType = "run.completed";
-                        terminalExitCode = ReadInt(root, "exit_code");
-                        isError = ReadBool(root, "is_error") ?? false;
-                        numTurns = ReadInt(root, "num_turns");
-                        costUsd = ReadDouble(root, "cost_usd");
-                        durationMs = ReadLong(root, "duration_ms");
-                        result = ReadString(root, "result");
-                        errorMessage = null;
-                        break;
-
-                    case "run.error":
-                        terminalType = "run.error";
-                        terminalExitCode = ReadInt(root, "exit_code");
-                        isError = true;
-                        costUsd = ReadDouble(root, "cost_usd");
-                        durationMs = ReadLong(root, "duration_ms");
-                        errorMessage = ReadString(root, "message");
-                        break;
-
-                    case "run.cancelled":
-                        terminalType = "run.cancelled";
-                        terminalExitCode = ReadInt(root, "exit_code");
-                        isError = true;
-                        costUsd = ReadDouble(root, "cost_usd");
-                        durationMs = ReadLong(root, "duration_ms");
-                        break;
-                }
-            }
-            catch (JsonException)
-            {
-                // Ignore non-JSON lines defensively: the parser must never throw on unexpected output.
-            }
+            fold.AddLine(line);
         }
 
-        return new KataEventSummary(
-            terminalType,
-            terminalExitCode,
-            isError,
-            numTurns,
-            costUsd,
-            durationMs,
-            result,
-            errorMessage,
-            diff);
+        return fold.ToSummary();
+    }
+
+    /// <summary>
+    /// Folds one event object into <paramref name="state"/>. Shared by <see cref="Parse"/> and the
+    /// line-by-line <see cref="KataEventFold"/> a streaming run uses.
+    /// </summary>
+    internal static void Apply(JsonElement root, KataEventFold state)
+    {
+        if (root.ValueKind != JsonValueKind.Object
+            || !root.TryGetProperty("type", out var typeProp)
+            || typeProp.ValueKind != JsonValueKind.String)
+        {
+            return;
+        }
+
+        switch (typeProp.GetString())
+        {
+            case "run.diff":
+                state.Diff = ParseDiff(root);
+                break;
+
+            case "run.completed":
+                state.TerminalType = "run.completed";
+                state.TerminalExitCode = ReadInt(root, "exit_code");
+                state.IsError = ReadBool(root, "is_error") ?? false;
+                state.NumTurns = ReadInt(root, "num_turns");
+                state.CostUsd = ReadDouble(root, "cost_usd");
+                state.DurationMs = ReadLong(root, "duration_ms");
+                state.Result = ReadString(root, "result");
+                state.ErrorMessage = null;
+                break;
+
+            case "run.error":
+                state.TerminalType = "run.error";
+                state.TerminalExitCode = ReadInt(root, "exit_code");
+                state.IsError = true;
+                state.CostUsd = ReadDouble(root, "cost_usd");
+                state.DurationMs = ReadLong(root, "duration_ms");
+                state.ErrorMessage = ReadString(root, "message");
+                break;
+
+            case "run.cancelled":
+                state.TerminalType = "run.cancelled";
+                state.TerminalExitCode = ReadInt(root, "exit_code");
+                state.IsError = true;
+                state.CostUsd = ReadDouble(root, "cost_usd");
+                state.DurationMs = ReadLong(root, "duration_ms");
+                break;
+        }
     }
 
     private static KataDiffSummary ParseDiff(JsonElement root)
@@ -231,4 +205,78 @@ public static class KataEventStreamParser
         obj.TryGetProperty(name, out var prop) && prop.ValueKind == JsonValueKind.Number && prop.TryGetDouble(out var value)
             ? value
             : null;
+}
+
+/// <summary>
+/// Accumulates a <see cref="KataEventSummary"/> one NDJSON line or event at a time, so a streaming
+/// run never holds its whole stdout in memory. Tolerates blank and non-JSON lines.
+/// </summary>
+public sealed class KataEventFold
+{
+    internal string? TerminalType { get; set; }
+
+    internal int? TerminalExitCode { get; set; }
+
+    internal bool IsError { get; set; }
+
+    internal int? NumTurns { get; set; }
+
+    internal double? CostUsd { get; set; }
+
+    internal long? DurationMs { get; set; }
+
+    internal string? Result { get; set; }
+
+    internal string? ErrorMessage { get; set; }
+
+    internal KataDiffSummary? Diff { get; set; }
+
+    /// <summary>Folds one stdout line; blank and non-JSON lines are ignored.</summary>
+    public void AddLine(string? line)
+    {
+        if (string.IsNullOrWhiteSpace(line))
+        {
+            return;
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(line);
+            KataEventStreamParser.Apply(doc.RootElement, this);
+        }
+        catch (JsonException)
+        {
+            // Never throw on unexpected output.
+        }
+    }
+
+    /// <summary>Folds one already-parsed event object.</summary>
+    public void Add(JsonElement root) => KataEventStreamParser.Apply(root, this);
+
+    /// <summary>
+    /// Folds one event. Only <c>run.diff</c> and the terminal events carry outcome fields, so every
+    /// other event costs nothing here and its line is never parsed.
+    /// </summary>
+    public void Add(KataEvent ev)
+    {
+        ArgumentNullException.ThrowIfNull(ev);
+        if (ev.Type is not ("run.diff" or "run.completed" or "run.error" or "run.cancelled"))
+        {
+            return;
+        }
+
+        AddLine(ev.RawJson);
+    }
+
+    /// <summary>The summary of every event folded so far.</summary>
+    public KataEventSummary ToSummary() => new(
+        TerminalType,
+        TerminalExitCode,
+        IsError,
+        NumTurns,
+        CostUsd,
+        DurationMs,
+        Result,
+        ErrorMessage,
+        Diff);
 }

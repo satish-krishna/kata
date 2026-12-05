@@ -108,3 +108,35 @@ When the run finishes, `InProcessKataLauncher` closes stdin (so headless `ask_us
 - `exitCode`, `isError`, `result`, `errorMessage`, `numTurns`, `costUsd`, `durationMs`
 - `diff`: `{ worktree, branch, files, insertions, deletions, byType }` (when `run.diff` was emitted)
 - `verdict`: parsed JSON object from `result.json` / `verdictFile` (when present)
+
+## Streaming runs (`IKataRunner`)
+
+`IKataRunner` starts a run a host can watch and steer while it works, with no workflow engine involved. `AddKataWorkflows()` registers it as `ProcessKataRunner`; `kata-launch` uses the same runner in headless mode.
+
+```csharp
+await using var run = await runner.StartAsync(new KataRunRequest(spec, runId));
+
+await foreach (var ev in run.ReadEventsAsync(ct))
+{
+    relay.Publish(ev.RawJson); // the line exactly as kata printed it, never parsed
+
+    if (ev.AsAskRequest() is { } ask)               // Kata's ask_user tool
+    {
+        var answers = await AskOperator(ask);        // one inner list per question
+        await run.AnswerAsync(ask.Id, answers);
+    }
+    else if (ev.AsPermissionRequest() is { } check) // Kata's approve_tool tool
+    {
+        await run.DecideAsync(check.Id, allow: await Approve(check), reason: "needs review");
+    }
+}
+
+var outcome = await run.Completion; // the same KataOutcome kata.done carries
+```
+
+- `ReadEventsAsync` yields every event in order and ends after the terminal one. Read it to the end, or dispose the run.
+- `KataRunRequest.EventBufferSize` (default 1,024) is how far the reader may fall behind, not how many events a run has. When the reader is that far behind, the runner stops reading stdout until it catches up: no event is dropped, and the engine waits on its own output meanwhile. Control calls go to stdin and never wait on this buffer.
+- Each event costs one forward scan of its line for `type`, which Kata prints first. `RawJson` is the line as printed; `Data` parses it on first access. The outcome fold parses only `run.diff` and the terminal events.
+- `AnswerAsync`, `DecideAsync`, `SayAsync` and `CancelAsync` write the stdin control lines `answer`, `decide`, `say` and `cancel`. `CancelAsync` kills the process tree if the engine has not exited after the grace period (10 seconds by default).
+- `KataRunRequest.Interactive` is `true` by default. Set it to `false` to close stdin at start: a question then ends the run with exit 123, and the control calls throw.
+- `StartAsync` throws `KataRunStartException` when `Kata:BinaryPath` is not set or the binary cannot start.

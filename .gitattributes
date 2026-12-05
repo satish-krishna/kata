@@ -5,6 +5,10 @@
 # windows-latest (Rust) and ubuntu-latest (web) jobs; CRLF drift would break them.
 * text=auto eol=lf
 
+# Windows batch files need CRLF: cmd.exe misreads goto labels in LF-only files.
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
 # Binary assets — never apply text/EOL conversion.
 *.woff2 binary
 *.woff binary
