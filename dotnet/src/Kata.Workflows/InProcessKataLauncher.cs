@@ -1,27 +1,27 @@
 using System.Diagnostics;
-using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using WorkflowCore.Interface;
 
 namespace Kata.Workflows;
 
 /// <summary>
-/// Spawns the <c>kata</c> binary as a child process on a background task (so
-/// <see cref="KataLaunchStep"/> never blocks a workflow thread on a minutes-long agent run),
-/// closes stdin immediately for headless safety (Kata v3.0.0+ <c>ask_user</c> contract), parses
-/// stdout NDJSON <c>KataEvent</c> lines, maps the exit code via <see cref="KataExitCodeMapper"/>,
-/// reads an optional or required structured verdict JSON file, and publishes the resulting
-/// <see cref="KataOutcome"/> on <c>kata.done</c>.
+/// The Shokunin adapter over <see cref="IKataRunner"/>: starts a headless run on a background task
+/// (so <see cref="KataLaunchStep"/> never blocks a workflow thread on a minutes-long agent run),
+/// drains its events, and publishes the resulting <see cref="KataOutcome"/> on <c>kata.done</c>.
+/// The runner closes stdin at start for headless safety (Kata v3.0.0+ <c>ask_user</c> contract),
+/// maps the exit code via <see cref="KataExitCodeMapper"/> and reads the optional or required
+/// structured verdict JSON file.
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Boot safety:</b> <see cref="KataOptions"/> is read lazily inside <see cref="RunAsync"/> via
+/// <b>Boot safety:</b> <see cref="KataOptions"/> is read lazily when a run starts via
 /// <c>IOptions&lt;KataOptions&gt;.Value</c> -- never in the constructor -- so a host boots cleanly
 /// even when the <c>"Kata"</c> configuration section is absent.
 /// </para>
 /// <para>
-/// <b>Never-hang contract:</b> every code path through <see cref="RunAsync"/> ends in exactly one
+/// <b>Never-hang contract:</b> every code path through a launch ends in exactly one
 /// <c>PublishEvent("kata.done", ...)</c> call, including missing <c>BinaryPath</c>, a process that
 /// fails to start, a non-zero exit, and a missing/malformed required verdict file.
 /// </para>
@@ -35,17 +35,25 @@ namespace Kata.Workflows;
 public sealed class InProcessKataLauncher : IKataLauncher
 {
     private readonly IWorkflowHost _host;
-    private readonly IOptions<KataOptions> _options;
+    private readonly IKataRunner _runner;
     private readonly ILogger<InProcessKataLauncher> _logger;
 
+    /// <param name="host">The workflow host <c>kata.done</c> is published to.</param>
+    /// <param name="options">Kata settings, read when a run starts.</param>
+    /// <param name="logger">Logger.</param>
+    /// <param name="runner">
+    /// The runner that starts the process; DI supplies the registered <see cref="IKataRunner"/>.
+    /// When <see langword="null"/>, a <see cref="ProcessKataRunner"/> over <paramref name="options"/>.
+    /// </param>
     public InProcessKataLauncher(
         IWorkflowHost host,
         IOptions<KataOptions> options,
-        ILogger<InProcessKataLauncher> logger)
+        ILogger<InProcessKataLauncher> logger,
+        IKataRunner? runner = null)
     {
         _host = host;
-        _options = options;
         _logger = logger;
+        _runner = runner ?? new ProcessKataRunner(options, NullLogger<ProcessKataRunner>.Instance);
     }
 
     public void Launch(KataLaunchRequest request, string correlationKey)
@@ -59,90 +67,41 @@ public sealed class InProcessKataLauncher : IKataLauncher
 
     private async Task RunAsync(KataLaunchRequest request, string correlationKey)
     {
-        var outcome = new KataOutcome
-        {
-            Exit = KataExitStatus.Error,
-            IsError = true,
-        };
+        KataOutcome outcome;
 
         try
         {
-            var options = _options.Value;
-
-            if (string.IsNullOrWhiteSpace(options.BinaryPath))
+            // Headless (Kata v3.0.0+ contract): stdin is closed at start, so an unanswerable
+            // ask.requested or permission.requested exits 123 instead of hanging.
+            var runRequest = new KataRunRequest(request.Spec, correlationKey)
             {
-                _logger.LogError(
-                    "Kata:BinaryPath is not configured; publishing an error outcome for {CorrelationKey}.",
-                    correlationKey);
-                outcome.ErrorMessage = "Kata:BinaryPath is not configured.";
-            }
-            else
+                Interactive = false,
+                FullPayloads = request.FullPayloads,
+                VerdictFile = request.VerdictFile,
+                RequireVerdict = request.RequireVerdict,
+            };
+
+            await using var run = await _runner.StartAsync(runRequest).ConfigureAwait(false);
+
+            // Drain the stream so the bounded event buffer never holds the engine up.
+            await foreach (var _ in run.ReadEventsAsync().ConfigureAwait(false))
             {
-                var workdir = ResolveWorkdir(options, request.Spec);
-                var runSpecFileName = string.IsNullOrWhiteSpace(options.RunSpecFileName)
-                    ? KataRunSpecWriter.DefaultFileNameFor(correlationKey)
-                    : options.RunSpecFileName;
-                var runSpecPath = KataRunSpecWriter.Write(
-                    request.Spec,
-                    workdir,
-                    correlationKey,
-                    Path.Combine(workdir, runSpecFileName));
-
-                var psi = BuildStartInfo(options.BinaryPath, workdir, runSpecPath, request.FullPayloads);
-
-                using var process = new Process { StartInfo = psi };
-                var started = TryStart(process, options.BinaryPath, correlationKey, out var startError);
-
-                if (!started)
-                {
-                    outcome.ErrorMessage = startError;
-                }
-                else
-                {
-                    // Close stdin immediately (Kata v3.0.0+ contract): delivers EOF so an
-                    // unanswerable ask.requested or permission.requested exits 123 immediately
-                    // instead of hanging indefinitely.
-                    CloseStandardInputSafely(process);
-
-                    // Drain redirected pipes concurrently with the exit wait to prevent OS pipe
-                    // buffer deadlocks on chatty runs.
-                    var stdoutTask = process.StandardOutput.ReadToEndAsync();
-                    var stderrTask = process.StandardError.ReadToEndAsync();
-
-                    await process.WaitForExitAsync().ConfigureAwait(false);
-                    var stdout = await stdoutTask.ConfigureAwait(false);
-                    var stderr = await stderrTask.ConfigureAwait(false);
-
-                    var exitCode = process.ExitCode;
-                    var exitStatus = KataExitCodeMapper.Map(exitCode);
-                    var events = KataEventStreamParser.Parse(stdout);
-
-                    outcome = new KataOutcome
-                    {
-                        Exit = exitStatus,
-                        ExitCode = exitCode,
-                        IsError = exitStatus != KataExitStatus.Completed || events.IsError,
-                        Result = events.Result,
-                        ErrorMessage = events.ErrorMessage,
-                        NumTurns = events.NumTurns,
-                        CostUsd = events.CostUsd,
-                        DurationMs = events.DurationMs,
-                        Diff = events.Diff,
-                    };
-
-                    if (exitStatus != KataExitStatus.Completed
-                        && string.IsNullOrWhiteSpace(outcome.ErrorMessage)
-                        && !string.IsNullOrWhiteSpace(stderr))
-                    {
-                        outcome.ErrorMessage = stderr.Trim();
-                    }
-
-                    if (exitStatus == KataExitStatus.Completed)
-                    {
-                        ApplyVerdict(outcome, workdir, request, correlationKey);
-                    }
-                }
             }
+
+            outcome = await run.Completion.ConfigureAwait(false);
+        }
+        catch (KataRunStartException ex)
+        {
+            _logger.LogError(
+                "Kata run for {CorrelationKey} did not start: {Error}; publishing an error outcome.",
+                correlationKey,
+                ex.Message);
+            outcome = new KataOutcome
+            {
+                Exit = KataExitStatus.Error,
+                IsError = true,
+                ErrorMessage = ex.Message,
+            };
         }
         catch (Exception ex)
         {
@@ -167,100 +126,6 @@ public sealed class InProcessKataLauncher : IKataLauncher
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to publish {EventName} for {CorrelationKey}.", KataStepTypes.DoneEventName, correlationKey);
-        }
-    }
-
-    private void ApplyVerdict(
-        KataOutcome outcome,
-        string workdir,
-        KataLaunchRequest request,
-        string correlationKey)
-    {
-        var verdictRequired = request.RequireVerdict || !string.IsNullOrWhiteSpace(request.VerdictFile);
-        var verdictFile = string.IsNullOrWhiteSpace(request.VerdictFile)
-            ? ResultJsonReader.DefaultFileName
-            : request.VerdictFile;
-
-        if (!verdictRequired)
-        {
-            // Opportunistic read: if the default result.json exists and is a valid JSON object,
-            // attach it; if it does not exist, a completed Kata v4 run succeeds without one.
-            var defaultPath = Path.Combine(workdir, verdictFile);
-            if (!File.Exists(defaultPath))
-            {
-                return;
-            }
-
-            var optionalVerdict = ResultJsonReader.Read(workdir, verdictFile, out var optionalError);
-            if (optionalVerdict is not null)
-            {
-                outcome.Verdict = optionalVerdict;
-            }
-            else
-            {
-                _logger.LogWarning(
-                    "Optional verdict file was present but unreadable for {CorrelationKey}: {Error}",
-                    correlationKey,
-                    optionalError);
-            }
-
-            return;
-        }
-
-        var read = ResultJsonReader.Read(workdir, verdictFile, out var readError);
-        if (read is null)
-        {
-            _logger.LogError(
-                "kata exited 0 but required verdict file '{VerdictFile}' was unreadable for {CorrelationKey}: {Error}",
-                verdictFile,
-                correlationKey,
-                readError);
-            outcome.Exit = KataExitStatus.Error;
-            outcome.IsError = true;
-            outcome.ErrorMessage = readError;
-            outcome.Verdict = null;
-        }
-        else
-        {
-            outcome.Verdict = read;
-        }
-    }
-
-    private bool TryStart(Process process, string binaryPath, string correlationKey, out string? error)
-    {
-        try
-        {
-            if (process.Start())
-            {
-                error = null;
-                return true;
-            }
-
-            error = $"Failed to start kata binary '{binaryPath}'.";
-            _logger.LogError("Failed to start kata binary '{BinaryPath}' for {CorrelationKey}.", binaryPath, correlationKey);
-            return false;
-        }
-        catch (Exception ex)
-        {
-            error = ex.Message;
-            _logger.LogError(ex, "Failed to start kata binary '{BinaryPath}' for {CorrelationKey}.", binaryPath, correlationKey);
-            return false;
-        }
-    }
-
-    private static void CloseStandardInputSafely(Process process)
-    {
-        try
-        {
-            process.StandardInput.Close();
-        }
-        catch (IOException)
-        {
-            // Child already exited before stdin closed.
-        }
-        catch (InvalidOperationException)
-        {
-            // StandardInput not available.
         }
     }
 

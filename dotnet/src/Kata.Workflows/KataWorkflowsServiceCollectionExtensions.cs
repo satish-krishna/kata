@@ -11,6 +11,7 @@ public static class KataWorkflowsServiceCollectionExtensions
 {
     /// <summary>
     /// Registers <see cref="KataOptions"/> bound lazily from <paramref name="configurationSection"/>,
+    /// <see cref="IKataRunner"/> (<see cref="ProcessKataRunner"/>, the streaming runner),
     /// <see cref="IKataLauncher"/> (<see cref="InProcessKataLauncher"/>),
     /// <see cref="IKataValidator"/> (<see cref="InProcessKataValidator"/>), and the transient step
     /// bodies (<see cref="KataLaunchStep"/> and <see cref="KataValidateStep"/>).
@@ -50,6 +51,7 @@ public static class KataWorkflowsServiceCollectionExtensions
 
     private static void RegisterCoreServices(IServiceCollection services)
     {
+        services.TryAddTransient<IKataRunner, ProcessKataRunner>();
         services.TryAddTransient<IKataLauncher, InProcessKataLauncher>();
         services.TryAddTransient<IKataValidator, InProcessKataValidator>();
         services.AddTransient<KataLaunchStep>();
