@@ -2,10 +2,10 @@ import { Component, input, output } from '@angular/core';
 import type { BrnDialogState } from '@spartan-ng/brain/dialog';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
-import type { KindGroup } from '../lib/given';
+import type { KindGroup, PreviewSettingRow } from '../lib/given';
 import { GivenList, type GivenToggle } from './given-list';
 
-export type PreviewSettingRow = { label: string; value: string; source: string };
+export type { PreviewSettingRow };
 export type PreviewEnvRow = { name: string; source: string; apiKey?: boolean };
 export type PreviewSection = { title: string; groups: KindGroup[] };
 

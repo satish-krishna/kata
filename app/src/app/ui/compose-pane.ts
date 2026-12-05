@@ -62,6 +62,8 @@ export class ComposePane {
   readonly form = input.required<FieldTree<RunSpec>>();
   readonly catalog = input.required<CatalogEntry[]>();
   readonly presets = input.required<Preset[]>();
+  /** False where the host has no folder picker (a web host): the workdir is typed. */
+  readonly canPickWorkdir = input(true);
   readonly pickWorkdir = output<void>();
   readonly savePreset = output<{ name: string; body: string }>();
 

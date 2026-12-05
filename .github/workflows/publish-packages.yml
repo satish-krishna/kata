@@ -76,3 +76,61 @@ jobs:
             --source "https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json" \
             --api-key "$GITHUB_TOKEN" \
             --skip-duplicate
+
+  publish-runner-ui:
+    # The run screens as @satish-krishna/kata-runner, for hosts such as Dojo (app/package/README.md).
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Resolve and validate version
+        id: version
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            raw="$INPUT_VERSION"
+          else
+            raw="$REF_NAME"
+          fi
+          ver="${raw#v}"
+          if ! [[ "$ver" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Invalid SemVer version '$raw' (expected X.Y.Z or X.Y.Z-prerelease)"
+            exit 1
+          fi
+          echo "value=$ver" >> "$GITHUB_OUTPUT"
+          echo "Publishing @satish-krishna/kata-runner $ver"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: 'https://npm.pkg.github.com'
+          scope: '@satish-krishna'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - run: npm ci
+
+      - name: Build @satish-krishna/kata-runner
+        env:
+          PACKAGE_VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          npm pkg set version="$PACKAGE_VERSION" --prefix package
+          npm run build:lib
+
+      - name: Publish to GitHub Packages
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PACKAGE_VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          if npm view "@satish-krishna/kata-runner@${PACKAGE_VERSION}" version >/dev/null 2>&1; then
+            echo "@satish-krishna/kata-runner@${PACKAGE_VERSION} is already published; skipping."
+          else
+            npm publish ./dist/kata-runner-pkg
+          fi

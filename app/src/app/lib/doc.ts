@@ -1,7 +1,7 @@
 import remarkGfm from 'remark-gfm';
 import remarkParse from 'remark-parse';
 import { unified } from 'unified';
-import { parseFrontMatter } from './sdlc';
+import { parseFrontMatter } from './front-matter';
 
 /* Helpers over a markdown document that the change page's document layout shares: the heading outline and one `##`
  * section. The heading slug lives here too; MarkdownBody puts the outline's ids on the rendered heading elements, so a

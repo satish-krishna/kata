@@ -110,6 +110,8 @@ jobs:
         run: npm run check:wiring
       - name: Build
         run: npm run build
+      - name: Build the run screens package (@satish-krishna/kata-runner)
+        run: npm run build:lib
       - name: Unit tests (Vitest)
         run: npm test -- --watch=false
       - name: Install Playwright Chromium

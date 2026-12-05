@@ -8,6 +8,8 @@ import type { LockReason } from '@bindings/LockReason';
 import type { Mode } from '@bindings/Mode';
 import type { Resolved } from '@bindings/Resolved';
 import type { ResolvedItem } from '@bindings/ResolvedItem';
+import type { RunSetting } from '@bindings/RunSetting';
+import type { RunSettings } from '@bindings/RunSettings';
 import type { SettingSource } from '@bindings/SettingSource';
 import type { Source } from '@bindings/Source';
 import type { RunGiven } from './events';
@@ -236,4 +238,37 @@ export function recordedRows(items: readonly GivenItem[]): PresetRow[] {
 /** The mode a recorded run was made in: AI-SDLC when its options name a required plugin. */
 export function modeOf(given: RunGiven): Mode {
   return (given.options?.required_plugins.length ?? 0) > 0 ? 'sdlc' : 'workbench';
+}
+
+/** One setting row of a run preview: its value and where it comes from. */
+export type PreviewSettingRow = { label: string; value: string; source: string };
+
+/** Seconds as `45 s`, `30 min`, `1 h 30 min`. */
+export function duration(secs: number): string {
+  if (!Number.isFinite(secs) || secs < 60) return `${secs} s`;
+  const h = Math.floor(secs / 3600);
+  const m = Math.floor((secs % 3600) / 60);
+  const s = Math.floor(secs % 60);
+  return [h > 0 ? `${h} h` : '', m > 0 ? `${m} min` : '', s > 0 ? `${s} s` : ''].filter(Boolean).join(' ');
+}
+
+/** The eight settings of a run, each as a value and where it comes from. A limit nobody set reads "none". */
+export function settingRows(settings: RunSettings, mode: Mode): PreviewSettingRow[] {
+  const row = (label: string, s: RunSetting, show: (v: string) => string, unset: string): PreviewSettingRow => ({
+    label,
+    value: s.value === null ? unset : show(s.value),
+    source: settingSourceLabel(s.source, mode),
+  });
+  const same = (v: string) => v;
+  const secs = (v: string) => duration(Number(v));
+  return [
+    row('Model', settings.model, same, 'default'),
+    row('Effort level', settings.effort, same, 'default'),
+    row('Permission posture', settings.permission_posture, same, 'none'),
+    row('Empty room', settings.empty_room, same, 'none'),
+    row('Answer deadline', settings.answer_deadline, secs, 'waits until answered'),
+    row('Time limit', settings.time_limit, secs, 'none'),
+    row('Turn cap', settings.turn_cap, same, 'none'),
+    row('Spending ceiling', settings.spending_ceiling, (v) => `$${v}`, 'none'),
+  ];
 }

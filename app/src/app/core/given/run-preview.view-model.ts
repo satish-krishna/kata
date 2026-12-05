@@ -1,12 +1,11 @@
 import { Injectable, Injector, computed, effect, inject, signal, untracked } from '@angular/core';
-import type { Mode } from '@bindings/Mode';
-import type { RunSetting } from '@bindings/RunSetting';
-import type { RunSettings } from '@bindings/RunSettings';
 import type { RoundOffer } from '@bindings/RoundOffer';
 import type { RoundPicks } from '@bindings/RoundPicks';
 import type { RoundPlan } from '@bindings/RoundPlan';
 import type { RunSpec } from '@bindings/RunSpec';
-import { groupRows, isSwitchable, itemSourceLabel, presetRows, settingSourceLabel, toGiven, toggle, type PresetFrom, type PresetRow } from '../../lib/given';
+import { duration, groupRows, isSwitchable, itemSourceLabel, presetRows, settingRows, toGiven, toggle, type PresetFrom, type PresetRow } from '../../lib/given';
+
+export { duration, settingRows } from '../../lib/given';
 import { buildPreviewFor, safetyRules, type BuildPreviewKind, type BuildPreviewPlan } from '../../lib/sdlc';
 import { buildRequest, createBuildForm, limitSecs, picksOf, type BuildFormState, type BuildStartRequest } from '../../ui/build-dialog';
 import type { PreviewEnvRow, PreviewSection, PreviewSettingRow } from '../../ui/run-preview-dialog';
@@ -41,36 +40,6 @@ export type BuildPreviewRequest = {
 
 /** What the engineer confirmed: the keys switched off for the build, the time limit the fields asked for, and for a round the picks with the plan the dialog showed for them. */
 export type BuildPreviewResult = { off: ReadonlySet<string>; request: BuildStartRequest | null; picks: RoundPicks | null; plan: RoundPlan | null };
-
-/** Seconds as `45 s`, `30 min`, `1 h 30 min`. */
-export function duration(secs: number): string {
-  if (!Number.isFinite(secs) || secs < 60) return `${secs} s`;
-  const h = Math.floor(secs / 3600);
-  const m = Math.floor((secs % 3600) / 60);
-  const s = Math.floor(secs % 60);
-  return [h > 0 ? `${h} h` : '', m > 0 ? `${m} min` : '', s > 0 ? `${s} s` : ''].filter(Boolean).join(' ');
-}
-
-/** The eight settings of a run, each as a value and where it comes from. A limit nobody set reads "none". */
-export function settingRows(settings: RunSettings, mode: Mode): PreviewSettingRow[] {
-  const row = (label: string, s: RunSetting, show: (v: string) => string, unset: string): PreviewSettingRow => ({
-    label,
-    value: s.value === null ? unset : show(s.value),
-    source: settingSourceLabel(s.source, mode),
-  });
-  const same = (v: string) => v;
-  const secs = (v: string) => duration(Number(v));
-  return [
-    row('Model', settings.model, same, 'default'),
-    row('Effort level', settings.effort, same, 'default'),
-    row('Permission posture', settings.permission_posture, same, 'none'),
-    row('Empty room', settings.empty_room, same, 'none'),
-    row('Answer deadline', settings.answer_deadline, secs, 'waits until answered'),
-    row('Time limit', settings.time_limit, secs, 'none'),
-    row('Turn cap', settings.turn_cap, same, 'none'),
-    row('Spending ceiling', settings.spending_ceiling, (v) => `$${v}`, 'none'),
-  ];
-}
 
 /** Where a build's shown time limit comes from, in the words next to it. */
 const LIMIT_SOURCE_LABELS: Record<BuildPreviewPlan['limitSource'], string> = {

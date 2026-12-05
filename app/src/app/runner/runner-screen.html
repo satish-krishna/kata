@@ -1,0 +1,67 @@
+<div class="wb-panes kr-screen">
+  <div class="wb-pane wb-pane--rail">
+    <div class="wb-rail__head">
+      <span class="kata-eyebrow">Runs</span>
+      <div class="kr-head__actions">
+        <button hlmBtn size="sm" type="button" data-new-run (click)="vm.compose()"><ng-icon name="lucidePlus" size="14" />New run</button>
+      </div>
+    </div>
+    <div class="wb-pane__body">
+      <app-run-list [runs]="vm.runs()" [selectedId]="vm.selectedId()" (pick)="vm.select($event)" />
+    </div>
+  </div>
+
+  @if (vm.view() === 'compose') {
+    <div class="wb-pane wb-pane--compose">
+      <div class="wb-pane__head">
+        <span class="kata-eyebrow">Compose · the run-spec</span>
+        <div class="kr-head__actions">
+          <button hlmBtn variant="ghost" size="sm" type="button" (click)="vm.closeCompose()"><ng-icon name="lucideX" size="14" />Close</button>
+          <button hlmBtn size="sm" type="button" data-start-run [disabled]="vm.starting()" (click)="vm.start()">
+            <ng-icon name="lucidePlay" size="14" />Run
+          </button>
+        </div>
+      </div>
+      <app-validation-banner [errors]="vm.errors()" />
+      <div class="wb-pane__body">
+        <app-compose-pane [form]="vm.form" [catalog]="vm.catalog()" [presets]="[]" [canPickWorkdir]="false" />
+      </div>
+    </div>
+  } @else {
+    <div class="wb-pane wb-pane--observe">
+      <div class="wb-pane__head">
+        <span class="kata-eyebrow">Observe · the run</span>
+        @if (vm.selected(); as run) {
+          <span class="kr-head__name" [attr.title]="run.name">{{ run.name }}</span>
+        }
+        @if (vm.live()) {
+          <div class="kr-head__actions">
+            <button hlmBtn variant="danger" size="sm" type="button" data-cancel-run (click)="vm.cancel()">
+              <ng-icon name="lucideSquare" size="14" />Cancel
+            </button>
+          </div>
+        }
+      </div>
+      @if (vm.selectedId() === null) {
+        <p class="kr-empty">Pick a run, or start a new one.</p>
+      } @else {
+        <app-observe-pane
+          [state]="vm.run().state"
+          [events]="vm.run().events"
+          [spec]="vm.selected()?.spec ?? null"
+          [summary]="vm.run().summary"
+          [asks]="vm.run().asks"
+          [permissions]="vm.run().permissions"
+          [given]="vm.run().given"
+          [messages]="vm.run().messages"
+          [refusal]="vm.run().refusal"
+          [draft]="vm.draft()"
+          (draftChange)="vm.draft.set($event)"
+          (answer)="vm.answer($event)"
+          (decide)="vm.decide($event)"
+          (say)="vm.say($event)"
+        />
+      }
+    </div>
+  }
+</div>

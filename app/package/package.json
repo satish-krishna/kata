@@ -1,0 +1,48 @@
+{
+  "name": "@satish-krishna/kata-runner",
+  "version": "4.2.0",
+  "license": "MIT",
+  "description": "Kata run screens (compose, live events, ask_user and approve_tool, messages, cancel) for hosts other than the Kata Workbench, such as Dojo.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/satish-krishna/kata.git",
+    "directory": "app"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
+  "sideEffects": [
+    "*.css"
+  ],
+  "peerDependencies": {
+    "@angular/cdk": "^22.0.0",
+    "@angular/common": "^22.0.0",
+    "@angular/core": "^22.0.0",
+    "@angular/forms": "^22.0.0",
+    "@ng-icons/core": ">=32.0.0 <34.0.0",
+    "@ng-icons/lucide": ">=32.0.0 <34.0.0",
+    "@spartan-ng/brain": "^1.8.0",
+    "rxjs": "^7.8.0"
+  },
+  "dependencies": {
+    "class-variance-authority": "^0.7.0",
+    "clsx": "^2.1.1",
+    "diff": "9.0.0",
+    "highlight.js": "11.11.2",
+    "mermaid": "12.2.0",
+    "rehype-highlight": "7.0.2",
+    "rehype-sanitize": "^6.0.0",
+    "rehype-stringify": "^10.0.1",
+    "remark-gfm": "4.0.1",
+    "remark-parse": "^11.0.0",
+    "remark-rehype": "^11.1.2",
+    "tailwind-merge": "^3.5.0",
+    "unified": "^11.0.5"
+  },
+  "exports": {
+    "./styles.css": {
+      "style": "./styles.css",
+      "default": "./styles.css"
+    }
+  }
+}
