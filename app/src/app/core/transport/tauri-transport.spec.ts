@@ -5,7 +5,7 @@ import type { Settings } from '@bindings/Settings';
 import type { CloseOutcome } from '@bindings/CloseOutcome';
 
 const spec = seedSpec();
-const settings: Settings = { mode: 'sdlc', remember: true, permission_mode: 'bypass' };
+const settings: Settings = { mode: 'sdlc', remember: true };
 const FILTERS = [{ name: 'Run-spec', extensions: ['toml', 'json'] }];
 
 function fakeIpc() {
@@ -112,7 +112,7 @@ describe('TauriTransport', () => {
   });
 
   it.each([
-    ['onCloseAsked', 'sdlc://close-asked', { type: 'ask', running: [{ change: 'c', what: 'building in kata' }] } as CloseOutcome],
+    ['onCloseAsked', 'sdlc://close-asked', { type: 'ask', running: [{ what: 'a run in /work/shop' }] } as CloseOutcome],
   ] as const)('%s hands the payload of %s over as it is', async (method, channel, payload) => {
     const ipc = fakeIpc();
     const t = new TauriTransport(asIpc(ipc));

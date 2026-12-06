@@ -77,9 +77,9 @@ Work test-first. TDD is the workflow, not a suggestion.
 3. **Frontend**, in this order, using the generated types from `app/src/bindings/` (never hand-write a type that already exists there):
    - Add the call to the abstract `KataTransport` (`app/src/app/core/transport/kata-transport.ts`) and implement it in both `TauriTransport` (the `invoke`) and `MockTransport` (a fixture), each with a spec.
    - Build the presentational component in `app/src/app/ui/` with inputs and outputs only (no injection), plus a spec beside it.
-   - Wire it into the routed screen's ViewModel, which owns the state and calls the transport; the screen's template reads it off `vm`. The ViewModels are `workbench/workbench.view-model.ts`, `library/library.view-model.ts` and, for the AI-SDLC mode, `sdlc/home/sdlc-home.view-model.ts`, `sdlc/mode/mode-screen.view-model.ts`, `sdlc/change/change-page.view-model.ts`, `sdlc/changes/changes-view.view-model.ts` and `sdlc/build/build-page.view-model.ts`.
-   - A new route or a new state of an existing screen goes into the `--route` lists of `check:boot` and `check:interaction` in `app/package.json` (an agent session started in `app/` cannot edit that file; hand the owner the line). The mock's change fixtures in `app/src/app/lib/sdlc-mock.ts` supply the states to list.
-   - Run `npm run lint`, `npm test -- --watch=false`, `npm run build`, `npm run check:boot`, `npm run check:interaction` and `npm run check:wiring` (it fails on a ViewModel or component member no template uses). When you touch the build page, the Changes view or the light track, also run `npm run check:build`, `npm run check:changes` or `npm run check:start-flow`; `npm run check:responsive` covers widths.
+   - Wire it into the routed screen's ViewModel, which owns the state and calls the transport; the screen's template reads it off `vm`. The ViewModels are `workbench/workbench.view-model.ts`, `library/library.view-model.ts`, `mode/mode-screen.view-model.ts` and, for the AI-SDLC mode, `runner/changes-screen.view-model.ts` (shipped in the npm package, so it reads only its `KataChangesBackend` port, never the transport).
+   - A new route or a new state of an existing screen goes into the `--route` lists of `check:boot` and `check:interaction` in `app/package.json` (an agent session started in `app/` cannot edit that file; hand the owner the line). The mock's change fixtures in `app/src/app/lib/changes-mock.ts` supply the states to list.
+   - Run `npm run lint`, `npm test -- --watch=false`, `npm run build`, `npm run check:boot`, `npm run check:interaction` and `npm run check:wiring` (it fails on a ViewModel or component member no template uses). `npm run check:responsive` covers widths.
 
 4. **Respect the design system.** Rules are in `app/CLAUDE.md` and are non-negotiable: style only against CSS custom properties, never a literal hex. The pixel references in `design/prototype/` are HTML and React — recreate in Angular, never copy. Controls are Helm primitives skinned in `app/libs/ui/`; see `app/CLAUDE.md`.
 
@@ -89,7 +89,7 @@ Work test-first. TDD is the workflow, not a suggestion.
 
 ## E. Change an AI-SDLC backend type
 
-1. **Change the type** in `crates/kata-sdlc/src/` (for example `offer.rs`, `view.rs`, `store.rs`, `plugin.rs`). A type the frontend reads carries the `ts-rs` derive behind the `ts` feature and exports to `app/src/bindings/`.
+1. **Change the type** in `crates/kata-sdlc/src/` (for example `repo/view.rs`, `repo/stage.rs`, `store.rs`). A type the frontend reads carries the `ts-rs` derive behind the `ts` feature and exports to `app/src/bindings/`.
 
 2. **Regenerate the bindings** and never hand-edit them:
 
@@ -97,7 +97,7 @@ Work test-first. TDD is the workflow, not a suggestion.
    cargo test -p kata-sdlc --features ts export_bindings
    ```
 
-3. **Follow the type into the frontend**, then do shape D for any new command, mock fixture or route. `kata-sdlc` never touches the run-spec or the event protocol, so `CONTRACTS.md` does not apply. A change to how a plan, spec, build log or review is read belongs in the hoshin plugin's format program: refresh the vendored copy with `node scripts/vendor-hoshin-tools.mjs` and run `cargo test -p kata-sdlc --test format_conformance` (needs Node.js 20).
+3. **Follow the type into the frontend**, then do shape D for any new command, mock fixture or route. `kata-sdlc` never touches the run-spec or the event protocol, so `CONTRACTS.md` does not apply. The hoshin plugin's checks run from a vendored copy in tests (`crates/kata-sdlc/tests/hoshin-plugin/`); refresh it with `node scripts/vendor-hoshin-plugin.mjs` after the plugin's checks change.
 
 ---
 

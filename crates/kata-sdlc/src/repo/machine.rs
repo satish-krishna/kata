@@ -81,7 +81,7 @@ impl Machine {
     pub fn detect(plugin_dir: Option<&Path>) -> Machine {
         let path = std::env::var_os("PATH").unwrap_or_default();
         let pathext = std::env::var_os("PATHEXT");
-        let found = |p: &str| crate::plugin::on_path(p, &path, pathext.as_deref());
+        let found = |p: &str| on_path(p, &path, pathext.as_deref());
         Machine {
             plugin: plugin_dir.map(|d| (d.to_path_buf(), version(d))),
             node: node_version(),
@@ -191,6 +191,23 @@ pub fn readiness(machine: &Machine) -> HoshinReadiness {
         git: machine.git,
         gh: machine.gh,
     }
+}
+
+/// Whether a file named `program` (or `program` plus one of the `pathext` extensions, as Windows resolves
+/// a command) is in a folder of `path`. It only looks at the file system and starts nothing.
+pub fn on_path(program: &str, path: &std::ffi::OsStr, pathext: Option<&std::ffi::OsStr>) -> bool {
+    let exts: Vec<String> = pathext
+        .map(|p| p.to_string_lossy().into_owned())
+        .unwrap_or_default()
+        .split(';')
+        .filter(|e| !e.is_empty())
+        .flat_map(|e| [e.to_string(), e.to_lowercase()])
+        .collect();
+    std::env::split_paths(path).any(|dir| {
+        std::iter::once(program.to_string())
+            .chain(exts.iter().map(|e| format!("{program}{e}")))
+            .any(|name| dir.join(name).is_file())
+    })
 }
 
 /// The program to start for `runtime`.
@@ -312,5 +329,17 @@ mod tests {
         .unwrap();
         assert_eq!(version(dir.path()).as_deref(), Some("2.0.0"));
         assert_eq!(version(&dir.path().join("none")), None);
+    }
+
+    /// git and gh are looked up as files on `PATH` (with `PATHEXT`), never started.
+    #[test]
+    fn git_and_gh_are_found_without_starting_them() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("git.exe"), b"").unwrap();
+        let path = std::env::join_paths([dir.path()]).unwrap();
+        let ext = std::ffi::OsString::from(".COM;.EXE");
+        // The file is empty, so starting it would fail; finding it proves nothing was spawned.
+        assert!(on_path("git", &path, Some(&ext)));
+        assert!(!on_path("gh", &path, Some(&ext)));
     }
 }

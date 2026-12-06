@@ -4,14 +4,11 @@ import type { HoshinCheck } from '@bindings/HoshinCheck';
 import type { HoshinReadiness } from '@bindings/HoshinReadiness';
 import type { HoshinRepoView } from '@bindings/HoshinRepoView';
 import type { HoshinRunRequest } from '@bindings/HoshinRunRequest';
-import type { ReviewScope } from '@bindings/ReviewScope';
 import type { RunSpec } from '@bindings/RunSpec';
 import type { CatalogEntry } from '@bindings/CatalogEntry';
 import type { Preset } from '@bindings/Preset';
 import type { KataListing } from '@bindings/KataListing';
 import type { Settings } from '@bindings/Settings';
-import type { RunLink } from '@bindings/RunLink';
-import type { ReviewRecord } from '@bindings/ReviewRecord';
 import type { Resolved } from '@bindings/Resolved';
 import type { Versions } from '@bindings/Versions';
 import type { KataEvent, RunRecord, RunDetail } from '../../lib/events';
@@ -30,16 +27,6 @@ export type NamingState =
  *  in a plain browser. Nothing above this class knows which one it has. The
  *  event hook is callback + unlisten on purpose: no Observable crosses the seam,
  *  so nothing above it can subscribe. */
-/** What the review's standing is decided from: the inputs the build page reads, as it reads them. */
-export type ReviewStandingInput = {
-  links: RunLink[];
-  records: RunRecord[];
-  heads: Record<string, string>;
-  scope: ReviewScope;
-  document: ReviewRecord | null;
-  master: string | null;
-};
-
 export abstract class KataTransport {
   abstract catalog(workdir: string | null): Promise<CatalogEntry[]>;
   abstract listRuns(): Promise<RunRecord[]>;

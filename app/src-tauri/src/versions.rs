@@ -1,6 +1,6 @@
 //! The version line the Workbench shows and the text it copies for a bug report.
 
-use kata_core::catalog;
+use kata_sdlc::repo::machine;
 use serde::Serialize;
 use std::path::Path;
 
@@ -52,15 +52,13 @@ pub fn versions(package: &str, debug: bool, hoshin: Hoshin) -> Versions {
     }
 }
 
-/// The hoshin plugin the catalog finds for `folder` (the engineer's own scope alone when none), and the
+/// The hoshin 2.x plugin the catalog finds for `folder` (the engineer's own scope alone when none), and the
 /// version it declares. It reads files only and starts no process.
 pub fn find_hoshin(folder: Option<&Path>) -> Hoshin {
-    let roots = catalog::roots_for_workdir(folder.and_then(Path::to_str));
-    let found = catalog::discover(&roots);
-    let Some(entry) = crate::hoshin_entry(&found) else {
+    let Some(plugin) = machine::find_plugin(folder) else {
         return Hoshin::NotFound;
     };
-    match kata_sdlc::plugin::version(&entry.path) {
+    match machine::version(&plugin) {
         Some(version) => Hoshin::Found { version },
         None => Hoshin::Unknown,
     }
@@ -106,12 +104,13 @@ mod tests {
         }
     }
 
-    /// An hoshin plugin folder under `claude_dir`, providing `skill:build`, with `manifest` as its plugin.json.
+    /// A hoshin 2.x plugin folder under `claude_dir`, providing the `build-to-spec` skill, with `manifest` as its
+    /// plugin.json.
     fn install(claude_dir: &Path, manifest: &str) {
         let plugin = claude_dir.join("plugins").join("hoshin");
-        let skill = plugin.join("skills").join("build");
+        let skill = plugin.join("skills").join("build-to-spec");
         std::fs::create_dir_all(&skill).unwrap();
-        std::fs::write(skill.join("SKILL.md"), "---\nname: build\n---\n").unwrap();
+        std::fs::write(skill.join("SKILL.md"), "---\nname: build-to-spec\n---\n").unwrap();
         std::fs::create_dir_all(plugin.join(".claude-plugin")).unwrap();
         std::fs::write(plugin.join(".claude-plugin").join("plugin.json"), manifest).unwrap();
     }
@@ -126,18 +125,18 @@ mod tests {
     fn finds_the_installed_version_not_the_minimum() {
         let root = tempfile::tempdir().unwrap();
         let workspace = root.path().join("ws");
-        install(&workspace.join(".claude"), r#"{"version":"1.3.0"}"#);
+        install(&workspace.join(".claude"), r#"{"version":"2.0.0"}"#);
         let _home = Home::at(&root.path().join("home"));
-        assert_eq!(find_hoshin(Some(&workspace)), found("1.3.0"));
+        assert_eq!(find_hoshin(Some(&workspace)), found("2.0.0"));
     }
 
     #[test]
     fn outside_a_workspace_reads_the_engineers_own_scope() {
         let root = tempfile::tempdir().unwrap();
         let home = root.path().join("home");
-        install(&home.join(".claude"), r#"{"version":"1.3.0"}"#);
+        install(&home.join(".claude"), r#"{"version":"2.0.0"}"#);
         let _home = Home::at(&home);
-        assert_eq!(find_hoshin(None), found("1.3.0"));
+        assert_eq!(find_hoshin(None), found("2.0.0"));
     }
 
     #[test]
@@ -164,18 +163,18 @@ mod tests {
     fn reading_the_versions_starts_no_program() {
         let root = tempfile::tempdir().unwrap();
         let home = root.path().join("home");
-        install(&home.join(".claude"), r#"{"version":"1.3.0"}"#);
+        install(&home.join(".claude"), r#"{"version":"2.0.0"}"#);
         let _home = Home::at(&home);
         let log = kata_core::proc::SpawnLog::open();
         let result = find_hoshin(None);
-        assert_eq!(result, found("1.3.0"));
+        assert_eq!(result, found("2.0.0"));
         assert!(log.programs().is_empty(), "{:?}", log.programs());
     }
 
     #[test]
     fn the_line_and_copy_text_for_every_build_and_plugin_state() {
         let found = || Hoshin::Found {
-            version: "1.3.0".into(),
+            version: "2.0.0".into(),
         };
         let rows: Vec<(&str, bool, Hoshin, &str, &str, &str)> = vec![
             (
@@ -183,8 +182,8 @@ mod tests {
                 false,
                 found(),
                 "3.3.0",
-                "Workbench 3.3.0 · hoshin 1.3.0",
-                "Kata Workbench 3.3.0, hoshin 1.3.0",
+                "Workbench 3.3.0 · hoshin 2.0.0",
+                "Kata Workbench 3.3.0, hoshin 2.0.0",
             ),
             (
                 "3.3.0",
@@ -207,8 +206,8 @@ mod tests {
                 false,
                 found(),
                 "3.4.0-beta.1",
-                "Workbench 3.4.0-beta.1 · hoshin 1.3.0",
-                "Kata Workbench 3.4.0-beta.1, hoshin 1.3.0",
+                "Workbench 3.4.0-beta.1 · hoshin 2.0.0",
+                "Kata Workbench 3.4.0-beta.1, hoshin 2.0.0",
             ),
             (
                 "3.4.0-beta.1",
@@ -231,8 +230,8 @@ mod tests {
                 true,
                 found(),
                 "3.3.0 (dev)",
-                "Workbench 3.3.0 (dev) · hoshin 1.3.0",
-                "Kata Workbench 3.3.0 (dev), hoshin 1.3.0",
+                "Workbench 3.3.0 (dev) · hoshin 2.0.0",
+                "Kata Workbench 3.3.0 (dev), hoshin 2.0.0",
             ),
             (
                 "3.3.0",

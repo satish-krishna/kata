@@ -5,16 +5,6 @@ use serde_json::Value;
 use std::collections::{HashMap, VecDeque};
 use std::sync::Mutex;
 
-/// What a run is waiting on. `since_ms` is the unix time in milliseconds the request was pushed.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(tag = "kind", rename_all = "camelCase")]
-pub enum Pending {
-    #[serde(rename_all = "camelCase")]
-    Question { text: String, since_ms: u64 },
-    #[serde(rename_all = "camelCase")]
-    Permission { action: String, since_ms: u64 },
-}
-
 /// One event of a run with its position in the run.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -32,28 +22,18 @@ pub const KEPT_ENDED: usize = 8;
 
 #[derive(Default)]
 pub struct RunHistory {
-    runs: Mutex<HashMap<u64, Vec<(u64, Value)>>>,
+    runs: Mutex<HashMap<u64, Vec<Value>>>,
     /// The ended runs whose history is still kept, oldest first.
     ended: Mutex<VecDeque<u64>>,
 }
 
-fn now_ms() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_millis() as u64)
-}
-
-fn str_of<'a>(event: &'a Value, key: &str) -> &'a str {
-    event.get(key).and_then(Value::as_str).unwrap_or("")
-}
-
 impl RunHistory {
-    /// Append one event to the run's history, stamped with the time it arrived. The answer is the event's
+    /// Append one event to the run's history. The answer is the event's
     /// position in the run, counted from 0: the number the relayed event carries.
     pub fn push(&self, run_id: u64, event: &Value) -> u64 {
         let mut runs = self.runs.lock().unwrap();
         let list = runs.entry(run_id).or_default();
-        list.push((now_ms(), event.clone()));
+        list.push(event.clone());
         list.len() as u64 - 1
     }
 
@@ -64,7 +44,7 @@ impl RunHistory {
             .map(|v| {
                 v.iter()
                     .enumerate()
-                    .map(|(seq, (_, e))| HistoryEntry {
+                    .map(|(seq, e)| HistoryEntry {
                         seq: seq as u64,
                         event: e.clone(),
                     })
@@ -88,73 +68,25 @@ impl RunHistory {
             }
         }
     }
+}
 
-    /// The question or permission the run is waiting on, if its last request has no answer or decision.
-    pub fn pending(&self, run_id: u64) -> Option<Pending> {
-        let runs = self.runs.lock().unwrap();
-        let mut open: Option<(String, Pending)> = None;
-        for (at, event) in runs.get(&run_id)? {
-            let id = str_of(event, "id");
-            match str_of(event, "type") {
-                "ask.requested" => {
-                    let text = event
-                        .get("questions")
-                        .and_then(Value::as_array)
-                        .and_then(|q| q.first())
-                        .map_or("", |q| str_of(q, "question"))
-                        .to_string();
-                    open = Some((
-                        id.to_string(),
-                        Pending::Question {
-                            text,
-                            since_ms: *at,
-                        },
-                    ));
-                }
-                "permission.requested" => {
-                    let action = format!(
-                        "{}: {}",
-                        str_of(event, "tool"),
-                        str_of(event, "input_summary")
-                    );
-                    open = Some((
-                        id.to_string(),
-                        Pending::Permission {
-                            action,
-                            since_ms: *at,
-                        },
-                    ));
-                }
-                "ask.answered" | "permission.decided"
-                    if open.as_ref().is_some_and(|(open_id, _)| open_id == id) =>
-                {
-                    open = None;
-                }
-                "run.completed" | "run.error" | "run.cancelled" => open = None,
-                _ => {}
-            }
+/// The id of a run's transcript: the stem of the path in its first `transcript: <path>` log event.
+pub fn transcript_run_id(events: &[Value]) -> Option<String> {
+    events.iter().find_map(|e| {
+        if e["type"] != "log" {
+            return None;
         }
-        open.map(|(_, p)| p)
-    }
+        let path = e["message"].as_str()?.strip_prefix("transcript: ")?.trim();
+        let file = path.rsplit(['\\', '/']).next()?;
+        let stem = file.rsplit_once('.').map_or(file, |(stem, _)| stem);
+        (!stem.is_empty()).then(|| stem.to_string())
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
-
-    fn ask(id: &str, text: &str) -> Value {
-        json!({"type": "ask.requested", "id": id, "questions": [{"kind": "text", "header": "h", "question": text}]})
-    }
-    fn answered(id: &str) -> Value {
-        json!({"type": "ask.answered", "id": id, "answers": [["x"]]})
-    }
-    fn perm(id: &str, tool: &str, summary: &str) -> Value {
-        json!({"type": "permission.requested", "id": id, "tool": tool, "input_summary": summary})
-    }
-    fn decided(id: &str) -> Value {
-        json!({"type": "permission.decided", "id": id, "tool": "Bash", "input_summary": "s", "allow": true, "decided_by": "operator"})
-    }
 
     #[test]
     fn replay_returns_every_event_from_the_start_in_order() {
@@ -190,28 +122,13 @@ mod tests {
     }
 
     #[test]
-    fn pending_is_the_open_question_until_it_is_answered() {
-        let h = RunHistory::default();
-        assert_eq!(h.pending(1), None);
-        h.push(1, &ask("q1", "Which branch?"));
-        assert!(matches!(
-            h.pending(1),
-            Some(Pending::Question { text, .. }) if text == "Which branch?"
-        ));
-        h.push(1, &answered("q1"));
-        assert_eq!(h.pending(1), None);
-    }
-
-    #[test]
-    fn pending_is_the_open_permission_until_it_is_decided() {
-        let h = RunHistory::default();
-        h.push(1, &perm("p1", "Bash", "rm -rf build"));
-        assert!(matches!(
-            h.pending(1),
-            Some(Pending::Permission { action, .. }) if action.contains("rm -rf build")
-        ));
-        h.push(1, &decided("p1"));
-        assert_eq!(h.pending(1), None);
+    fn the_transcript_of_a_run_is_the_stem_of_its_first_transcript_log() {
+        let events = vec![
+            json!({"type": "log", "level": "warn", "message": "other"}),
+            json!({"type": "log", "level": "warn", "message": r"transcript: C:\Users\x\.kata\runs\abc-1.jsonl"}),
+        ];
+        assert_eq!(transcript_run_id(&events), Some("abc-1".to_string()));
+        assert_eq!(transcript_run_id(&events[..1]), None);
     }
 
     #[test]
