@@ -1,5 +1,6 @@
 #![cfg_attr(test, allow(clippy::disallowed_methods))]
 mod build_host;
+mod changes;
 mod close_guard;
 mod history;
 mod migration;
@@ -2713,6 +2714,12 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            changes::changes_ready,
+            changes::changes_repo,
+            changes::changes_show,
+            changes::changes_set,
+            changes::changes_check,
+            changes::changes_runspec,
             steps::sdlc_stop_step,
             steps::sdlc_steps,
             catalog,

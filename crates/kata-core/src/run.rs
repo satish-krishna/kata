@@ -167,6 +167,8 @@ pub fn decision_channel() -> (mpsc::Sender<Decision>, DecisionRx) {
 /// enough that an operator sees a whole shell command, bounded so a pathological
 /// tool input cannot flood the stream or the transcript.
 const PERMISSION_SUMMARY_MAX: usize = 2000;
+/// A plan put to the operator by `ExitPlanMode` is the whole decision, so it is kept far longer.
+const PLAN_SUMMARY_MAX: usize = 64 * 1024;
 
 /// Denial reasons handed back to claude. Claude reads these and may adjust its
 /// approach, so each says *why* rather than just "no".
@@ -765,7 +767,11 @@ pub fn run_with<F: FnMut(KataEvent)>(
                         let id = format!("p{perm_seq}");
                         let summary = crate::event::truncate(
                             &crate::permission::target_of(&tool, &input),
-                            PERMISSION_SUMMARY_MAX,
+                            if tool == "ExitPlanMode" {
+                                PLAN_SUMMARY_MAX
+                            } else {
+                                PERMISSION_SUMMARY_MAX
+                            },
                         );
                         // Kata's own bridge tools are exempt. `ask_user` is an
                         // ordinary MCP tool as far as claude is concerned, so

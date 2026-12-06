@@ -16,6 +16,7 @@ pub mod context;
 pub mod docs;
 pub mod machine;
 pub mod review;
+pub mod runspec;
 pub mod stage;
 pub mod view;
 

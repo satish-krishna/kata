@@ -6,7 +6,7 @@
 use super::build_log::HoshinBuildLog;
 use super::docs::HoshinDocStatus;
 use super::review::HoshinReview;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// Where a change stands.
 #[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -34,7 +34,7 @@ pub enum HoshinStage {
 }
 
 /// Something the engineer can do with a change from where it stands.
-#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "ts", ts(export, export_to = "../../../app/src/bindings/"))]
@@ -131,6 +131,53 @@ impl HoshinAction {
     }
 }
 
+/// Whether an action takes the engineer's note.
+#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export, export_to = "../../../app/src/bindings/"))]
+pub enum HoshinNote {
+    /// The action takes no note.
+    None,
+    /// The run reads a note when the engineer gives one.
+    Optional,
+    /// A revision needs the engineer's feedback.
+    Required,
+}
+
+/// An action as a screen offers it: whether it starts a run, and whether it takes a note.
+#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export, export_to = "../../../app/src/bindings/"))]
+pub struct HoshinOffer {
+    pub action: HoshinAction,
+    /// A run of a skill (`kata changes runspec`), else an edit Kata makes (`kata changes set`).
+    pub run: bool,
+    pub note: HoshinNote,
+}
+
+impl HoshinAction {
+    /// Whether the action takes the engineer's note.
+    pub fn note(self) -> HoshinNote {
+        match self {
+            HoshinAction::ReviseIntent | HoshinAction::ReviseSpec => HoshinNote::Required,
+            HoshinAction::WriteSpec | HoshinAction::Build | HoshinAction::Review => {
+                HoshinNote::Optional
+            }
+            _ => HoshinNote::None,
+        }
+    }
+
+    pub fn offer(self) -> HoshinOffer {
+        HoshinOffer {
+            action: self,
+            run: self.is_run(),
+            note: self.note(),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -207,6 +254,16 @@ mod tests {
         assert_eq!(HoshinStage::Building.actions(), [Build]);
         assert_eq!(HoshinStage::Built.actions()[0], Review);
         assert_eq!(HoshinStage::Reviewed.actions()[0], Build);
+        assert_eq!(ReviseIntent.note(), HoshinNote::Required);
+        assert_eq!(
+            Build.offer(),
+            HoshinOffer {
+                action: Build,
+                run: true,
+                note: HoshinNote::Optional
+            }
+        );
+        assert!(!AcceptSpec.offer().run);
     }
 
     #[test]

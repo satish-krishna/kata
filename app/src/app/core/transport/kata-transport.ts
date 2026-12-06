@@ -1,3 +1,9 @@
+import type { HoshinAction } from '@bindings/HoshinAction';
+import type { HoshinChangeView } from '@bindings/HoshinChangeView';
+import type { HoshinCheck } from '@bindings/HoshinCheck';
+import type { HoshinReadiness } from '@bindings/HoshinReadiness';
+import type { HoshinRepoView } from '@bindings/HoshinRepoView';
+import type { HoshinRunRequest } from '@bindings/HoshinRunRequest';
 import type { RepoBoard } from '@bindings/RepoBoard';
 import type { ReviewStanding } from '@bindings/ReviewStanding';
 import type { AppTurn } from '@bindings/AppTurn';
@@ -306,6 +312,20 @@ export abstract class KataTransport {
   abstract onCloseAsked(cb: (ask: CloseOutcome) => void): Promise<() => void>;
   /** Register for relayed run events, each tagged with the id of the run it came from and its position in that run (`seq`, absent only in a fixture). Resolves to the unlisten function. */
   abstract onRunEvent(cb: (runId: string, ev: KataEvent, seq?: number) => void): Promise<() => void>;
+
+  /* The repository mode for hoshin 2.x: thin calls over `kata_sdlc::repo`, the same answers `kata changes` prints. */
+  /** Whether this machine can run the mode, with the plugin a run in `workdir` would be given. */
+  abstract changesReady(workdir: string | null): Promise<HoshinReadiness>;
+  /** The repository `folder` is in: its systems, context files and changes. */
+  abstract changesRepo(folder: string): Promise<HoshinRepoView>;
+  /** One change in full. */
+  abstract changesShow(folder: string, system: string, change: string): Promise<HoshinChangeView>;
+  /** Accepts or rejects a change's intent or spec, answering the change as it reads after. */
+  abstract changesSet(folder: string, system: string, change: string, action: HoshinAction): Promise<HoshinChangeView>;
+  /** Runs the plugin's checks that apply to a change. */
+  abstract changesCheck(folder: string, system: string, change: string): Promise<HoshinCheck[]>;
+  /** The run-spec of a run of a hoshin skill. */
+  abstract changesRunSpec(folder: string, request: HoshinRunRequest): Promise<RunSpec>;
 }
 
 export const NO_BACKEND = 'this action needs the Kata desktop app (Tauri backend unavailable)';

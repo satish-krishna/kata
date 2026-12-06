@@ -62,6 +62,22 @@ public sealed class KataChangesTests : IDisposable
     }
 
     [Fact]
+    public async Task RunSpec_passes_the_request_as_one_json_argument()
+    {
+        var request = new System.Text.Json.Nodes.JsonObject { ["kind"] = "context", ["system"] = "demo" };
+
+        var result = await Changes().RunSpecAsync("/repo", request);
+
+        result.Ok.Should().BeTrue();
+        result.Answer!["verb"]!.GetValue<string>().Should().Be("runspec");
+        if (!OperatingSystem.IsWindows())
+        {
+            Args(result).Should().HaveCount(3);
+            Args(result)[0].Should().Be("runspec");
+        }
+    }
+
+    [Fact]
     public async Task A_refused_edit_reports_exit_one_and_the_reason()
     {
         Environment.SetEnvironmentVariable("KATA_FAKE_MODE", "changes-refused");

@@ -113,3 +113,28 @@ describe('PermissionPanel - run ended undecided', () => {
     expect(container.textContent).toContain('rm -rf build/');
   });
 });
+
+describe('PermissionPanel - a plan to approve', () => {
+  const PLAN: PermissionRecord = { id: 'p2', tool: 'ExitPlanMode', input_summary: '# Plan\n\n- add hello()', decided: null, at: 0 };
+
+  it('renders the plan as markdown and asks for approval', async () => {
+    const m = await mount(PLAN);
+    expect(m.container.querySelector('.k-md h1')?.textContent).toBe('Plan');
+    expect(m.container.textContent).toContain('Approve this plan?');
+    expect(m.container.textContent).toContain('awaiting your approval');
+  });
+
+  it('approves with no message', async () => {
+    const m = await mount(PLAN);
+    await m.click(m.btn('Approve plan'));
+    expect(m.decide).toHaveBeenCalledWith({ id: 'p2', allow: true, message: null });
+  });
+
+  it('sends feedback only once some is written, as a denial with the message', async () => {
+    const m = await mount(PLAN);
+    expect(m.btn('Send feedback').disabled).toBe(true);
+    await m.type('Handle an empty name too.');
+    await m.click(m.btn('Send feedback'));
+    expect(m.decide).toHaveBeenCalledWith({ id: 'p2', allow: false, message: 'Handle an empty name too.' });
+  });
+});

@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { provideWorkbenchChanges } from './changes/workbench-changes';
 import { modeGuard } from './core/mode/mode.guard';
 
 export const routes: Routes = [
@@ -18,6 +19,11 @@ export const routes: Routes = [
   {
     path: 'sdlc/:system/:change',
     loadComponent: () => import('./sdlc/change/change-page').then((m) => m.ChangePage),
+  },
+  {
+    path: 'changes',
+    providers: provideWorkbenchChanges(),
+    loadComponent: () => import('./changes/changes-page').then((m) => m.ChangesPage),
   },
   { path: 'mode', loadComponent: () => import('./sdlc/mode/mode-screen').then((m) => m.ModeScreen) },
 ];

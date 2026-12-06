@@ -4,7 +4,7 @@ use super::build_log::{HoshinBuildLog, HoshinTask, HoshinTaskStatus};
 use super::context::{self, HoshinContext};
 use super::docs::{HoshinIntent, HoshinSpec};
 use super::review::HoshinReview;
-use super::stage::{Facts, HoshinAction, HoshinStage};
+use super::stage::{Facts, HoshinAction, HoshinOffer, HoshinStage};
 use super::{is_folder_name, CONTEXT_DIR, INTENT_DIR};
 use crate::git::Repo;
 use serde::Serialize;
@@ -117,6 +117,10 @@ pub struct HoshinChangeView {
     pub review_document: Option<HoshinDocument>,
     /// What the engineer can do next, the main action first.
     pub actions: Vec<HoshinAction>,
+    /// The same actions as a screen offers them, in the same order.
+    pub offers: Vec<HoshinOffer>,
+    /// The run-spec name every run of this change starts with, so a host can tell its runs from others.
+    pub run_prefix: String,
 }
 
 /// The root of the git repository `folder` is in, its working tree.
@@ -244,7 +248,13 @@ fn read_change(root: &Path, system: &str, change: &str) -> Option<HoshinChangeVi
         .map(|s| log.unplanned(&s.scenario_ids()))
         .unwrap_or_default();
     Some(HoshinChangeView {
+        offers: stage
+            .actions()
+            .into_iter()
+            .map(HoshinAction::offer)
+            .collect(),
         actions: stage.actions(),
+        run_prefix: super::runspec::run_prefix(system, change),
         intent_document: document(INTENT_FILE, intent_text),
         intent,
         spec_document: spec_text.map(|t| document(SPEC_FILE, t)),

@@ -134,6 +134,24 @@ fn show_and_set_walk_a_change_forward() {
 }
 
 #[test]
+fn runspec_composes_an_offered_run_and_refuses_another() {
+    let (_dir, root) = repo();
+    let root_s = root.to_str().unwrap();
+    let request = r#"{"kind":"change","system":"demo","change":"greet-by-name","action":"reviseIntent","note":"Name the users."}"#;
+    let spec = json(&kata(&["runspec", root_s, request]));
+    assert_eq!(spec["name"], "hoshin/demo/greet-by-name/intent");
+    assert!(spec["task"].as_str().unwrap().contains("/hoshin:intent"));
+    assert_eq!(spec["permissions"]["mode"], "auto");
+
+    let build = r#"{"kind":"change","system":"demo","change":"greet-by-name","action":"build"}"#;
+    assert_eq!(kata(&["runspec", root_s, build]).status.code(), Some(1));
+    assert_eq!(
+        kata(&["runspec", root_s, "not json"]).status.code(),
+        Some(2)
+    );
+}
+
+#[test]
 fn a_bad_name_or_folder_exits_two() {
     let (_dir, root) = repo();
     let out = kata(&["show", root.to_str().unwrap(), "demo", "../demo"]);

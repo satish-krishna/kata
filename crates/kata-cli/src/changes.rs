@@ -6,7 +6,7 @@
 //! folder, system or change cannot be read (the reason on stderr).
 
 use clap::{Subcommand, ValueEnum};
-use kata_sdlc::repo::{accept, checks, machine, stage::HoshinAction, view};
+use kata_sdlc::repo::{accept, checks, machine, runspec, stage::HoshinAction, view};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -37,6 +37,10 @@ pub enum ChangesCmd {
         change: String,
         edit: Edit,
     },
+    /// The run-spec of a run of a hoshin skill: `request` is a JSON `HoshinRunRequest`
+    /// (`{"kind":"change","system":..,"change":..,"action":"build","note":..}`, `{"kind":"newChange",..}` or
+    /// `{"kind":"context",..}`). Start it with `kata run`.
+    Runspec { folder: PathBuf, request: String },
     /// Run the plugin's checks that apply to the change where it stands.
     Check {
         folder: PathBuf,
@@ -119,6 +123,24 @@ pub fn run(cmd: ChangesCmd) -> ExitCode {
             match accept::apply(&root, &system, &change, edit.into()) {
                 Ok(after) => print(&after),
                 Err(e @ accept::AcceptError::NotOffered { .. }) => {
+                    eprintln!("error: {e}");
+                    ExitCode::from(1)
+                }
+                Err(e) => fail(e),
+            }
+        }
+        ChangesCmd::Runspec { folder, request } => {
+            let request: runspec::HoshinRunRequest = match serde_json::from_str(&request) {
+                Ok(request) => request,
+                Err(e) => return fail(format!("the run request is not valid: {e}")),
+            };
+            let root = match root(&folder) {
+                Ok(root) => root,
+                Err(e) => return fail(e),
+            };
+            match runspec::spec(&root, &request) {
+                Ok(spec) => print(&spec),
+                Err(e @ runspec::RunSpecError::NotOffered { .. }) => {
                     eprintln!("error: {e}");
                     ExitCode::from(1)
                 }
