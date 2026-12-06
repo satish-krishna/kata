@@ -4,6 +4,8 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::atomic::Ordering;
 
+mod changes;
+
 #[derive(Parser)]
 #[command(
     name = "kata",
@@ -52,6 +54,9 @@ enum Cmd {
         #[arg(long)]
         local: bool,
     },
+    /// Read and change a hoshin 2.x repository's changes (the repository mode), as JSON.
+    #[command(subcommand)]
+    Changes(changes::ChangesCmd),
     /// (internal) MCP stdio server backing the interactive `ask_user` tool.
     #[command(hide = true)]
     McpAsk,
@@ -72,6 +77,7 @@ fn main() -> ExitCode {
         } => cmd_run(&spec, full_payloads),
         Cmd::Bundle { spec, out, force } => cmd_bundle(&spec, out.as_deref(), force),
         Cmd::Init { name, force, local } => cmd_init(name.as_deref(), force, local),
+        Cmd::Changes(cmd) => changes::run(cmd),
         Cmd::McpAsk => match kata_core::ask::serve_stdio() {
             Ok(()) => ExitCode::SUCCESS,
             Err(e) => {

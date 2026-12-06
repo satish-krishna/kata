@@ -30,4 +30,11 @@ public sealed class KataOptions
     /// filename per run (<c>.kata-run-spec.&lt;sanitized-name&gt;.json</c>).
     /// </summary>
     public string? RunSpecFileName { get; set; }
+
+    /// <summary>
+    /// Optional folder of the hoshin plugin (2.0.0 or later) that <see cref="IKataChanges"/> checks
+    /// run with. When empty (the default), <c>kata changes</c> finds the plugin the catalog finds for
+    /// the repository, the way a run would be given it.
+    /// </summary>
+    public string HoshinPluginPath { get; set; } = "";
 }

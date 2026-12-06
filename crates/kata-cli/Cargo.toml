@@ -10,6 +10,7 @@ path = "src/main.rs"
 
 [dependencies]
 kata-core = { path = "../kata-core" }
+kata-sdlc = { path = "../kata-sdlc" }
 serde.workspace = true
 serde_json.workspace = true
 clap.workspace = true

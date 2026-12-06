@@ -27,6 +27,15 @@ if "%cmd%"=="preview" (
   exit /b 0
 )
 
+if "%cmd%"=="changes" (
+  if "%mode%"=="changes-refused" (
+    echo error: the change does not offer AcceptSpec where it stands now 1>&2
+    exit /b 1
+  )
+  echo {"verb":"%~2"}
+  exit /b 0
+)
+
 set "started={"type":"run.started","spec":"test","model":"sonnet","workdir":".","isolation":"none"}"
 set "nobody={"type":"run.error","message":"nobody answered","exit_code":123,"cost_usd":null,"duration_ms":10}"
 if "%mode%"=="ask" goto :mode_ask

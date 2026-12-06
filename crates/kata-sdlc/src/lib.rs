@@ -27,6 +27,7 @@ pub mod plugin;
 mod process;
 pub mod prs;
 pub mod pull_requests;
+pub mod repo;
 pub mod review;
 pub mod round;
 pub mod runspec;
