@@ -6,8 +6,8 @@ const button = (label: string) =>
   Array.from(document.body.querySelectorAll('button')).find((b) => b.textContent!.trim() === label)!;
 
 const running: RunningLine[] = [
-  { change: 'A', what: 'building in kata' },
-  { change: 'B', what: 'writing its spec' },
+  { what: 'a run in /work/shop' },
+  { what: 'a run in /work/api' },
 ];
 
 describe('CloseDialog', () => {
@@ -16,14 +16,14 @@ describe('CloseDialog', () => {
     expect(document.body.querySelector('[role="alertdialog"]')).toBeNull();
   });
 
-  it('the close dialog names each running change and answers', async () => {
+  it('the close dialog names each live run and answers', async () => {
     const { fixture } = await render(CloseDialog, { running });
     const dialog = document.body.querySelector('[role="alertdialog"]')!;
     expect(dialog).not.toBeNull();
     const title = dialog.querySelector('[data-slot="alert-dialog-title"]')!;
     expect(dialog.getAttribute('aria-labelledby')).toBe(title.id);
     const items = Array.from(dialog.querySelectorAll('li')).map((li) => li.textContent!.replace(/\s+/g, ' ').trim());
-    expect(items).toEqual(['A: building in kata', 'B: writing its spec']);
+    expect(items).toEqual(['a run in /work/shop', 'a run in /work/api']);
 
     const got: string[] = [];
     fixture.componentInstance.stopAll.subscribe(() => got.push('stop-all'));
@@ -33,10 +33,10 @@ describe('CloseDialog', () => {
     expect(got).toEqual(['stop-all', 'keep-working']);
   });
 
-  it('a run outside any change is listed by what it does alone, and Escape keeps working', async () => {
-    const { fixture } = await render(CloseDialog, { running: [{ change: null, what: 'a Workbench run' }] });
+  it('Escape keeps working', async () => {
+    const { fixture } = await render(CloseDialog, { running: [{ what: 'a run in /work/shop' }] });
     const items = Array.from(document.body.querySelectorAll('[role="alertdialog"] li')).map((li) => li.textContent!.trim());
-    expect(items).toEqual(['a Workbench run']);
+    expect(items).toEqual(['a run in /work/shop']);
     let n = 0;
     fixture.componentInstance.keepWorking.subscribe(() => n++);
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));

@@ -55,7 +55,7 @@ export class MockTransport extends KataTransport {
   private nextRun = 0;
   /** The repository mode's fixture repository. */
   private readonly changes = new ChangesMock();
-  private settings: Settings = { mode: 'workbench', remember: true, permission_mode: 'auto' };
+  private settings: Settings = { mode: 'workbench', remember: true };
   /** Everything each run said, in order, for a screen opened late. */
   private readonly histories = new Map<string, HistoryEntry[]>();
 
@@ -129,7 +129,7 @@ export class MockTransport extends KataTransport {
   }
   async onCloseAsked(cb: (ask: CloseOutcome) => void): Promise<() => void> {
     // `?demo=close` (browser only) asks the close question once the app shell listens, so the browser checks can see the dialog.
-    if (demoParam() === 'close') queueMicrotask(() => cb({ type: 'ask', running: [{ change: 'A', what: 'building in kata' }, { change: 'B', what: 'writing its spec' }] }));
+    if (demoParam() === 'close') queueMicrotask(() => cb({ type: 'ask', running: [{ what: 'a run in /work/shop' }] }));
     return () => undefined;
   }
   async sdlcRunHistory(runId: string): Promise<HistoryEntry[]> { return [...(this.histories.get(runId) ?? [])]; }
