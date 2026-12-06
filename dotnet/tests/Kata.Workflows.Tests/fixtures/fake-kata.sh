@@ -14,6 +14,8 @@
 #   - chatty                 : emits 3000 assistant.text events, then run.completed
 #   - preview-error          : for `preview`, prints a load error to stderr and exits 2
 #   (`preview` in any other mode prints a preview object with one skill and exits 0)
+#   - changes-refused        : for `changes`, prints a refusal to stderr and exits 1
+#   (`changes` in any other mode prints {"verb":..., "args":[...]} echoing its arguments and exits 0)
 cmd="$1"
 mode="${KATA_FAKE_MODE:-completed-with-verdict}"
 
@@ -41,6 +43,22 @@ if [ "$cmd" = "preview" ]; then
     exit 2
   fi
   echo '{"items":[{"id":"skill:triage","kind":"skill","name":"triage","source":"project","on":true}],"settings":{},"env":{},"missing":[],"problems":[]}'
+  exit 0
+fi
+
+if [ "$cmd" = "changes" ]; then
+  if [ "$mode" = "changes-refused" ]; then
+    echo "error: the change does not offer AcceptSpec where it stands now" >&2
+    exit 1
+  fi
+  shift
+  verb="$1"
+  args=""
+  for a in "$@"; do
+    if [ -n "$args" ]; then args="$args,"; fi
+    args="$args\"$a\""
+  done
+  printf '{"verb":"%s","args":[%s]}\n' "$verb" "$args"
   exit 0
 fi
 

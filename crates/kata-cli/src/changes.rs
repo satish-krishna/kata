@@ -1,0 +1,159 @@
+//! `kata changes`: the repository mode's reads and edits as JSON, for hosts that cannot link `kata-sdlc` in
+//! process (Dojo, through `Kata.Workflows`). Every answer is the same value the Workbench gets from the library,
+//! so the two hosts cannot disagree about a change.
+//!
+//! Exit codes: 0 with the JSON answer on stdout; 1 when the change does not offer the edit asked for; 2 when the
+//! folder, system or change cannot be read (the reason on stderr).
+
+use clap::{Subcommand, ValueEnum};
+use kata_sdlc::repo::{accept, checks, machine, stage::HoshinAction, view};
+use serde::Serialize;
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+
+#[derive(Subcommand)]
+pub enum ChangesCmd {
+    /// Whether this machine can run the repository mode: the hoshin plugin 2.0.0 or later, and Node.js or Bun.
+    Ready {
+        /// Find a project-scoped plugin from this folder too.
+        #[arg(long)]
+        workdir: Option<PathBuf>,
+        /// Use the plugin in this folder instead of the one the catalog finds.
+        #[arg(long)]
+        plugin: Option<PathBuf>,
+    },
+    /// The repository a folder is in: its systems, context files and changes.
+    Repo { folder: PathBuf },
+    /// One change in full.
+    Show {
+        folder: PathBuf,
+        system: String,
+        change: String,
+    },
+    /// Accept or reject the change's intent or spec (edits its `status` line, commits nothing).
+    Set {
+        folder: PathBuf,
+        system: String,
+        change: String,
+        edit: Edit,
+    },
+    /// Run the plugin's checks that apply to the change where it stands.
+    Check {
+        folder: PathBuf,
+        system: String,
+        change: String,
+        /// Use the plugin in this folder instead of the one the catalog finds.
+        #[arg(long)]
+        plugin: Option<PathBuf>,
+    },
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+pub enum Edit {
+    AcceptIntent,
+    RejectIntent,
+    AcceptSpec,
+    RejectSpec,
+}
+
+impl From<Edit> for HoshinAction {
+    fn from(edit: Edit) -> HoshinAction {
+        match edit {
+            Edit::AcceptIntent => HoshinAction::AcceptIntent,
+            Edit::RejectIntent => HoshinAction::RejectIntent,
+            Edit::AcceptSpec => HoshinAction::AcceptSpec,
+            Edit::RejectSpec => HoshinAction::RejectSpec,
+        }
+    }
+}
+
+fn print(value: &impl Serialize) -> ExitCode {
+    match serde_json::to_string_pretty(value) {
+        Ok(json) => {
+            println!("{json}");
+            ExitCode::SUCCESS
+        }
+        Err(e) => fail(e),
+    }
+}
+
+fn fail(e: impl std::fmt::Display) -> ExitCode {
+    eprintln!("error: {e}");
+    ExitCode::from(2)
+}
+
+fn root(folder: &Path) -> Result<PathBuf, view::OpenError> {
+    view::root_of(folder)
+}
+
+pub fn run(cmd: ChangesCmd) -> ExitCode {
+    match cmd {
+        ChangesCmd::Ready { workdir, plugin } => {
+            let plugin = plugin.or_else(|| machine::find_plugin(workdir.as_deref()));
+            print(&machine::readiness(&machine::Machine::detect(
+                plugin.as_deref(),
+            )))
+        }
+        ChangesCmd::Repo { folder } => match view::repo(&folder) {
+            Ok(repo) => print(&repo),
+            Err(e) => fail(e),
+        },
+        ChangesCmd::Show {
+            folder,
+            system,
+            change,
+        } => match root(&folder).and_then(|r| view::change(&r, &system, &change)) {
+            Ok(change) => print(&change),
+            Err(e) => fail(e),
+        },
+        ChangesCmd::Set {
+            folder,
+            system,
+            change,
+            edit,
+        } => {
+            let root = match root(&folder) {
+                Ok(root) => root,
+                Err(e) => return fail(e),
+            };
+            match accept::apply(&root, &system, &change, edit.into()) {
+                Ok(after) => print(&after),
+                Err(e @ accept::AcceptError::NotOffered { .. }) => {
+                    eprintln!("error: {e}");
+                    ExitCode::from(1)
+                }
+                Err(e) => fail(e),
+            }
+        }
+        ChangesCmd::Check {
+            folder,
+            system,
+            change,
+            plugin,
+        } => {
+            let root = match root(&folder) {
+                Ok(root) => root,
+                Err(e) => return fail(e),
+            };
+            let view = match view::change(&root, &system, &change) {
+                Ok(view) => view,
+                Err(e) => return fail(e),
+            };
+            let plugin = plugin.or_else(|| machine::find_plugin(Some(&root)));
+            let (plugin_dir, runtime) =
+                match machine::readiness(&machine::Machine::detect(plugin.as_deref())) {
+                    machine::HoshinReadiness::Ready {
+                        plugin_dir,
+                        runtime,
+                        ..
+                    } => (plugin_dir, runtime),
+                    machine::HoshinReadiness::Blocked { message, .. } => return fail(message),
+                };
+            let results: Vec<_> = checks::checks_for(&root, &view)
+                .into_iter()
+                .map(|kind| checks::run(&root, &plugin_dir, &runtime, &view.folder, kind))
+                .collect();
+            print(&results)
+        }
+    }
+}

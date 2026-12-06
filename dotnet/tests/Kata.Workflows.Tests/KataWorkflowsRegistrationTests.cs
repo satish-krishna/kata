@@ -40,6 +40,7 @@ public sealed class KataWorkflowsRegistrationTests
 
         provider.GetRequiredService<IKataLauncher>().Should().BeOfType<InProcessKataLauncher>();
         provider.GetRequiredService<IKataValidator>().Should().BeOfType<InProcessKataValidator>();
+        provider.GetRequiredService<IKataChanges>().Should().BeOfType<InProcessKataChanges>();
         provider.GetRequiredService<KataLaunchStep>().Should().NotBeNull();
         provider.GetRequiredService<KataValidateStep>().Should().NotBeNull();
     }

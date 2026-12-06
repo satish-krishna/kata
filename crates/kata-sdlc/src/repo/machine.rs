@@ -92,6 +92,27 @@ impl Machine {
     }
 }
 
+/// The hoshin 2.x plugin a run in `workdir` would be given: the catalog's plugin named `hoshin` that provides the
+/// `build-to-spec` skill, from the project scope of `workdir` or the user scope. A 1.x install provides no such
+/// skill and is not found.
+pub fn find_plugin(workdir: Option<&Path>) -> Option<PathBuf> {
+    let workdir = workdir.map(|w| w.to_string_lossy().into_owned());
+    let roots = kata_core::catalog::roots_for_workdir(workdir.as_deref());
+    plugin_in(&kata_core::catalog::discover(&roots))
+}
+
+/// The hoshin 2.x plugin among catalog entries; see [`find_plugin`].
+pub fn plugin_in(found: &[kata_core::catalog::CatalogEntry]) -> Option<PathBuf> {
+    found
+        .iter()
+        .find(|e| {
+            e.kind == kata_core::catalog::EntryKind::Plugin
+                && e.name == "hoshin"
+                && e.provides.iter().any(|p| p == "skill:build-to-spec")
+        })
+        .map(|e| e.path.clone())
+}
+
 /// The `version` of `<plugin>/.claude-plugin/plugin.json`.
 pub fn version(plugin_dir: &Path) -> Option<String> {
     let text =
@@ -257,6 +278,27 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    #[test]
+    fn only_a_hoshin_that_builds_to_spec_is_found() {
+        use kata_core::catalog::{CatalogEntry, EntryKind};
+        let entry = |name: &str, provides: &[&str], path: &str| CatalogEntry {
+            kind: EntryKind::Plugin,
+            name: name.into(),
+            description: String::new(),
+            source: "user".into(),
+            path: PathBuf::from(path),
+            provides: provides.iter().map(|p| p.to_string()).collect(),
+            mcp_servers: Vec::new(),
+        };
+        let found = [
+            entry("hoshin", &["skill:build", "skill:plan"], "/old"),
+            entry("other", &["skill:build-to-spec"], "/other"),
+            entry("hoshin", &["skill:intent", "skill:build-to-spec"], "/new"),
+        ];
+        assert_eq!(plugin_in(&found), Some(PathBuf::from("/new")));
+        assert_eq!(plugin_in(&found[..2]), None);
     }
 
     #[test]

@@ -1,0 +1,172 @@
+//! `kata changes` end to end: the JSON a host such as Dojo reads.
+#![allow(clippy::disallowed_methods)]
+use serde_json::Value;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+fn kata(args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_kata"))
+        .arg("changes")
+        .args(args)
+        .output()
+        .unwrap()
+}
+
+fn json(out: &Output) -> Value {
+    assert!(
+        out.status.success(),
+        "exit {:?}, stderr: {}",
+        out.status.code(),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    serde_json::from_slice(&out.stdout).unwrap()
+}
+
+fn git(dir: &Path, args: &[&str]) {
+    let ok = Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(args)
+        .status()
+        .unwrap();
+    assert!(ok.success(), "git {args:?}");
+}
+
+fn write(root: &Path, rel: &str, text: &str) {
+    let path = root.join(rel);
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, text).unwrap();
+}
+
+fn plugin() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../kata-sdlc/tests/hoshin-plugin")
+}
+
+const INTENT: &str = "---
+title: Greet visitors by name
+system: demo
+author: Pat Owner, Product Owner
+date: 2026-12-01
+status: draft
+scope: greeter
+---
+
+# Intent: Greet visitors by name
+
+## Problem
+
+Every visitor sees the same greeting.
+
+## Proposed outcome
+
+1. A visitor who gave a name sees it.
+
+## Affected users and systems
+
+- Visitors.
+
+## Constraints
+
+- None beyond the name.
+
+## Decisions
+
+| # | Situation | Decision | What should happen |
+|---|---|---|---|
+| D1 | Spaces around the name | handle it | Trim them. |
+
+## Open questions
+
+None.
+";
+
+fn repo() -> (tempfile::TempDir, PathBuf) {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("greeter");
+    std::fs::create_dir_all(&root).unwrap();
+    git(&root, &["init", "-q", "-b", "main"]);
+    git(&root, &["config", "user.name", "Test"]);
+    git(&root, &["config", "user.email", "test@example.com"]);
+    git(&root, &["config", "commit.gpgsign", "false"]);
+    write(&root, "README.md", "greeter\n");
+    write(&root, "intent/demo/greet-by-name/intent.md", INTENT);
+    git(&root, &["add", "-A"]);
+    git(&root, &["commit", "-q", "-m", "init"]);
+    (dir, root)
+}
+
+#[test]
+fn repo_lists_systems_and_changes() {
+    let (_dir, root) = repo();
+    let out = json(&kata(&["repo", root.join("intent").to_str().unwrap()]));
+    assert_eq!(out["branch"], "main");
+    let change = &out["systems"][0]["changes"][0];
+    assert_eq!(out["systems"][0]["name"], "demo");
+    assert_eq!(change["change"], "greet-by-name");
+    assert_eq!(change["stage"], "intentDraft");
+    assert_eq!(change["title"], "Greet visitors by name");
+}
+
+#[test]
+fn show_and_set_walk_a_change_forward() {
+    let (_dir, root) = repo();
+    let root_s = root.to_str().unwrap();
+    let shown = json(&kata(&["show", root_s, "demo", "greet-by-name"]));
+    assert_eq!(shown["actions"][0], "acceptIntent");
+    assert_eq!(
+        shown["intentDocument"]["path"],
+        "intent/demo/greet-by-name/intent.md"
+    );
+
+    let after = json(&kata(&[
+        "set",
+        root_s,
+        "demo",
+        "greet-by-name",
+        "accept-intent",
+    ]));
+    assert_eq!(after["row"]["stage"], "readyForSpec");
+    assert_eq!(after["intent"]["status"], "accepted");
+
+    let refused = kata(&["set", root_s, "demo", "greet-by-name", "accept-intent"]);
+    assert_eq!(refused.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&refused.stderr).contains("does not offer"));
+}
+
+#[test]
+fn a_bad_name_or_folder_exits_two() {
+    let (_dir, root) = repo();
+    let out = kata(&["show", root.to_str().unwrap(), "demo", "../demo"]);
+    assert_eq!(out.status.code(), Some(2));
+    let outside = tempfile::tempdir().unwrap();
+    assert_eq!(
+        kata(&["repo", outside.path().to_str().unwrap()])
+            .status
+            .code(),
+        Some(2)
+    );
+}
+
+#[test]
+fn check_runs_the_plugin_checks() {
+    let (_dir, root) = repo();
+    let plugin = plugin();
+    let out = json(&kata(&[
+        "check",
+        root.to_str().unwrap(),
+        "demo",
+        "greet-by-name",
+        "--plugin",
+        plugin.to_str().unwrap(),
+    ]));
+    assert_eq!(out[0]["check"], "intent");
+    assert_eq!(out[0]["outcome"]["kind"], "passed", "{out}");
+}
+
+#[test]
+fn ready_reads_the_plugin_version() {
+    let plugin = plugin();
+    let out = json(&kata(&["ready", "--plugin", plugin.to_str().unwrap()]));
+    assert_eq!(out["kind"], "ready", "{out}");
+    assert_eq!(out["version"], "2.0.0");
+}
