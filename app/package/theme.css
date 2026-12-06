@@ -1,76 +1,98 @@
 /*
  * @satish-krishna/kata-runner: the colours of Kata's run screens, taken from the host.
  *
- * The run screens carry Kata's own class names (.k-*, .wb-*) and token names, but the host owns the look. Every colour
- * below is the host's spartan semantic token (--background, --foreground, --card, --muted, --primary, --border,
- * --success, --warning, --destructive), so a white-labelled host such as Dojo shows its brand, in light and in dark.
- * Kata's accent is renamed --kr-accent in this package, because spartan's --accent means a hover surface.
+ * The run screens carry Kata's own class names (.k-*, .wb-*) and token names, but the host owns the look. The theme is
+ * the --kr-color-* tokens below (and --kr-radius-* for corners): a host sets any of them on :root to brand the screens,
+ * in light and in dark (set them under its dark selector too). Each one it leaves unset falls back to the host's spartan
+ * semantic token (--background, --foreground, --card, --muted, --primary, --border, --success, --warning,
+ * --destructive), so a spartan host is branded with no overrides at all. Set them on :root rather than on the screen,
+ * because dialogs and menus open in an overlay outside it. Kata's accent is renamed --kr-accent in this package,
+ * because spartan's --accent means a hover surface.
  *
  * This file is generated into styles.css by package/build-lib.mjs, after the sizes, type roles and motion tokens it
  * takes from src/styles/kata/tokens/ and before the component classes from components.css and workbench.css.
  */
 :root {
-  /* A neutral ramp between the host's background and foreground, for the few rules that name a raw Kata step. */
-  --ink-950: var(--background);
-  --ink-900: color-mix(in srgb, var(--foreground) 3%, var(--background));
-  --ink-850: color-mix(in srgb, var(--foreground) 5%, var(--background));
-  --ink-800: var(--card);
-  --ink-750: var(--muted);
-  --ink-700: color-mix(in srgb, var(--foreground) 10%, var(--background));
-  --ink-600: color-mix(in srgb, var(--foreground) 14%, var(--background));
-  --ink-500: var(--border);
-  --ink-400: var(--input);
-  --ink-300: color-mix(in srgb, var(--muted-foreground) 70%, var(--background));
-  --ink-200: var(--muted-foreground);
-  --ink-100: color-mix(in srgb, var(--foreground) 80%, var(--muted-foreground));
-  --ink-050: color-mix(in srgb, var(--foreground) 90%, var(--muted-foreground));
-  --ink-000: var(--foreground);
+  /* The theme: what a host may override. */
+  --kr-c-background: var(--kr-color-background, var(--background));
+  --kr-c-chrome: var(--kr-color-chrome, var(--card));
+  --kr-c-panel: var(--kr-color-panel, color-mix(in srgb, var(--card) 60%, var(--background)));
+  --kr-c-card: var(--kr-color-card, var(--card));
+  --kr-c-inset: var(--kr-color-inset, var(--muted));
+  --kr-c-hover: var(--kr-color-hover, var(--accent));
+  --kr-c-active: var(--kr-color-active, var(--secondary));
+  --kr-c-text: var(--kr-color-text, var(--foreground));
+  --kr-c-text-muted: var(--kr-color-text-muted, var(--muted-foreground));
+  --kr-c-border: var(--kr-color-border, var(--border));
+  --kr-c-border-strong: var(--kr-color-border-strong, var(--input));
+  --kr-c-accent: var(--kr-color-accent, var(--primary));
+  --kr-c-on-accent: var(--kr-color-on-accent, var(--primary-foreground));
+  --kr-c-ring: var(--kr-color-ring, var(--ring));
+  --kr-c-success: var(--kr-color-success, var(--success));
+  --kr-c-warning: var(--kr-color-warning, var(--warning));
+  --kr-c-danger: var(--kr-color-danger, var(--destructive));
 
-  --surface-app: var(--background);
-  --surface-chrome: var(--sidebar, var(--background));
-  --surface-panel: color-mix(in srgb, var(--card) 60%, var(--background));
-  --surface-card: var(--card);
-  --surface-inset: var(--muted);
-  --surface-hover: var(--accent);
-  --surface-active: var(--secondary);
+  /* A neutral ramp between the background and the text, for the few rules that name a raw Kata step. */
+  --ink-950: var(--kr-c-background);
+  --ink-900: color-mix(in srgb, var(--kr-c-text) 3%, var(--kr-c-background));
+  --ink-850: color-mix(in srgb, var(--kr-c-text) 5%, var(--kr-c-background));
+  --ink-800: var(--kr-c-card);
+  --ink-750: var(--kr-c-inset);
+  --ink-700: color-mix(in srgb, var(--kr-c-text) 10%, var(--kr-c-background));
+  --ink-600: color-mix(in srgb, var(--kr-c-text) 14%, var(--kr-c-background));
+  --ink-500: var(--kr-c-border);
+  --ink-400: var(--kr-c-border-strong);
+  --ink-300: color-mix(in srgb, var(--kr-c-text-muted) 70%, var(--kr-c-background));
+  --ink-200: var(--kr-c-text-muted);
+  --ink-100: color-mix(in srgb, var(--kr-c-text) 80%, var(--kr-c-text-muted));
+  --ink-050: color-mix(in srgb, var(--kr-c-text) 90%, var(--kr-c-text-muted));
+  --ink-000: var(--kr-c-text);
 
-  --text-primary: var(--foreground);
-  --text-secondary: color-mix(in srgb, var(--foreground) 80%, var(--muted-foreground));
-  --text-muted: var(--muted-foreground);
-  --text-faint: var(--muted-foreground);
-  --text-placeholder: var(--muted-foreground);
-  --text-on-accent: var(--primary-foreground);
+  --surface-app: var(--kr-c-background);
+  --surface-chrome: var(--kr-c-chrome);
+  --surface-panel: var(--kr-c-panel);
+  --surface-card: var(--kr-c-card);
+  --surface-inset: var(--kr-c-inset);
+  --surface-hover: var(--kr-c-hover);
+  --surface-active: var(--kr-c-active);
 
-  --border-subtle: color-mix(in srgb, var(--border) 70%, transparent);
-  --border-default: var(--border);
-  --border-strong: var(--input);
+  --text-primary: var(--kr-c-text);
+  --text-secondary: color-mix(in srgb, var(--kr-c-text) 80%, var(--kr-c-text-muted));
+  --text-muted: var(--kr-c-text-muted);
+  --text-faint: var(--kr-c-text-muted);
+  --text-placeholder: var(--kr-c-text-muted);
+  --text-on-accent: var(--kr-c-on-accent);
 
-  --kr-accent: var(--primary);
-  --kr-accent-hover: color-mix(in srgb, var(--primary) 85%, var(--foreground));
-  --kr-accent-press: color-mix(in srgb, var(--primary) 85%, var(--background));
-  --kr-accent-text: var(--primary);
-  --kr-accent-subtle: color-mix(in srgb, var(--primary) 14%, transparent);
-  --kr-accent-border: color-mix(in srgb, var(--primary) 42%, transparent);
+  --border-subtle: color-mix(in srgb, var(--kr-c-border) 70%, transparent);
+  --border-default: var(--kr-c-border);
+  --border-strong: var(--kr-c-border-strong);
 
-  --success-text: var(--success);
-  --success-subtle: color-mix(in srgb, var(--success) 15%, transparent);
-  --success-border: color-mix(in srgb, var(--success) 40%, transparent);
-  --warning-text: var(--warning);
-  --warning-subtle: color-mix(in srgb, var(--warning) 15%, transparent);
-  --warning-border: color-mix(in srgb, var(--warning) 40%, transparent);
-  --error: var(--destructive);
-  --error-text: var(--destructive);
-  --error-subtle: color-mix(in srgb, var(--destructive) 15%, transparent);
-  --error-border: color-mix(in srgb, var(--destructive) 42%, transparent);
+  --kr-accent: var(--kr-c-accent);
+  --kr-accent-hover: color-mix(in srgb, var(--kr-c-accent) 85%, var(--kr-c-text));
+  --kr-accent-press: color-mix(in srgb, var(--kr-c-accent) 85%, var(--kr-c-background));
+  --kr-accent-text: var(--kr-c-accent);
+  --kr-accent-subtle: color-mix(in srgb, var(--kr-c-accent) 14%, transparent);
+  --kr-accent-border: color-mix(in srgb, var(--kr-c-accent) 42%, transparent);
+
+  --success-text: var(--kr-c-success);
+  --success-subtle: color-mix(in srgb, var(--kr-c-success) 15%, transparent);
+  --success-border: color-mix(in srgb, var(--kr-c-success) 40%, transparent);
+  --warning-text: var(--kr-c-warning);
+  --warning-subtle: color-mix(in srgb, var(--kr-c-warning) 15%, transparent);
+  --warning-border: color-mix(in srgb, var(--kr-c-warning) 40%, transparent);
+  --error: var(--kr-c-danger);
+  --error-text: var(--kr-c-danger);
+  --error-subtle: color-mix(in srgb, var(--kr-c-danger) 15%, transparent);
+  --error-border: color-mix(in srgb, var(--kr-c-danger) 42%, transparent);
 
   --tag-skill-bg: var(--success-subtle);
-  --tag-skill-text: var(--success);
+  --tag-skill-text: var(--kr-c-success);
   --tag-plugin-bg: var(--warning-subtle);
-  --tag-plugin-text: var(--warning);
-  --switch-thumb-on: var(--primary-foreground);
-  --scrim: color-mix(in srgb, var(--background) 55%, transparent);
-  --focus-ring: 0 0 0 2px var(--background), 0 0 0 4px var(--ring);
-  --selection-bg: color-mix(in srgb, var(--primary) 28%, transparent);
+  --tag-plugin-text: var(--kr-c-warning);
+  --switch-thumb-on: var(--kr-c-on-accent);
+  --scrim: color-mix(in srgb, var(--kr-c-background) 55%, transparent);
+  --focus-ring: 0 0 0 2px var(--kr-c-background), 0 0 0 4px var(--kr-c-ring);
+  --selection-bg: color-mix(in srgb, var(--kr-c-accent) 28%, transparent);
 }
 
 /* The run screens fill the area their host gives them. */
