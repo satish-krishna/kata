@@ -14,7 +14,26 @@ const injector = createEnvironmentInjector(
 // mount KataRunnerScreen with that injector
 ```
 
-Load `@satish-krishna/kata-runner/styles.css` once, and let Tailwind scan the package (`@source "../node_modules/@satish-krishna/kata-runner";`). Every colour comes from the host's spartan tokens (`--background`, `--foreground`, `--card`, `--muted`, `--primary`, `--border`, `--success`, `--warning`, `--destructive`), so a white-labelled host keeps its brand.
+Load `@satish-krishna/kata-runner/styles.css` once, and let Tailwind scan the package (`@source "../node_modules/@satish-krishna/kata-runner";`). ## Theming
+
+The screens are themed through `--kr-color-*` and `--kr-radius-*` custom properties. A host sets any of them on `:root` (and under its dark-theme selector) to apply its brand; dialogs and menus open in an overlay outside the screen, so set them on `:root` rather than on `kata-runner-screen`. Each one left unset falls back to the host's spartan token, so a spartan host is branded with no overrides at all.
+
+| Token | What it colours | Falls back to |
+|---|---|---|
+| `--kr-color-background` | The screen behind everything | `--background` |
+| `--kr-color-chrome` | The run list rail and the pane headers | `--card` |
+| `--kr-color-panel` | The observe pane | `--card` mixed into `--background` |
+| `--kr-color-card` | Cards: questions, permission checks, the outcome | `--card` |
+| `--kr-color-inset` | Inputs, code blocks, tool output | `--muted` |
+| `--kr-color-hover`, `--kr-color-active` | Hovered and selected rows | `--accent`, `--secondary` |
+| `--kr-color-text`, `--kr-color-text-muted` | Text, and labels and hints | `--foreground`, `--muted-foreground` |
+| `--kr-color-border`, `--kr-color-border-strong` | Dividers, and input outlines | `--border`, `--input` |
+| `--kr-color-accent`, `--kr-color-on-accent` | Links, the selected run, focus, and text on the accent | `--primary`, `--primary-foreground` |
+| `--kr-color-ring` | The focus ring | `--ring` |
+| `--kr-color-success`, `--kr-color-warning`, `--kr-color-danger` | Run states and tool results | `--success`, `--warning`, `--destructive` |
+| `--kr-radius-xs` … `--kr-radius-xl` | Corner radii (3, 5, 7, 10 and 14 px by default) | Kata's own |
+
+Fonts come from the host's `--font-sans` and `--font-mono`. The spartan primitives inside the screens (buttons, the question form, menus) read the spartan tokens directly, so a host that themes those already has them branded.
 
 The backend port, in `KataRunnerBackend`:
 

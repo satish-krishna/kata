@@ -83,7 +83,9 @@ function buildStyles() {
   const tokens = [...declarations(readFileSync(join(KATA_STYLES, 'tokens', 'typography.css'), 'utf8')), ...declarations(readFileSync(join(KATA_STYLES, 'tokens', 'spacing.css'), 'utf8'))]
     // The host's fonts are its brand; Kata's families never leave the Workbench.
     .filter(([name]) => !['--font-sans', '--font-mono', '--font-seal'].includes(name))
-    .map(([name, value]) => [name, value.replace(ACCENT, '--kr-accent')]);
+    .map(([name, value]) => [name, value.replace(ACCENT, '--kr-accent')])
+    // The corner radii are part of the theme: a host overrides one through --kr-radius-<step>.
+    .map(([name, value]) => (name.startsWith('--radius-') ? [name, `var(--kr-${name.slice(2)}, ${value})`] : [name, value]));
   const shared = tokens.filter(([name]) => !tailwind.has(name));
   const scoped = tokens.filter(([name]) => tailwind.has(name));
   const block = (selector, list) => `${selector} {\n${list.map(([n, v]) => `  ${n}: ${v};`).join('\n')}\n}\n`;
