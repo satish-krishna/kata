@@ -31,9 +31,11 @@
   <app-field label="Workdir" key="workdir" hint="cwd for claude -p; the agent's file tools resolve here.">
     <div class="wb-picker">
       <input hlmInput variant="mono" [formField]="form().workdir" />
-      <button hlmBtn variant="secondary" type="button" (click)="pickWorkdir.emit()">
-        <ng-icon name="lucideFolder" size="16" />Browse…
-      </button>
+      @if (canPickWorkdir()) {
+        <button hlmBtn variant="secondary" type="button" (click)="pickWorkdir.emit()">
+          <ng-icon name="lucideFolder" size="16" />Browse…
+        </button>
+      }
     </div>
   </app-field>
 </section>

@@ -1,9 +1,8 @@
 import { Component, computed, input } from '@angular/core';
 import type { Mode } from '@bindings/Mode';
 import type { RunSettings } from '@bindings/RunSettings';
-import { settingRows } from '../core/given/run-preview.view-model';
 import { GIVEN_STATUS_LABEL, type RunGiven } from '../lib/events';
-import { groupRows, itemKindName, itemSourceLabel, recordedRows, type PresetRow } from '../lib/given';
+import { groupRows, itemKindName, itemSourceLabel, recordedRows, settingRows, type PresetRow } from '../lib/given';
 import { GivenList } from './given-list';
 
 /** The event schema leaves an unset value out; the generated run-settings type spells it null. */

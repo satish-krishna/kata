@@ -1,0 +1,23 @@
+{
+  "$schema": "../node_modules/ng-packagr/ng-package.schema.json",
+  "dest": "../dist/kata-runner-pkg",
+  "lib": {
+    "entryFile": "../runner-package-entry.ts"
+  },
+  "assets": ["./README.md"],
+  "allowedNonPeerDependencies": [
+    "class-variance-authority",
+    "clsx",
+    "diff",
+    "highlight.js",
+    "mermaid",
+    "rehype-highlight",
+    "rehype-sanitize",
+    "rehype-stringify",
+    "remark-gfm",
+    "remark-parse",
+    "remark-rehype",
+    "tailwind-merge",
+    "unified"
+  ]
+}

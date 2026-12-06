@@ -1,0 +1,24 @@
+<div class="wb-rail__section">
+  <div class="wb-rail__label">Runs<span class="wb-rail__count">{{ runs().length }}</span></div>
+  @for (r of runs(); track r.id) {
+    <div
+      class="wb-hist"
+      [class.wb-hist--active]="selectedId() === r.id"
+      role="button"
+      tabindex="0"
+      [attr.aria-current]="selectedId() === r.id ? 'true' : null"
+      [attr.aria-label]="'Open run ' + r.name"
+      (click)="pick.emit(r.id)"
+      (keydown)="onKey($event, r.id)"
+      data-run-row
+    >
+      <div class="wb-hist__body">
+        <span class="wb-hist__kata">{{ r.name }}</span>
+        <span class="wb-hist__when">{{ r.startedAt | date: 'MMM d, HH:mm' }}@if (r.startedBy) { · {{ r.startedBy }}}</span>
+      </div>
+      <span [class]="'k-status k-status--' + r.state"><span class="k-status__dot"></span>{{ labels[r.state] }}</span>
+    </div>
+  } @empty {
+    <p class="wb-rail__empty">No runs yet.</p>
+  }
+</div>
