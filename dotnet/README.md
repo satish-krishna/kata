@@ -79,7 +79,7 @@ Configuration (`appsettings.json` or environment variables), all optional:
 }
 ```
 
-The package ships the `kata` binary for `linux-x64`, `linux-arm64`, `osx-x64`, `osx-arm64` and `win-x64` (`runtimes/<rid>/native/kata[.exe]`, built from the same tag as the package). With `BinaryPath` empty, runs, validations and previews use the one for the machine (`KataBinary.Resolve`); set `BinaryPath` to use another build. The Linux binaries are built on Ubuntu 22.04, so they need glibc 2.35 or later and OpenSSL 3 (`libssl3`).
+The package ships the `kata` binary for `linux-x64`, `linux-arm64`, `osx-x64`, `osx-arm64` and `win-x64` (`runtimes/<rid>/native/kata[.exe]`, built from the same tag as the package). With `BinaryPath` empty, runs, validations and previews use the one for the machine (`KataBinary.Resolve`); set `BinaryPath` to use another build. The Linux binaries are built on Ubuntu 22.04, so they need glibc 2.35 or later; OpenSSL is linked into every binary except the Windows one, which needs none.
 
 The run-spec file a run is given (`<workdir>/.kata-run-spec.<runId>.json`) is removed once the run ends, however it ends.
 

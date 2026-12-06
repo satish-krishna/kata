@@ -10,6 +10,11 @@ on:
         description: 'SemVer version to publish (e.g. 4.1.0 or 4.1.0-beta.1)'
         required: true
         type: string
+  # A pull request that changes how the binaries are built builds them all, and publishes nothing.
+  pull_request:
+    paths:
+      - '.github/workflows/publish-packages.yml'
+      - 'crates/kata-cli/Cargo.toml'
 
 permissions:
   contents: read
@@ -21,15 +26,18 @@ jobs:
     # runtimes/<rid>/native/kata[.exe], which KataBinary uses when Kata:BinaryPath is empty.
     name: kata binary (${{ matrix.rid }})
     strategy:
-      fail-fast: true
+      # Every platform reports, so one failure does not hide another.
+      fail-fast: false
       matrix:
         include:
-          # Ubuntu 22.04 keeps the glibc floor at 2.35, so the binary runs on older hosts too.
-          - { rid: linux-x64, os: ubuntu-22.04, target: x86_64-unknown-linux-gnu, exe: kata }
-          - { rid: linux-arm64, os: ubuntu-22.04-arm, target: aarch64-unknown-linux-gnu, exe: kata }
-          - { rid: osx-x64, os: macos-latest, target: x86_64-apple-darwin, exe: kata }
-          - { rid: osx-arm64, os: macos-latest, target: aarch64-apple-darwin, exe: kata }
-          - { rid: win-x64, os: windows-latest, target: x86_64-pc-windows-msvc, exe: kata.exe }
+          # Ubuntu 22.04 keeps the glibc floor at 2.35, so the binary runs on older hosts too. Off Windows, OpenSSL is
+          # built from source and linked in (vendored-openssl): no system libssl at run time, and the x64 macOS
+          # binary cross-compiles on the arm64 runner, where Homebrew has no x64 OpenSSL.
+          - { rid: linux-x64, os: ubuntu-22.04, target: x86_64-unknown-linux-gnu, exe: kata, features: vendored-openssl }
+          - { rid: linux-arm64, os: ubuntu-22.04-arm, target: aarch64-unknown-linux-gnu, exe: kata, features: vendored-openssl }
+          - { rid: osx-x64, os: macos-latest, target: x86_64-apple-darwin, exe: kata, features: vendored-openssl }
+          - { rid: osx-arm64, os: macos-latest, target: aarch64-apple-darwin, exe: kata, features: vendored-openssl }
+          - { rid: win-x64, os: windows-latest, target: x86_64-pc-windows-msvc, exe: kata.exe, features: '' }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -40,7 +48,13 @@ jobs:
           targets: ${{ matrix.target }}
 
       - name: Build kata
-        run: cargo build --release --locked -p kata-cli --target ${{ matrix.target }}
+        shell: bash
+        run: cargo build --release --locked -p kata-cli --target ${{ matrix.target }} ${{ matrix.features && format('--features {0}', matrix.features) || '' }}
+
+      - name: Check the binary runs
+        # Cross-compiled binaries cannot run on their runner (osx-x64 on arm64 runs under Rosetta, so it can).
+        shell: bash
+        run: target/${{ matrix.target }}/release/${{ matrix.exe }} --version
 
       - uses: actions/upload-artifact@v4
         with:
@@ -50,6 +64,7 @@ jobs:
 
   publish:
     needs: kata-binary
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -130,6 +145,7 @@ jobs:
             --skip-duplicate
 
   publish-runner-ui:
+    if: github.event_name != 'pull_request'
     # The run screens as @satish-krishna/kata-runner, for hosts such as Dojo (app/package/README.md).
     runs-on: ubuntu-latest
     defaults:
