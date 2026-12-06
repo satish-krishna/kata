@@ -10,6 +10,7 @@ pub const REASON_REQUIRED: &str = "AI-SDLC runs work through this plugin";
 pub const REASON_ORGANIZATION: &str = "set by your organization";
 pub const REASON_BUILD_HOOK: &str =
     "a build keeps the project's hooks, which may guard what it edits";
+pub const REASON_REPLACED: &str = "the run brings its own copy of this plugin";
 pub const REASON_UNSWITCHABLE: &str =
     "Kata cannot switch this off for one run without editing your setup";
 
@@ -32,6 +33,8 @@ pub enum LockReason {
     Build { text: String },
     /// No mechanism switches this kind and source off for one run.
     Unswitchable { text: String },
+    /// An installed plugin the run-spec's kit carries its own copy of: locked off, so the two never load together.
+    Replaced { text: String },
     /// Brought by a plugin that is not required: no switch of its own, the row
     /// shows its plugin's state. `plugin` is the plugin's item identity.
     FollowsPlugin { plugin: String },
@@ -45,7 +48,8 @@ impl LockReason {
             | LockReason::Required { text }
             | LockReason::Organization { text }
             | LockReason::Build { text }
-            | LockReason::Unswitchable { text } => Some(text),
+            | LockReason::Unswitchable { text }
+            | LockReason::Replaced { text } => Some(text),
             LockReason::FollowsPlugin { .. } => None,
         }
     }
@@ -72,6 +76,34 @@ pub fn lock_for(item: &ItemFacts, opts: &ResolveOptions) -> Option<LockReason> {
         return Some(LockReason::Kata {
             text: text(REASON_KATA),
         });
+    }
+    // Row 3, first: an installed plugin the kit carries its own copy of is replaced, and what it brings follows it.
+    let installed = |source: Source| {
+        matches!(
+            source,
+            Source::Personal | Source::Project | Source::ProjectLocal
+        )
+    };
+    let in_kit = |key: &str| opts.kit_plugins.iter().any(|k| k == plugin_name(key));
+    if item.kind == ItemKind::Plugin && installed(item.source) {
+        if let Ok(r) = super::parse_item_id(&item.id) {
+            if in_kit(&r.key) {
+                return Some(LockReason::Replaced {
+                    text: text(REASON_REPLACED),
+                });
+            }
+        }
+    }
+    if let Some(r) = item
+        .brought_by
+        .as_deref()
+        .and_then(|id| super::parse_item_id(id).ok())
+    {
+        if r.kind == ItemKind::Plugin && installed(r.source) && in_kit(&r.key) {
+            return Some(LockReason::FollowsPlugin {
+                plugin: item.brought_by.clone().unwrap_or_default(),
+            });
+        }
     }
     // Row 3: a required plugin, or an item it brings.
     let required = |name: &str| opts.required_plugins.iter().any(|r| r == name);
@@ -207,6 +239,26 @@ mod tests {
         assert_eq!(lock_for(&r3a, &none), None);
         let r3d = facts(K::Plugin, S::Personal, "hoshin-extra@mkt", None);
         assert_eq!(lock_for(&r3d, &sdlc()), None);
+        // Row 3, first: an installed plugin the run-spec's kit carries is replaced, whatever the mode, and
+        // what it brings follows it; the kit's own copy is still required.
+        let kit = ResolveOptions {
+            kit_plugins: vec!["hoshin".to_string()],
+            ..sdlc()
+        };
+        let replaced = Some(LockReason::Replaced {
+            text: "the run brings its own copy of this plugin".into(),
+        });
+        assert_eq!(lock_for(&r3a, &kit), replaced);
+        let local = facts(K::Plugin, S::ProjectLocal, "hoshin@net", None);
+        assert_eq!(lock_for(&local, &kit), replaced);
+        assert_eq!(
+            lock_for(&r3c, &kit),
+            Some(LockReason::FollowsPlugin {
+                plugin: "personal:plugin:hoshin@mkt".into()
+            })
+        );
+        assert_eq!(lock_for(&r3b, &kit), required);
+        assert_eq!(lock_for(&r3d, &kit), None);
         // Row 3 beats row 4 and row 9.
         let r3e = facts(K::Plugin, S::Organization, "hoshin@mkt", None);
         assert_eq!(lock_for(&r3e, &sdlc()), required);

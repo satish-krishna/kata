@@ -82,6 +82,7 @@ fn word(action: HoshinAction) -> &'static str {
         HoshinAction::RejectSpec => "reject-spec",
         HoshinAction::Build => "build",
         HoshinAction::Review => "review",
+        HoshinAction::Done => "done",
     }
 }
 
@@ -92,10 +93,17 @@ fn with_note(mut task: String, heading: &str, note: Option<&str>) -> String {
     task
 }
 
+/// What a run's rules depend on: the change folder of a build, and whether the run may push and open a pull request.
+#[derive(Default)]
+struct Place {
+    build: Option<std::path::PathBuf>,
+    publishes: bool,
+}
+
 /// The run-spec for `request` in the repository at `root` (a root [`view::repo`] returned).
 pub fn spec(root: &Path, request: &HoshinRunRequest) -> Result<RunSpec, RunSpecError> {
     let workdir = slashes(root);
-    let (name, task, build) = match request {
+    let (name, task, place) = match request {
         HoshinRunRequest::Context { system } => {
             if !is_folder_name(system) {
                 return Err(OpenError::BadName(system.clone()).into());
@@ -105,7 +113,7 @@ pub fn spec(root: &Path, request: &HoshinRunRequest) -> Result<RunSpec, RunSpecE
                 format!(
                     "Use the hoshin context skill (/hoshin:context) for system {system}: build or refresh the context file of this repository under {INTENT_DIR}/{system}/context/."
                 ),
-                None,
+                Place::default(),
             )
         }
         HoshinRunRequest::NewChange {
@@ -124,7 +132,7 @@ pub fn spec(root: &Path, request: &HoshinRunRequest) -> Result<RunSpec, RunSpecE
                 format!(
                     "Use the hoshin intent skill (/hoshin:intent) to write the intent of a new change in system {system}, interviewing the engineer as the product owner. The engineer describes it so:\n{description}"
                 ),
-                None,
+                Place::default(),
             )
         }
         HoshinRunRequest::Change {
@@ -176,13 +184,26 @@ pub fn spec(root: &Path, request: &HoshinRunRequest) -> Result<RunSpec, RunSpecE
                     "Instructions from the engineer for this review:",
                     note,
                 ),
+                HoshinAction::Done => with_note(
+                    format!(
+                        "Finish change {change} in system {system}. Commit any of its documents under {folder} that are left uncommitted, \
+                         push the change's branch, and open its pull request with gh, unless one is already open for the branch \
+                         (check with `gh pr view`); when one is open, push the branch and give the pull request's URL instead. \
+                         Describe the change in the pull request from {folder}/{INTENT_FILE} and {folder}/{SPEC_FILE}."
+                    ),
+                    "Instructions from the engineer for the pull request:",
+                    note,
+                ),
                 _ => unreachable!("is_run() admits only these"),
             };
             let build = (action == HoshinAction::Build).then(|| root.join(folder));
             (
                 format!("{}{}", run_prefix(system, change), word(action)),
                 task,
-                build,
+                Place {
+                    build,
+                    publishes: matches!(action, HoshinAction::Build | HoshinAction::Done),
+                },
             )
         }
     };
@@ -194,6 +215,7 @@ pub fn spec(root: &Path, request: &HoshinRunRequest) -> Result<RunSpec, RunSpecE
         ask: Vec::new(),
         unmatched: UnmatchedPolicy::Ask,
     };
+    let build = place.build;
     if let Some(folder) = &build {
         permissions.ask.push("ExitPlanMode".into());
         for file in [INTENT_FILE, SPEC_FILE] {
@@ -201,6 +223,8 @@ pub fn spec(root: &Path, request: &HoshinRunRequest) -> Result<RunSpec, RunSpecE
                 .deny
                 .push(format!("Edit({})", rule_path(&folder.join(file))));
         }
+    }
+    if place.publishes {
         // Pushing and opening the pull request reach outside the machine, so each pauses on the operator.
         permissions.ask.extend([
             "Bash(git push:*)".to_string(),
@@ -288,6 +312,48 @@ mod tests {
         assert!(!spec.auth.bare);
         assert!(spec.interactive.enabled);
         assert_eq!(spec.leash.timeout_secs, Some(BUILD_TIMEOUT_SECS));
+        assert!(
+            kata_core::spec::validate(&spec).is_ok(),
+            "{:?}",
+            kata_core::spec::validate(&spec)
+        );
+    }
+
+    #[test]
+    fn a_reviewed_change_is_done_by_opening_its_pull_request() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = fixture(dir.path());
+        let folder = root.join("intent/demo/greet-by-name");
+        let mut log = std::fs::read_to_string(folder.join("build-log.jsonl")).unwrap();
+        log.push_str(
+            "{\"at\":\"2026-12-03T10:09:00Z\",\"task\":\"T2\",\"status\":\"done\",\"scenarios\":[]}\n",
+        );
+        std::fs::write(folder.join("build-log.jsonl"), log).unwrap();
+        assert!(matches!(
+            spec(&root, &change("greet-by-name", HoshinAction::Done, None)),
+            Err(RunSpecError::NotOffered { .. })
+        ));
+        std::fs::write(
+            folder.join("review.md"),
+            "# Review: greet-by-name\n\n## Review 1\n\nNo findings.\n",
+        )
+        .unwrap();
+        let spec = spec(
+            &root,
+            &change("greet-by-name", HoshinAction::Done, Some("Link the issue.")),
+        )
+        .unwrap();
+        assert_eq!(spec.name, "hoshin/demo/greet-by-name/done");
+        assert!(spec.task.contains("gh pr view"));
+        assert!(spec.task.contains("unless one is already open"));
+        assert!(spec.task.ends_with("Link the issue."));
+        assert_eq!(
+            spec.permissions.ask,
+            ["Bash(git push:*)", "Bash(gh pr create:*)"]
+        );
+        assert!(spec.permissions.deny.is_empty());
+        assert!(!spec.given.as_ref().unwrap().build);
+        assert!(spec.interactive.enabled);
         assert!(
             kata_core::spec::validate(&spec).is_ok(),
             "{:?}",

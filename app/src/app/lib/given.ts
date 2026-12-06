@@ -71,10 +71,11 @@ export function presetRows(resolved: Resolved, from: PresetFrom): PresetResult {
   const jobIds = from.job ? listedInJob(from.job) : null;
   const decide = (item: ResolvedItem): PresetRow => {
     const key = givenKey(item.id, from.workdir);
-    const row: PresetRow = { item, key, off: false, locked: item.lock, mark: null };
+    // A locked row is as the engine resolved it: on, or off when the run brings its own copy of the plugin.
+    const row: PresetRow = { item, key, off: item.lock ? item.off : false, locked: item.lock, mark: null };
     if (item.lock) {
       const listed = (jobIds?.has(item.id) ?? false) || (from.build?.has(key) ?? false);
-      if (listed && isLockedOn(item)) {
+      if (listed && isLockedOn(item) && !item.off) {
         warnings.push(`The job switches off \`${item.name}\`; its choice was ignored: ${item.lock.text}`);
       }
       return row;

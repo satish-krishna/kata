@@ -41,6 +41,7 @@ export const ACTION_WORD: Record<HoshinAction, string> = {
   reviseSpec: 'Revise spec',
   build: 'Build',
   review: 'Review',
+  done: 'Done',
 };
 
 export const TASK_WORD: Record<HoshinTaskStatus, string> = {

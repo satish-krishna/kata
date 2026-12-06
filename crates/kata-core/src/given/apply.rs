@@ -3,6 +3,7 @@
 //! definitions are never carried in `Resolved`, they hold secrets) and writes
 //! nothing.
 
+use super::lock::LockReason;
 use super::settings::read_layers;
 use super::{hook_key, item_id, parse_item_id, ItemKind, ResolveRoots, Resolved, Source};
 use crate::spec::RunSpec;
@@ -191,7 +192,7 @@ pub fn apply(
         // The lock is the one authority on what a switch can reach. An item that
         // goes off with a hook follows that hook's source, not a switch of its own.
         if !i.off
-            || i.lock.is_some()
+            || (i.lock.is_some() && !matches!(i.lock, Some(LockReason::Replaced { .. })))
             || missing.contains(i.id.as_str())
             || !i.goes_off_with.is_empty()
         {
@@ -444,6 +445,32 @@ mod tests {
             settings: obj(json!({"enabledPlugins": {
                 "hoshin@hoshin": false, "p@m": false, "l@m": false
             }})),
+            ..Applied::default()
+        };
+        assert_eq!(run(&spec, &resolved, &r), want);
+    }
+
+    #[test]
+    fn an_installed_plugin_the_kit_replaces_is_disabled_though_locked() {
+        let td = tempfile::tempdir().unwrap();
+        let mut replaced = row(
+            ItemKind::Plugin,
+            Source::Personal,
+            "hoshin@hoshin-net",
+            None,
+            true,
+        );
+        replaced.lock = Some(LockReason::Replaced {
+            text: "the run brings its own copy of this plugin".into(),
+        });
+        // Any other lock keeps the item out of the settings, off or not.
+        let mut required = row(ItemKind::Plugin, Source::Personal, "req@m", None, true);
+        required.lock = Some(LockReason::Required {
+            text: "AI-SDLC runs work through this plugin".into(),
+        });
+        let (spec, resolved, r) = with_items(td.path(), vec![replaced, required]);
+        let want = Applied {
+            settings: obj(json!({"enabledPlugins": { "hoshin@hoshin-net": false }})),
             ..Applied::default()
         };
         assert_eq!(run(&spec, &resolved, &r), want);

@@ -75,6 +75,16 @@ describe('presetRows', () => {
     expect(seven.warnings).toEqual([]);
   });
 
+  it('an installed plugin the run brings its own copy of is off and locked, and its skills follow it', () => {
+    const replacedLock: LockReason = { kind: 'replaced', text: 'the run brings its own copy of this plugin' };
+    const net = item('plugin', 'personal', 'hoshin@hoshin-net', { lock: replacedLock, off: true });
+    const skill = item('skill', 'plugin', 'hoshin@hoshin-net:build', { brought_by: net.id, lock: { kind: 'follows-plugin', plugin: net.id }, off: true });
+    const { rows, warnings } = presetRows(resolved([net, skill]), from({ job: { ...noGiven, plugins: [net.id] } }));
+    expect(byId(rows, net.id)).toMatchObject({ off: true, locked: replacedLock, mark: null });
+    expect(byId(rows, skill.id)).toMatchObject({ off: true });
+    expect(warnings).toEqual([]);
+  });
+
   it('a saved job that omits what the session switched off shows it on, as the job says (R10.2)', () => {
     const r = resolved([github]);
     const { rows } = presetRows(r, from({ session: new Set([github.id]), job: noGiven }));

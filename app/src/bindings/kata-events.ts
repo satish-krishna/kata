@@ -257,6 +257,10 @@ export type LockReason =
       text: string;
     }
   | {
+      kind: "replaced";
+      text: string;
+    }
+  | {
       kind: "follows-plugin";
       plugin: string;
     };

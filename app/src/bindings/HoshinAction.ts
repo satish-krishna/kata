@@ -3,4 +3,4 @@
 /**
  * Something the engineer can do with a change from where it stands.
  */
-export type HoshinAction = "acceptIntent" | "rejectIntent" | "reviseIntent" | "writeSpec" | "acceptSpec" | "rejectSpec" | "reviseSpec" | "build" | "review";
+export type HoshinAction = "acceptIntent" | "rejectIntent" | "reviseIntent" | "writeSpec" | "acceptSpec" | "rejectSpec" | "reviseSpec" | "build" | "review" | "done";
