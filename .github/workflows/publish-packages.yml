@@ -16,7 +16,40 @@ permissions:
   packages: write
 
 jobs:
+  kata-binary:
+    # The kata binary for each platform Kata.Workflows supports; the publish job packs them as
+    # runtimes/<rid>/native/kata[.exe], which KataBinary uses when Kata:BinaryPath is empty.
+    name: kata binary (${{ matrix.rid }})
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          # Ubuntu 22.04 keeps the glibc floor at 2.35, so the binary runs on older hosts too.
+          - { rid: linux-x64, os: ubuntu-22.04, target: x86_64-unknown-linux-gnu, exe: kata }
+          - { rid: linux-arm64, os: ubuntu-22.04-arm, target: aarch64-unknown-linux-gnu, exe: kata }
+          - { rid: osx-x64, os: macos-latest, target: x86_64-apple-darwin, exe: kata }
+          - { rid: osx-arm64, os: macos-latest, target: aarch64-apple-darwin, exe: kata }
+          - { rid: win-x64, os: windows-latest, target: x86_64-pc-windows-msvc, exe: kata.exe }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Build kata
+        run: cargo build --release --locked -p kata-cli --target ${{ matrix.target }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kata-${{ matrix.rid }}
+          path: target/${{ matrix.target }}/release/${{ matrix.exe }}
+          if-no-files-found: error
+
   publish:
+    needs: kata-binary
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -59,12 +92,31 @@ jobs:
           dotnet build Kata.Workflows.sln --no-restore --configuration Release -p:Version="${{ steps.version.outputs.value }}" -maxcpucount:1
           dotnet test Kata.Workflows.sln --no-build --configuration Release -maxcpucount:1
 
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: kata-*
+          path: kata-binaries
+
+      - name: Place the kata binaries
+        run: |
+          set -euo pipefail
+          for dir in ../kata-binaries/kata-*; do
+            rid="${dir##*/kata-}"
+            dest="src/Kata.Workflows/runtimes/$rid/native"
+            mkdir -p "$dest"
+            cp "$dir"/* "$dest/"
+            chmod +x "$dest"/*
+          done
+          find src/Kata.Workflows/runtimes -type f
+
       - name: Pack Kata.Workflows
+        # RequireBundledKata fails the pack if any platform's binary is missing.
         run: |
           dotnet pack src/Kata.Workflows/Kata.Workflows.csproj \
             --no-restore \
             --configuration Release \
             -p:Version="${{ steps.version.outputs.value }}" \
+            -p:RequireBundledKata=true \
             -maxcpucount:1
 
       - name: Push to GitHub Packages

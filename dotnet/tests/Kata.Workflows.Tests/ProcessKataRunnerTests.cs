@@ -60,6 +60,30 @@ public sealed class ProcessKataRunnerTests : IDisposable
     }
 
     [Fact]
+    public async Task The_run_spec_file_is_removed_once_the_run_ends()
+    {
+        await using var run = await Start("completed-no-verdict");
+        Directory.GetFiles(_workdir, ".kata-run-spec.*").Should().ContainSingle();
+
+        await Drain(run);
+        await run.Completion.WaitAsync(Deadline);
+
+        Directory.GetFiles(_workdir, ".kata-run-spec.*").Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task The_run_spec_file_is_removed_when_a_run_is_cancelled()
+    {
+        await using var run = await Start("wait-for-cancel");
+        var drain = Drain(run);
+
+        await run.CancelAsync().WaitAsync(Deadline);
+        await drain.WaitAsync(Deadline);
+
+        Directory.GetFiles(_workdir, ".kata-run-spec.*").Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task Ask_user_question_is_typed_and_its_answer_reaches_the_engine()
     {
         await using var run = await Start("ask");
@@ -258,7 +282,7 @@ public sealed class ProcessKataRunnerTests : IDisposable
         var start = () => runner.StartAsync(new KataRunRequest(Spec(), "blank"));
 
         (await start.Should().ThrowAsync<KataRunStartException>())
-            .WithMessage("Kata:BinaryPath is not configured.");
+            .WithMessage(KataBinary.NotFoundMessage);
     }
 
     [Fact]
@@ -271,6 +295,7 @@ public sealed class ProcessKataRunnerTests : IDisposable
         var start = () => runner.StartAsync(new KataRunRequest(Spec(), "missing"));
 
         await start.Should().ThrowAsync<KataRunStartException>();
+        Directory.GetFiles(_workdir, ".kata-run-spec.*").Should().BeEmpty();
     }
 
     private async Task<IKataRun> Start(string fakeMode, bool interactive = true, int bufferSize = 1024)

@@ -1,6 +1,7 @@
 import { InjectionToken, makeEnvironmentProviders, type EnvironmentProviders, type Signal } from '@angular/core';
 import type { Observable } from 'rxjs';
 import type { CatalogEntry } from '@bindings/CatalogEntry';
+import type { Resolved } from '@bindings/Resolved';
 import type { RunSpec } from '@bindings/RunSpec';
 import type { KataEvent, RunState } from '../lib/events';
 
@@ -42,6 +43,11 @@ export interface KataRunnerBackend {
   catalog(workdir: string): Promise<readonly CatalogEntry[]>;
   /** The engine's own validation of a run-spec (`kata validate`): an empty list means valid. */
   validate(spec: RunSpec): Promise<readonly string[]>;
+  /**
+   * What a run of the spec would start with (`kata preview`): the items it is given, the settings and environment it
+   * gets, and what it names that is missing. The screen shows it before every start, and the person can switch items off.
+   */
+  preview(spec: RunSpec): Promise<Resolved>;
   /** Starts a run and returns it once the engine has started. */
   start(spec: RunSpec): Promise<KataRunInfo>;
   /**

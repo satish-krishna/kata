@@ -6,8 +6,8 @@ namespace Kata.Workflows;
 /// <param name="Spec">The run-spec.</param>
 /// <param name="RunId">
 /// The host's id for this run. It names the run-spec file written into the workdir
-/// (<c>.kata-run-spec.&lt;id&gt;.json</c> unless <see cref="KataOptions.RunSpecFileName"/> is set) and
-/// appears in logs.
+/// (<c>.kata-run-spec.&lt;id&gt;.json</c> unless <see cref="KataOptions.RunSpecFileName"/> is set),
+/// which is removed once the run ends, and appears in logs.
 /// </param>
 public sealed record KataRunRequest(KataRunSpec Spec, string RunId)
 {
@@ -64,7 +64,8 @@ public interface IKataRunner
     /// Writes the run-spec and starts <c>kata run</c>. Returns once the process has started.
     /// </summary>
     /// <exception cref="KataRunStartException">
-    /// <c>Kata:BinaryPath</c> is not configured, or the binary could not be started.
+    /// <c>Kata:BinaryPath</c> is not configured and no bundled binary fits the platform, or the
+    /// binary could not be started.
     /// </exception>
     Task<IKataRun> StartAsync(KataRunRequest request, CancellationToken cancellationToken = default);
 }

@@ -34,10 +34,11 @@ public sealed class ProcessKataRunner : IKataRunner
         cancellationToken.ThrowIfCancellationRequested();
 
         var options = _options.Value;
-        if (string.IsNullOrWhiteSpace(options.BinaryPath))
+        var binaryPath = KataBinary.Resolve(options);
+        if (binaryPath is null)
         {
-            _logger.LogError("Kata:BinaryPath is not configured; cannot start run {RunId}.", request.RunId);
-            throw new KataRunStartException("Kata:BinaryPath is not configured.");
+            _logger.LogError("No kata binary configured or bundled; cannot start run {RunId}.", request.RunId);
+            throw new KataRunStartException(KataBinary.NotFoundMessage);
         }
 
         var workdir = InProcessKataLauncher.ResolveWorkdir(options, request.Spec);
@@ -51,7 +52,7 @@ public sealed class ProcessKataRunner : IKataRunner
             Path.Combine(workdir, runSpecFileName));
 
         var psi = InProcessKataLauncher.BuildStartInfo(
-            options.BinaryPath,
+            binaryPath,
             workdir,
             runSpecPath,
             request.FullPayloads);
@@ -61,17 +62,18 @@ public sealed class ProcessKataRunner : IKataRunner
         {
             if (!process.Start())
             {
-                throw new KataRunStartException($"Failed to start kata binary '{options.BinaryPath}'.");
+                throw new KataRunStartException($"Failed to start kata binary '{binaryPath}'.");
             }
         }
         catch (Exception ex)
         {
             process.Dispose();
-            _logger.LogError(ex, "Failed to start kata binary '{BinaryPath}' for {RunId}.", options.BinaryPath, request.RunId);
+            KataRunSpecWriter.TryDelete(runSpecPath);
+            _logger.LogError(ex, "Failed to start kata binary '{BinaryPath}' for {RunId}.", binaryPath, request.RunId);
             throw ex as KataRunStartException ?? new KataRunStartException(ex.Message, ex);
         }
 
-        var run = new ProcessKataRun(process, request, workdir, _logger);
+        var run = new ProcessKataRun(process, request, workdir, runSpecPath, _logger);
         run.Begin();
         return Task.FromResult<IKataRun>(run);
     }
@@ -86,6 +88,7 @@ internal sealed class ProcessKataRun : IKataRun
     private readonly Process _process;
     private readonly KataRunRequest _request;
     private readonly string _workdir;
+    private readonly string _runSpecPath;
     private readonly ILogger _logger;
     private readonly Channel<KataEvent> _events;
     private readonly KataEventFold _fold = new();
@@ -98,11 +101,12 @@ internal sealed class ProcessKataRun : IKataRun
     private int _readerTaken;
     private int _disposed;
 
-    public ProcessKataRun(Process process, KataRunRequest request, string workdir, ILogger logger)
+    public ProcessKataRun(Process process, KataRunRequest request, string workdir, string runSpecPath, ILogger logger)
     {
         _process = process;
         _request = request;
         _workdir = workdir;
+        _runSpecPath = runSpecPath;
         _logger = logger;
         _events = Channel.CreateBounded<KataEvent>(
             new BoundedChannelOptions(request.EventBufferSize)
@@ -276,6 +280,10 @@ internal sealed class ProcessKataRun : IKataRun
                 ErrorMessage = ex.Message,
             };
         }
+
+        // The engine read the spec at start; once it has exited nothing needs the file, and a host
+        // that runs often must not fill the workdir with them.
+        KataRunSpecWriter.TryDelete(_runSpecPath);
 
         _events.Writer.TryComplete();
         _completion.TrySetResult(outcome);

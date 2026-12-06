@@ -10,7 +10,9 @@ public sealed class KataOptions
 {
     /// <summary>
     /// Path to the <c>kata</c> binary or script to spawn -- an absolute path, or a command
-    /// resolvable on <c>PATH</c>. Empty by default. An empty path is a defined failure (never a
+    /// resolvable on <c>PATH</c>. Empty by default, which uses the binary this package ships for
+    /// the machine's platform (<see cref="KataBinary"/>). Set it to use another build. When it is
+    /// empty and no bundled binary fits the platform, a run fails with a defined error (never a
     /// boot-time throw or a parked-workflow hang).
     /// </summary>
     public string BinaryPath { get; set; } = "";

@@ -65,3 +65,17 @@
     </div>
   }
 </div>
+
+<app-run-preview-dialog
+  [open]="vm.previewOpen()"
+  title="Run preview"
+  [settings]="vm.previewSettings()"
+  [env]="vm.previewEnv()"
+  [groups]="vm.previewGroups()"
+  [warnings]="vm.previewWarnings()"
+  [emptyRoom]="vm.previewEmptyRoom()"
+  [busy]="vm.previewBusy()"
+  (toggle)="vm.togglePreview($event)"
+  (start)="vm.confirmPreview()"
+  (cancel)="vm.cancelPreview()"
+/>

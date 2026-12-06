@@ -21,6 +21,8 @@ enum Cmd {
     Validate { spec: PathBuf },
     /// List discovered skills and plugins as JSON.
     Catalog,
+    /// Print what a run of the spec would start with (the run preview) as JSON.
+    Preview { spec: PathBuf },
     /// Run a kata to completion, streaming JSON-line events.
     Run {
         spec: PathBuf,
@@ -63,6 +65,7 @@ fn main() -> ExitCode {
     match cli.command {
         Cmd::Validate { spec } => cmd_validate(&spec),
         Cmd::Catalog => cmd_catalog(),
+        Cmd::Preview { spec } => cmd_preview(&spec),
         Cmd::Run {
             spec,
             full_payloads,
@@ -106,6 +109,34 @@ fn cmd_catalog() -> ExitCode {
     let roots = kata_core::catalog::DiscoveryRoots::defaults(&cwd);
     let entries = kata_core::catalog::discover(&roots);
     match serde_json::to_string_pretty(&entries) {
+        Ok(json) => {
+            println!("{json}");
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("error: {e}");
+            ExitCode::from(70)
+        }
+    }
+}
+
+/// The run preview: the items, settings and problems a run of the spec would
+/// start with, resolved against the spec's own workdir, exactly as the Workbench
+/// shows them before a run. It holds names only, never an environment value.
+fn cmd_preview(path: &std::path::Path) -> ExitCode {
+    let spec = match kata_core::spec::load(path) {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("error: {e}");
+            return ExitCode::from(2);
+        }
+    };
+    let resolved = kata_core::given::resolve(
+        &spec,
+        &kata_core::given::ResolveRoots::for_spec(&spec),
+        &kata_core::given::ResolveOptions::from_spec(&spec),
+    );
+    match serde_json::to_string_pretty(&resolved) {
         Ok(json) => {
             println!("{json}");
             ExitCode::SUCCESS

@@ -232,6 +232,29 @@ public static partial class KataRunSpecWriter
         return filePath;
     }
 
+    /// <summary>
+    /// Removes a run-spec file once nothing reads it any more. Best effort: a file that is gone,
+    /// locked or not ours to delete is left alone.
+    /// </summary>
+    public static void TryDelete(string? filePath)
+    {
+        if (string.IsNullOrEmpty(filePath))
+        {
+            return;
+        }
+
+        try
+        {
+            File.Delete(filePath);
+        }
+        catch (IOException)
+        {
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
+    }
+
     private static JsonArray ToStringArray(string[]? values)
     {
         if (values is null || values.Length == 0)

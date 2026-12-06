@@ -131,7 +131,7 @@ $ kata run triage.kata.toml
 {"type":"run.completed","exit_code":0, ...}
 ```
 
-The CLI has four more verbs: `kata init` (scaffold a starter spec, above), `kata validate <spec>` (pure validation), `kata catalog` (discover installed skills/plugins as JSON), and `kata bundle <spec>` (vendor a portable bundle — see below). `kata run --full-payloads` adds the raw tool input and output to `tool.use` and `tool.result` events, each capped at 256 KB; it is off by default to keep CI logs lean.
+The CLI has five more verbs: `kata init` (scaffold a starter spec, above), `kata validate <spec>` (pure validation), `kata preview <spec>` (what a run of the spec would start with, as JSON: the Workbench's run preview), `kata catalog` (discover installed skills/plugins as JSON), and `kata bundle <spec>` (vendor a portable bundle — see below). `kata run --full-payloads` adds the raw tool input and output to `tool.use` and `tool.result` events, each capped at 256 KB; it is off by default to keep CI logs lean.
 
 Two optional tables shape the child's environment. `[auth]` holds `bare` (the empty room, default `true`) and `token_env`, the name of a host environment variable whose value is forwarded to claude as `ANTHROPIC_API_KEY` under a bare run; the secret itself never enters the spec. `env` sets variables on the claude child (name to literal value) and `env_remove` unsets names, applied last so removal wins; neither touches the host process.
 
