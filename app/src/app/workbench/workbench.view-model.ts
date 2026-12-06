@@ -230,7 +230,6 @@ export class WorkbenchViewModel {
     const draft = normalize(this.spec());
     const spec = await this.preview.open({
       spec: draft,
-      mode: 'run',
       workdir: draft.workdir,
       from: { session: this.givens.session(), job: draft.given ?? null, build: null },
     });

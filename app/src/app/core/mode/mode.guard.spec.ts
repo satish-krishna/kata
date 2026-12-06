@@ -28,9 +28,9 @@ describe('modeGuard', () => {
     expect(url(await go())).toBe('/mode');
   });
 
-  it('opens a remembered AI-SDLC mode at /sdlc', async () => {
+  it('opens a remembered AI-SDLC mode at /changes', async () => {
     const { go, url } = run({ mode: 'sdlc', remember: true, permission_mode: 'bypass' });
-    expect(url(await go())).toBe('/sdlc');
+    expect(url(await go())).toBe('/changes');
   });
 
   it('lets a remembered workbench mode through', async () => {
@@ -45,7 +45,7 @@ describe('modeGuard', () => {
 
   it('redirects a remembered sdlc launch once, then lets the operator through', async () => {
     const { go, url } = run({ mode: 'sdlc', remember: true, permission_mode: 'bypass' });
-    expect(url(await go())).toBe('/sdlc');
+    expect(url(await go())).toBe('/changes');
     expect(await go()).toBe(true);
   });
 

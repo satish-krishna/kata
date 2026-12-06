@@ -4,7 +4,7 @@ import type { Mode } from '@bindings/Mode';
 import type { Settings } from '@bindings/Settings';
 import { KataTransport } from '../transport/kata-transport';
 
-const ROUTE: Record<Mode, string> = { workbench: '/', sdlc: '/sdlc' };
+const ROUTE: Record<Mode, string> = { workbench: '/', sdlc: '/changes' };
 
 /** Which mode the app is in: the persisted launch choice, and the switch between Workbench and AI-SDLC. */
 @Injectable({ providedIn: 'root' })
