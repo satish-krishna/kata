@@ -48,7 +48,7 @@ describe('ModeStore', () => {
     const { store, saved, navigate } = setup(base);
     await store.choose('sdlc', true);
     expect(saved).toEqual([{ mode: 'sdlc', remember: true, permission_mode: 'bypass' }]);
-    expect(navigate).toHaveBeenCalledWith(['/sdlc']);
+    expect(navigate).toHaveBeenCalledWith(['/changes']);
     expect(store.settings()?.mode).toBe('sdlc');
   });
 
@@ -63,7 +63,7 @@ describe('ModeStore', () => {
     const on = setup({ mode: 'workbench', remember: true, permission_mode: 'bypass' });
     await on.store.switchTo('sdlc');
     expect(on.saved.map((s) => s.mode)).toEqual(['sdlc']);
-    expect(on.navigate).toHaveBeenCalledWith(['/sdlc']);
+    expect(on.navigate).toHaveBeenCalledWith(['/changes']);
   });
 
   it('switchTo does not persist when remember is off', async () => {

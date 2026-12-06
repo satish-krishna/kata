@@ -17,6 +17,6 @@ export const modeGuard: CanActivateFn = async () => {
   if (store.launched) return true;
   if (settings.mode === null) return router.createUrlTree(['/mode']);
   store.markLaunched();
-  if (settings.remember && settings.mode === 'sdlc') return router.createUrlTree(['/sdlc']);
+  if (settings.remember && settings.mode === 'sdlc') return router.createUrlTree(['/changes']);
   return true;
 };

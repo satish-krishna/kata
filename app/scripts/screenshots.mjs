@@ -4,8 +4,7 @@
 // `tauri:dev` on 1420), drives the installed Chrome via playwright-core, and
 // captures the key views in browser/fixtures mode (outside Tauri the transport
 // is the mock one — deterministic, no live engine): the Workbench (compose, observe, library), then
-// every `sdlc-*` view of parity/capture.mjs — the AI-SDLC mode screens (home, change documents, run
-// preview, spec scenarios, build page, changes diff, review findings, pull requests, red verdicts, start triage, light-track fix).
+// the `sdlc-*` views of parity/capture.mjs (the mode choice).
 //
 //   npm run screenshots                 # serve with ng serve, capture all views
 //   npm run screenshots -- --url URL    # capture against an already-running server

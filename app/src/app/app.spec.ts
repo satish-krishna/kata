@@ -106,7 +106,6 @@ describe('App version line', () => {
     line: 'Workbench 3.3.0 · hoshin: version unknown',
     copy: 'Kata Workbench 3.3.0, hoshin: version unknown',
   };
-  const change = 'commerce/2026-10-12-product-photo-upload';
 
   async function open(transport: MockTransport, url: string) {
     const { fixture, container } = await render(App, {}, [provideRouter(routes), { provide: KataTransport, useValue: transport }]);
@@ -119,7 +118,7 @@ describe('App version line', () => {
   }
 
   it('shows the version line on every route without its own footer', async () => {
-    for (const url of ['/mode', '/sdlc', `/sdlc/${change}`, '/sdlc/commerce/2026-10-19-build-demo', '/sdlc/commerce/context/commerce-core']) {
+    for (const url of ['/mode', '/changes']) {
       TestBed.resetTestingModule();
       const transport = new MockTransport();
       vi.spyOn(transport, 'appVersions').mockResolvedValue(found('1.3.0'));
@@ -130,29 +129,21 @@ describe('App version line', () => {
     }
   });
 
-  it('the line reads not found or version unknown, and the AI-SDLC home keeps its readiness message', async () => {
+  it('the line reads not found or version unknown, and the change screens keep their readiness message', async () => {
     const blocked = { kind: 'blocked', reason: 'pluginMissing', message: 'Install the hoshin plugin' } as const;
-    // Not installed: the catalog has no hoshin plugin, and the home says so as it always did.
     const gone = new MockTransport();
     vi.spyOn(gone, 'appVersions').mockResolvedValue(missing);
-    vi.spyOn(gone, 'catalog').mockResolvedValue([]);
-    vi.spyOn(gone, 'sdlcPluginReadiness').mockResolvedValue(blocked);
-    const goneView = await open(gone, '/sdlc');
+    vi.spyOn(gone, 'changesReady').mockResolvedValue(blocked);
+    const goneView = await open(gone, '/changes');
     expect(goneView.querySelector('.wb-statusbar')?.textContent).toContain('hoshin: not found');
-    await vi.waitFor(() => expect(goneView.textContent).toContain('The hoshin plugin was not found'), { timeout: 5000 });
-    // Unreadable version: the home is what it is with any version answer, and the line carries the backend's text.
-    TestBed.resetTestingModule();
-    const base = new MockTransport();
-    vi.spyOn(base, 'appVersions').mockResolvedValue(found('1.3.0'));
-    vi.spyOn(base, 'sdlcPluginReadiness').mockResolvedValue(blocked);
-    const baseline = (await open(base, '/sdlc')).querySelector('.k-home')?.textContent;
+    await vi.waitFor(() => expect(goneView.querySelector('[data-blocked]')?.textContent).toContain('Install the hoshin plugin'), { timeout: 5000 });
     TestBed.resetTestingModule();
     const odd = new MockTransport();
     vi.spyOn(odd, 'appVersions').mockResolvedValue(unknown);
-    vi.spyOn(odd, 'sdlcPluginReadiness').mockResolvedValue(blocked);
-    const oddView = await open(odd, '/sdlc');
+    vi.spyOn(odd, 'changesReady').mockResolvedValue(blocked);
+    const oddView = await open(odd, '/changes');
     expect(oddView.querySelector('.wb-statusbar')?.textContent).toContain('hoshin: version unknown');
-    await vi.waitFor(() => expect(oddView.querySelector('.k-home')?.textContent).toBe(baseline), { timeout: 5000 });
+    await vi.waitFor(() => expect(oddView.querySelector('[data-blocked]')).not.toBeNull(), { timeout: 5000 });
   }, 15000);
 
   it('the window regaining focus reads the versions again and the line shows the new answer', async () => {
@@ -164,20 +155,5 @@ describe('App version line', () => {
     window.dispatchEvent(new FocusEvent('focus'));
     await vi.waitFor(() => expect(container.querySelector('.wb-statusbar')?.textContent).toContain('hoshin 1.4.0'), { timeout: 5000 });
     expect(ask).toHaveBeenCalledTimes(2);
-  }, 15000);
-
-  it('an hoshin older than the minimum shows its version while the home keeps its message', async () => {
-    const tooOld = { kind: 'blocked', reason: 'pluginTooOld', message: 'The AI-SDLC mode needs hoshin 1.1.0 or later; this machine has 0.9.3.' } as const;
-    const base = new MockTransport();
-    vi.spyOn(base, 'appVersions').mockResolvedValue(found('1.3.0'));
-    vi.spyOn(base, 'sdlcPluginReadiness').mockResolvedValue(tooOld);
-    const baseline = (await open(base, '/sdlc')).querySelector('.k-home')?.textContent;
-    TestBed.resetTestingModule();
-    const transport = new MockTransport();
-    vi.spyOn(transport, 'appVersions').mockResolvedValue(found('0.9.3'));
-    vi.spyOn(transport, 'sdlcPluginReadiness').mockResolvedValue(tooOld);
-    const container = await open(transport, '/sdlc');
-    expect(container.querySelector('.wb-statusbar')?.textContent).toContain('hoshin 0.9.3');
-    await vi.waitFor(() => expect(container.querySelector('.k-home')?.textContent).toBe(baseline), { timeout: 5000 });
   }, 15000);
 });
