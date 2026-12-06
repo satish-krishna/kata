@@ -26,9 +26,8 @@ fn root(folder: &str) -> Result<PathBuf, String> {
 #[tauri::command]
 pub async fn changes_ready(workdir: Option<String>) -> Result<machine::HoshinReadiness, String> {
     blocking(move || {
-        let plugin = machine::find_plugin(workdir.as_deref().map(Path::new));
-        Ok(machine::readiness(&machine::Machine::detect(
-            plugin.as_deref(),
+        Ok(machine::readiness(&machine::Machine::detect_in(
+            workdir.as_deref().map(Path::new),
         )))
     })
     .await
@@ -71,9 +70,8 @@ pub async fn changes_check(
     blocking(move || {
         let root = root(&folder)?;
         let current = view::change(&root, &system, &change).map_err(|e| e.to_string())?;
-        let plugin = machine::find_plugin(Some(&root));
         let (plugin_dir, runtime) =
-            match machine::readiness(&machine::Machine::detect(plugin.as_deref())) {
+            match machine::readiness(&machine::Machine::detect_in(Some(&root))) {
                 machine::HoshinReadiness::Ready {
                     plugin_dir,
                     runtime,

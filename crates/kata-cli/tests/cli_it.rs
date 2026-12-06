@@ -181,6 +181,45 @@ fn run_streams_jsonl_events_and_exits_zero() {
     assert_eq!(last["exit_code"], 0);
 }
 
+/// A run finds its kit from the spec's workdir, as `kata preview` does, whatever folder the engine starts in.
+#[test]
+fn run_finds_the_kit_from_the_specs_workdir_not_the_current_folder() {
+    let home = tempfile::tempdir().unwrap();
+    let work = tempfile::tempdir().unwrap();
+    let elsewhere = tempfile::tempdir().unwrap();
+    let skill = work.path().join(".claude").join("skills").join("probe");
+    std::fs::create_dir_all(&skill).unwrap();
+    std::fs::write(
+        skill.join("SKILL.md"),
+        "---\nname: probe\ndescription: probe the workdir\n---\n",
+    )
+    .unwrap();
+    let spec = write(
+        work.path(),
+        "k.kata.toml",
+        &format!(
+            "schema = 1\nname = \"k\"\ntask = \"t\"\nworkdir = \"{}\"\nskills = [\"probe\"]\n",
+            work.path().to_string_lossy().replace('\\', "/")
+        ),
+    );
+    let out = kata()
+        .arg("run")
+        .arg(&spec)
+        .current_dir(elsewhere.path())
+        .env("HOME", home.path())
+        .env("USERPROFILE", home.path())
+        .env_remove("KATA_HOME")
+        .env("KATA_CLAUDE_BIN", fake_claude())
+        .env("KATA_FAKE_MODE", "ok")
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
 /// The unattended CI case: a non-interactive spec, no answer deadline, and
 /// stdin at EOF. Claude asks anyway (it can, whatever the permission mode); the
 /// question pauses on the operator, nobody can ever answer, and the run must end

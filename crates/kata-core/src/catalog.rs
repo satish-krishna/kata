@@ -225,7 +225,20 @@ fn discover_installed_plugins(user_claude_dir: &Path, out: &mut Vec<CatalogEntry
     let Some(plugins) = v.get("plugins").and_then(|p| p.as_object()) else {
         return;
     };
-    for (key, records) in plugins {
+    // Two installs can share a bare name (`hoshin@a`, `hoshin@b`); the one the engineer's settings enable wins,
+    // then one they say nothing about, and a disabled one only when nothing else carries the name.
+    let enabled = std::fs::read_to_string(user_claude_dir.join("settings.json"))
+        .ok()
+        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+        .and_then(|v| v.get("enabledPlugins").cloned());
+    let rank = |key: &str| match enabled.as_ref().and_then(|e| e.get(key)) {
+        Some(serde_json::Value::Bool(true)) => 0,
+        Some(serde_json::Value::Bool(false)) => 2,
+        _ => 1,
+    };
+    let mut ordered: Vec<(&String, &serde_json::Value)> = plugins.iter().collect();
+    ordered.sort_by_key(|(key, _)| rank(key));
+    for (key, records) in ordered {
         // Keys are "<name>@<marketplace>"; a kata references the bare name.
         let name = key.split('@').next().unwrap_or(key).to_string();
         if name.is_empty()
@@ -536,6 +549,51 @@ mod tests {
         assert_eq!(p.mcp_servers, vec!["srv"]);
         assert!(p.provides.iter().any(|s| s == "skill:inner"));
         assert_eq!(p.path, payload.path());
+    }
+
+    #[test]
+    #[serial]
+    fn of_two_installs_with_one_name_the_enabled_one_is_listed() {
+        let _h = with_home();
+        let user = tempfile::tempdir().unwrap();
+        let old = tempfile::tempdir().unwrap();
+        let new = tempfile::tempdir().unwrap();
+        make_cached_plugin(old.path(), "hoshin", "old", false);
+        make_cached_plugin(new.path(), "hoshin", "new", false);
+        let plugins = user.path().join("plugins");
+        fs::create_dir_all(&plugins).unwrap();
+        let installed = |first: &std::path::Path, second: &std::path::Path| {
+            serde_json::json!({ "version": 2, "plugins": {
+                "hoshin@a": [{ "scope": "user", "installPath": first.to_string_lossy() }],
+                "hoshin@b": [{ "scope": "user", "installPath": second.to_string_lossy() }],
+            }})
+        };
+        fs::write(
+            plugins.join("installed_plugins.json"),
+            installed(old.path(), new.path()).to_string(),
+        )
+        .unwrap();
+        let roots = DiscoveryRoots {
+            user_dir: user.path().to_path_buf(),
+            project_dir: "/nonexistent".into(),
+        };
+        let listed = |roots: &DiscoveryRoots| {
+            let found: Vec<_> = discover(roots)
+                .into_iter()
+                .filter(|e| e.name == "hoshin")
+                .collect();
+            assert_eq!(found.len(), 1);
+            found[0].description.clone()
+        };
+        // With no settings the first install in the file is listed.
+        assert_eq!(listed(&roots), "old");
+        // The engineer's settings disable the first and enable the second: the enabled one wins.
+        fs::write(
+            user.path().join("settings.json"),
+            r#"{"enabledPlugins":{"hoshin@a":false,"hoshin@b":true}}"#,
+        )
+        .unwrap();
+        assert_eq!(listed(&roots), "new");
     }
 
     #[test]

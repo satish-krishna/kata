@@ -93,10 +93,11 @@ fn root(folder: &Path) -> Result<PathBuf, view::OpenError> {
 pub fn run(cmd: ChangesCmd) -> ExitCode {
     match cmd {
         ChangesCmd::Ready { workdir, plugin } => {
-            let plugin = plugin.or_else(|| machine::find_plugin(workdir.as_deref()));
-            print(&machine::readiness(&machine::Machine::detect(
-                plugin.as_deref(),
-            )))
+            let machine = match plugin {
+                Some(dir) => machine::Machine::detect(Some(&dir)),
+                None => machine::Machine::detect_in(workdir.as_deref()),
+            };
+            print(&machine::readiness(&machine))
         }
         ChangesCmd::Repo { folder } => match view::repo(&folder) {
             Ok(repo) => print(&repo),
@@ -161,16 +162,18 @@ pub fn run(cmd: ChangesCmd) -> ExitCode {
                 Ok(view) => view,
                 Err(e) => return fail(e),
             };
-            let plugin = plugin.or_else(|| machine::find_plugin(Some(&root)));
-            let (plugin_dir, runtime) =
-                match machine::readiness(&machine::Machine::detect(plugin.as_deref())) {
-                    machine::HoshinReadiness::Ready {
-                        plugin_dir,
-                        runtime,
-                        ..
-                    } => (plugin_dir, runtime),
-                    machine::HoshinReadiness::Blocked { message, .. } => return fail(message),
-                };
+            let machine = match plugin {
+                Some(dir) => machine::Machine::detect(Some(&dir)),
+                None => machine::Machine::detect_in(Some(&root)),
+            };
+            let (plugin_dir, runtime) = match machine::readiness(&machine) {
+                machine::HoshinReadiness::Ready {
+                    plugin_dir,
+                    runtime,
+                    ..
+                } => (plugin_dir, runtime),
+                machine::HoshinReadiness::Blocked { message, .. } => return fail(message),
+            };
             let results: Vec<_> = checks::checks_for(&root, &view)
                 .into_iter()
                 .map(|kind| checks::run(&root, &plugin_dir, &runtime, &view.folder, kind))

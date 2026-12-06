@@ -4,8 +4,7 @@
 //!
 //! The build plans in Claude's own plan mode: `ExitPlanMode` is an `ask` rule, so the plan reaches the operator as
 //! a `permission.requested` whose input holds it, and a denial's message comes back to Claude as feedback. The
-//! build may not edit the change's intent or spec, and may push and open its pull request, which the skill asks
-//! about first.
+//! build may not edit the change's intent or spec, and its push and pull request each pause on the operator.
 
 use super::stage::{HoshinAction, HoshinNote};
 use super::view::{self, OpenError, INTENT_FILE, SPEC_FILE};
@@ -202,7 +201,8 @@ pub fn spec(root: &Path, request: &HoshinRunRequest) -> Result<RunSpec, RunSpecE
                 .deny
                 .push(format!("Edit({})", rule_path(&folder.join(file))));
         }
-        permissions.allow.extend([
+        // Pushing and opening the pull request reach outside the machine, so each pauses on the operator.
+        permissions.ask.extend([
             "Bash(git push:*)".to_string(),
             "Bash(gh pr create:*)".to_string(),
         ]);
@@ -269,7 +269,11 @@ mod tests {
             .task
             .ends_with("Instructions from the engineer for this run:\nKeep it small."));
         assert_eq!(spec.permissions.mode, PermissionMode::Auto);
-        assert_eq!(spec.permissions.ask, ["ExitPlanMode"]);
+        assert_eq!(
+            spec.permissions.ask,
+            ["ExitPlanMode", "Bash(git push:*)", "Bash(gh pr create:*)"]
+        );
+        assert!(spec.permissions.allow.is_empty());
         assert_eq!(spec.permissions.deny.len(), 2);
         assert!(spec
             .permissions
@@ -277,10 +281,6 @@ mod tests {
             .iter()
             .all(|r| r.starts_with("Edit(//")));
         assert!(spec.permissions.deny[1].ends_with("/intent/demo/greet-by-name/spec.md)"));
-        assert!(spec
-            .permissions
-            .allow
-            .contains(&"Bash(gh pr create:*)".to_string()));
         let given = spec.given.as_ref().unwrap();
         assert_eq!(given.required_plugins, ["hoshin"]);
         assert!(given.build);

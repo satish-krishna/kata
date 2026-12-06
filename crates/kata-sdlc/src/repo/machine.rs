@@ -69,6 +69,9 @@ pub enum HoshinReadiness {
 pub struct Machine {
     /// The installed plugin's folder and its manifest's version.
     pub plugin: Option<(PathBuf, Option<String>)>,
+    /// A plugin named `hoshin` that is not hoshin 2.x (it has no `build-to-spec` skill), with its version, when
+    /// no 2.x one was found: it names what the engineer has instead.
+    pub other: Option<(PathBuf, Option<String>)>,
     /// What `node --version` printed, when `node` ran.
     pub node: Option<String>,
     pub bun: bool,
@@ -84,21 +87,45 @@ impl Machine {
         let found = |p: &str| on_path(p, &path, pathext.as_deref());
         Machine {
             plugin: plugin_dir.map(|d| (d.to_path_buf(), version(d))),
+            other: None,
             node: node_version(),
             bun: found("bun"),
             git: found("git"),
             gh: found("gh"),
         }
     }
+
+    /// Looks at this machine for a run in `workdir`: the plugin is the one [`find_plugin`] gives, and when there is
+    /// none, a plugin named `hoshin` that is not 2.x is kept to say so.
+    pub fn detect_in(workdir: Option<&Path>) -> Machine {
+        let found = catalog_for(workdir);
+        let plugin = plugin_in(&found);
+        let other = plugin
+            .is_none()
+            .then(|| {
+                found
+                    .iter()
+                    .find(|e| e.kind == kata_core::catalog::EntryKind::Plugin && e.name == "hoshin")
+            })
+            .flatten()
+            .map(|e| (e.path.clone(), version(&e.path)));
+        Machine {
+            other,
+            ..Machine::detect(plugin.as_deref())
+        }
+    }
+}
+
+fn catalog_for(workdir: Option<&Path>) -> Vec<kata_core::catalog::CatalogEntry> {
+    let workdir = workdir.map(|w| w.to_string_lossy().into_owned());
+    kata_core::catalog::discover(&kata_core::catalog::roots_for_workdir(workdir.as_deref()))
 }
 
 /// The hoshin 2.x plugin a run in `workdir` would be given: the catalog's plugin named `hoshin` that provides the
 /// `build-to-spec` skill, from the project scope of `workdir` or the user scope. A 1.x install provides no such
 /// skill and is not found.
 pub fn find_plugin(workdir: Option<&Path>) -> Option<PathBuf> {
-    let workdir = workdir.map(|w| w.to_string_lossy().into_owned());
-    let roots = kata_core::catalog::roots_for_workdir(workdir.as_deref());
-    plugin_in(&kata_core::catalog::discover(&roots))
+    plugin_in(&catalog_for(workdir))
 }
 
 /// The hoshin 2.x plugin among catalog entries; see [`find_plugin`].
@@ -153,11 +180,15 @@ pub fn at_least(version: &str, min: &str) -> bool {
 pub fn readiness(machine: &Machine) -> HoshinReadiness {
     let blocked = |reason, message: String| HoshinReadiness::Blocked { reason, message };
     let Some((dir, version)) = &machine.plugin else {
-        return blocked(
-            HoshinBlock::PluginMissing,
-            "The hoshin plugin is not installed. Install it with /plugin install hoshin@hoshin."
-                .into(),
-        );
+        let message = match &machine.other {
+            Some((dir, version)) => format!(
+                "The hoshin plugin found ({} at {}) is not hoshin {MIN_PLUGIN} or later: it has no build-to-spec skill. Install or enable hoshin {MIN_PLUGIN} with /plugin install hoshin@hoshin.",
+                version.as_deref().unwrap_or("an unknown version"),
+                dir.display()
+            ),
+            None => "The hoshin plugin is not installed. Install it with /plugin install hoshin@hoshin.".into(),
+        };
+        return blocked(HoshinBlock::PluginMissing, message);
     };
     let Some(version) = version.as_deref().filter(|v| at_least(v, MIN_PLUGIN)) else {
         return blocked(
@@ -225,6 +256,7 @@ mod tests {
     fn machine(plugin: Option<&str>, node: Option<&str>, bun: bool) -> Machine {
         Machine {
             plugin: Some((PathBuf::from("/p"), plugin.map(String::from))),
+            other: None,
             node: node.map(String::from),
             bun,
             git: true,
@@ -295,6 +327,21 @@ mod tests {
                 ..
             }
         ));
+        // A plugin named hoshin that is not 2.x is named, with its version and folder.
+        let other = Machine {
+            other: Some((PathBuf::from("/old/hoshin"), Some("1.1.0".into()))),
+            ..missing
+        };
+        match readiness(&other) {
+            HoshinReadiness::Blocked {
+                reason: HoshinBlock::PluginMissing,
+                message,
+            } => assert!(
+                message.contains("1.1.0") && message.contains("/old/hoshin"),
+                "{message}"
+            ),
+            got => panic!("{got:?}"),
+        }
     }
 
     #[test]

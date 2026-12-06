@@ -376,8 +376,15 @@ fn cmd_run(path: &std::path::Path, full_payloads: bool) -> ExitCode {
                 return ExitCode::from(2);
             }
         };
-        let cwd = std::env::current_dir().unwrap_or_else(|_| ".".into());
-        (spec, kata_core::catalog::DiscoveryRoots::defaults(&cwd))
+        // The kit is found from the run's own workdir, as `kata preview` resolves it, never from the folder
+        // the engine was started in.
+        let workdir = if spec.workdir.is_empty() {
+            std::env::current_dir().unwrap_or_else(|_| ".".into())
+        } else {
+            std::path::PathBuf::from(&spec.workdir)
+        };
+        let roots = kata_core::catalog::DiscoveryRoots::defaults(&workdir);
+        (spec, roots)
     };
     let catalog = kata_core::catalog::discover(&roots);
 
