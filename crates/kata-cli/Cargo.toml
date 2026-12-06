@@ -15,6 +15,12 @@ serde.workspace = true
 serde_json.workspace = true
 clap.workspace = true
 ctrlc.workspace = true
+# Only for the release binaries Kata.Workflows ships (`--features vendored-openssl`): OpenSSL built from source and
+# linked statically, so the binary needs no system libssl and the macOS x64 build cross-compiles on an arm64 runner.
+openssl-sys = { version = "0.9", optional = true }
+
+[features]
+vendored-openssl = ["dep:openssl-sys", "openssl-sys/vendored"]
 
 [dev-dependencies]
 tempfile.workspace = true
