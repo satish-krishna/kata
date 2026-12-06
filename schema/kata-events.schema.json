@@ -328,6 +328,23 @@
           "type": "object"
         },
         {
+          "description": "An installed plugin the run-spec's kit carries its own copy of: locked off, so the two never load together.",
+          "properties": {
+            "kind": {
+              "const": "replaced",
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "text"
+          ],
+          "type": "object"
+        },
+        {
           "description": "Brought by a plugin that is not required: no switch of its own, the row\nshows its plugin's state. `plugin` is the plugin's item identity.",
           "properties": {
             "kind": {

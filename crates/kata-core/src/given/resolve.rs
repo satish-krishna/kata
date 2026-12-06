@@ -20,19 +20,27 @@ pub struct ResolveOptions {
     /// True for a build run.
     #[serde(default)]
     pub build: bool,
+    /// The plugins the run-spec's kit carries, by name. An installed plugin of the same name is replaced by the
+    /// kit's copy: it is locked off for the run, so the two never load together.
+    #[serde(default)]
+    pub kit_plugins: Vec<String>,
 }
 
 impl ResolveOptions {
     /// The options a spec asks for: its `given.required_plugins` and `given.build`
-    /// (none and false when `given` is absent).
+    /// (none and false when `given` is absent), and the plugins its kit carries.
     pub fn from_spec(spec: &RunSpec) -> ResolveOptions {
-        spec.given
+        let mut opts = spec
+            .given
             .as_ref()
             .map(|g| ResolveOptions {
                 required_plugins: g.required_plugins.clone(),
                 build: g.build,
+                kit_plugins: Vec::new(),
             })
-            .unwrap_or_default()
+            .unwrap_or_default();
+        opts.kit_plugins = spec.plugins.keys().cloned().collect();
+        opts
     }
 }
 
@@ -250,7 +258,8 @@ fn build_items(
         .iter()
         .map(|f| {
             let lock = lock_for(f, opts);
-            let off = lock.is_none() && listed.contains(f.id.as_str());
+            let off = matches!(lock, Some(LockReason::Replaced { .. }))
+                || (lock.is_none() && listed.contains(f.id.as_str()));
             ResolvedItem {
                 id: f.id.clone(),
                 kind: f.kind,
@@ -385,7 +394,8 @@ mod tests {
             ResolveOptions::from_spec(&spec),
             ResolveOptions {
                 required_plugins: vec!["hoshin".into()],
-                build: true
+                build: true,
+                kit_plugins: Vec::new(),
             }
         );
     }

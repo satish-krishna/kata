@@ -55,6 +55,8 @@ pub enum HoshinAction {
     Build,
     /// Run the review skill.
     Review,
+    /// Finish a reviewed change: push its branch and open its pull request, unless one is already open.
+    Done,
 }
 
 /// What a change's files say about it.
@@ -103,7 +105,7 @@ impl HoshinStage {
             HoshinStage::SpecRejected => vec![ReviseSpec],
             HoshinStage::ReadyToBuild | HoshinStage::Building => vec![Build],
             HoshinStage::Built => vec![Review, Build],
-            HoshinStage::Reviewed => vec![Build, Review],
+            HoshinStage::Reviewed => vec![Build, Review, Done],
         }
     }
 }
@@ -162,9 +164,10 @@ impl HoshinAction {
     pub fn note(self) -> HoshinNote {
         match self {
             HoshinAction::ReviseIntent | HoshinAction::ReviseSpec => HoshinNote::Required,
-            HoshinAction::WriteSpec | HoshinAction::Build | HoshinAction::Review => {
-                HoshinNote::Optional
-            }
+            HoshinAction::WriteSpec
+            | HoshinAction::Build
+            | HoshinAction::Review
+            | HoshinAction::Done => HoshinNote::Optional,
             _ => HoshinNote::None,
         }
     }
@@ -253,7 +256,9 @@ mod tests {
         assert_eq!(HoshinStage::SpecDraft.actions()[0], AcceptSpec);
         assert_eq!(HoshinStage::Building.actions(), [Build]);
         assert_eq!(HoshinStage::Built.actions()[0], Review);
-        assert_eq!(HoshinStage::Reviewed.actions()[0], Build);
+        assert_eq!(HoshinStage::Reviewed.actions(), [Build, Review, Done]);
+        assert_eq!(Done.note(), HoshinNote::Optional);
+        assert!(Done.is_run());
         assert_eq!(ReviseIntent.note(), HoshinNote::Required);
         assert_eq!(
             Build.offer(),

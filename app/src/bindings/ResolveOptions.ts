@@ -12,4 +12,9 @@ required_plugins: Array<string>,
 /**
  * True for a build run.
  */
-build: boolean, };
+build: boolean, 
+/**
+ * The plugins the run-spec's kit carries, by name. An installed plugin of the same name is replaced by the
+ * kit's copy: it is locked off for the run, so the two never load together.
+ */
+kit_plugins: Array<string>, };

@@ -28,6 +28,7 @@ const OFFERS: Record<HoshinAction, HoshinOffer> = {
   reviseSpec: { action: 'reviseSpec', run: true, note: 'required' },
   build: { action: 'build', run: true, note: 'optional' },
   review: { action: 'review', run: true, note: 'optional' },
+  done: { action: 'done', run: true, note: 'optional' },
 };
 const offer = (action: HoshinAction): HoshinOffer => OFFERS[action];
 
