@@ -42,8 +42,9 @@ The backend port, in `KataRunnerBackend`:
 | `list()`, `changes()` | The runs it holds, and a signal when one starts, changes state or ends |
 | `catalog(workdir)` | `kata catalog` run in that folder |
 | `validate(spec)` | `kata validate` on the run-spec |
+| `preview(spec)` | `kata preview` on the run-spec: what the run would start with, shown before every start |
 | `start(spec)` | `kata run`, kept open for the control lines |
 | `events(runId)` | The run's events from its first one, completing after the terminal event |
 | `answer`, `decide`, `say`, `cancel` | The engine's `answer`, `decide`, `say` and `cancel` stdin lines |
 
-In .NET, `Kata.Workflows`' `IKataRunner` gives a host all of these over one `kata run` process. Built from `app/` in the Kata repository with `npm run build:lib`.
+In .NET, `Kata.Workflows`' `IKataRunner` gives a host the run calls over one `kata run` process, and `IKataPreviewer` gives `preview`. Built from `app/` in the Kata repository with `npm run build:lib`.

@@ -22,6 +22,24 @@
     <None Include="..\..\README.md" Pack="true" PackagePath="README.md" Visible="false" />
   </ItemGroup>
 
+  <!--
+    The kata binary, one per platform, as native runtime assets: runtimes/<rid>/native/kata[.exe].
+    The publish workflow builds them and drops them into runtimes/ before packing; KataBinary finds
+    the one for the machine when Kata:BinaryPath is empty. A local pack without them still works,
+    and RequireBundledKata=true (set by the publish workflow) makes their absence an error.
+  -->
+  <ItemGroup>
+    <None Include="runtimes\**\*" Pack="true" PackagePath="runtimes\" Visible="false" />
+  </ItemGroup>
+
+  <Target Name="CheckBundledKata" BeforeTargets="GenerateNuspec" Condition="'$(RequireBundledKata)' == 'true'">
+    <Error Condition="!Exists('runtimes\linux-x64\native\kata')" Text="Missing runtimes/linux-x64/native/kata." />
+    <Error Condition="!Exists('runtimes\linux-arm64\native\kata')" Text="Missing runtimes/linux-arm64/native/kata." />
+    <Error Condition="!Exists('runtimes\osx-x64\native\kata')" Text="Missing runtimes/osx-x64/native/kata." />
+    <Error Condition="!Exists('runtimes\osx-arm64\native\kata')" Text="Missing runtimes/osx-arm64/native/kata." />
+    <Error Condition="!Exists('runtimes\win-x64\native\kata.exe')" Text="Missing runtimes/win-x64/native/kata.exe." />
+  </Target>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />

@@ -5,7 +5,9 @@ import { EMPTY, catchError, from, map, merge, of, scan, startWith, switchMap } f
 import type { CatalogEntry } from '@bindings/CatalogEntry';
 import type { RunSpec } from '@bindings/RunSpec';
 import { IDLE, reduce, type RunSnapshot } from '../core/run/reduce';
+import { groupRows, itemSourceLabel, presetRows, settingRows, toGiven, toggle, type PresetRow } from '../lib/given';
 import { defaultSpec, normalize } from '../lib/spec';
+import type { PreviewEnvRow, PreviewSettingRow } from '../ui/run-preview-dialog';
 import { KATA_RUNNER_BACKEND, KATA_RUNNER_DEFAULT_WORKDIR, KATA_RUNNER_HOST, type KataRunInfo } from './runner-backend';
 
 /** What the main area shows: the run-spec being composed, or the run picked in the list. */
@@ -73,6 +75,18 @@ export class KataRunnerScreenViewModel {
   /** The engine's objections to the last start, shown above the form. */
   readonly errors = signal<string[]>([]);
   readonly starting = signal(false);
+  /** The run preview between Run and the start: open once the engine accepted the spec. */
+  readonly previewOpen = signal(false);
+  readonly previewBusy = signal(false);
+  private readonly previewRows = signal<PresetRow[]>([]);
+  readonly previewGroups = computed(() => groupRows(this.previewRows()));
+  readonly previewSettings = signal<PreviewSettingRow[]>([]);
+  readonly previewEnv = signal<PreviewEnvRow[]>([]);
+  readonly previewWarnings = signal<string[]>([]);
+  readonly previewEmptyRoom = signal(false);
+  /** The validated spec the open preview would start. */
+  private previewSpec: RunSpec | null = null;
+
   /** The message typed and not sent yet. */
   readonly draft = signal('');
   /** The run-spec form's catalog follows the workdir: a skill in one folder is not in another. */
@@ -102,16 +116,52 @@ export class KataRunnerScreenViewModel {
     this.view.set('observe');
   }
 
-  /** Validates with the engine, starts the run and puts it on screen. */
+  /** Validates with the engine, then opens the run preview; the run starts only when the preview is confirmed. */
   async start(): Promise<void> {
-    if (this.starting()) return;
+    if (this.starting() || this.previewOpen()) return;
     this.starting.set(true);
     try {
       const spec = normalize(this.spec());
       const errors = await this.backend.validate(spec);
       this.errors.set([...errors]);
       if (errors.length > 0) return;
-      const started = await this.backend.start(spec);
+      this.previewSpec = spec;
+      this.previewOpen.set(true);
+      this.previewBusy.set(true);
+      const resolved = await this.backend.preview(spec);
+      if (this.previewSpec !== spec) return;
+      const preset = presetRows(resolved, { workdir: spec.workdir, session: new Set(), job: spec.given ?? null, build: null });
+      this.previewRows.set(preset.rows);
+      this.previewWarnings.set(preset.warnings);
+      this.previewEmptyRoom.set(resolved.empty_room);
+      this.previewSettings.set(settingRows(resolved.settings, 'workbench'));
+      this.previewEnv.set(resolved.env.map((e) => ({ name: e.name, source: itemSourceLabel(e.source), apiKey: e.api_key })));
+      this.previewBusy.set(false);
+    } catch (e) {
+      this.closePreview();
+      this.errors.set([messageOf(e)]);
+    } finally {
+      this.starting.set(false);
+    }
+  }
+
+  togglePreview(event: { key: string; off: boolean }): void {
+    this.previewRows.update((rows) => toggle(rows, event.key, event.off));
+  }
+
+  cancelPreview(): void {
+    this.closePreview();
+  }
+
+  /** Starts the previewed spec with the items the person left on, and puts the new run on screen. */
+  async confirmPreview(): Promise<void> {
+    const spec = this.previewSpec;
+    if (spec === null || this.previewBusy() || this.starting()) return;
+    const given = toGiven(this.previewRows(), spec.given ?? undefined);
+    this.closePreview();
+    this.starting.set(true);
+    try {
+      const started = await this.backend.start({ ...spec, given });
       this.refreshes.update((n) => n + 1);
       this.select(started.id);
     } catch (e) {
@@ -119,6 +169,17 @@ export class KataRunnerScreenViewModel {
     } finally {
       this.starting.set(false);
     }
+  }
+
+  private closePreview(): void {
+    this.previewSpec = null;
+    this.previewOpen.set(false);
+    this.previewBusy.set(false);
+    this.previewRows.set([]);
+    this.previewSettings.set([]);
+    this.previewEnv.set([]);
+    this.previewWarnings.set([]);
+    this.previewEmptyRoom.set(false);
   }
 
   answer(event: { id: string; answers: string[][] }): Promise<void> {

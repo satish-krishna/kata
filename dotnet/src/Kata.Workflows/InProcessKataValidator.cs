@@ -31,14 +31,15 @@ public sealed class InProcessKataValidator : IKataValidator
         ArgumentNullException.ThrowIfNull(spec);
 
         var options = _options.Value;
-        if (string.IsNullOrWhiteSpace(options.BinaryPath))
+        var binaryPath = KataBinary.Resolve(options);
+        if (binaryPath is null)
         {
-            _logger.LogError("Kata:BinaryPath is not configured; cannot run kata validate.");
+            _logger.LogError("No kata binary configured or bundled; cannot run kata validate.");
             return new KataValidationResult(
                 Valid: false,
                 Status: KataValidationStatus.Error,
                 ExitCode: null,
-                Errors: ["Kata:BinaryPath is not configured."]);
+                Errors: [KataBinary.NotFoundMessage]);
         }
 
         var workdir = InProcessKataLauncher.ResolveWorkdir(options, spec);
@@ -50,7 +51,7 @@ public sealed class InProcessKataValidator : IKataValidator
         {
             KataRunSpecWriter.Write(spec, workdir, correlationKey ?? "validate", tempSpecPath);
 
-            var psi = BuildStartInfo(options.BinaryPath, tempSpecPath);
+            var psi = BuildStartInfo(binaryPath, tempSpecPath);
             using var process = new Process { StartInfo = psi };
 
             try
@@ -61,12 +62,12 @@ public sealed class InProcessKataValidator : IKataValidator
                         Valid: false,
                         Status: KataValidationStatus.Error,
                         ExitCode: null,
-                        Errors: [$"Failed to start kata binary '{options.BinaryPath}'."]);
+                        Errors: [$"Failed to start kata binary '{binaryPath}'."]);
                 }
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Failed to start kata binary '{BinaryPath}' for validation.", options.BinaryPath);
+                _logger.LogError(ex, "Failed to start kata binary '{BinaryPath}' for validation.", binaryPath);
                 return new KataValidationResult(
                     Valid: false,
                     Status: KataValidationStatus.Error,
@@ -114,7 +115,11 @@ public sealed class InProcessKataValidator : IKataValidator
         }
     }
 
-    public static ProcessStartInfo BuildStartInfo(string binaryPath, string runSpecPath)
+    public static ProcessStartInfo BuildStartInfo(string binaryPath, string runSpecPath) =>
+        BuildStartInfo(binaryPath, "validate", runSpecPath);
+
+    /// <summary><c>kata &lt;verb&gt; &lt;run-spec-file&gt;</c>, with the same batch-file handling.</summary>
+    internal static ProcessStartInfo BuildStartInfo(string binaryPath, string verb, string runSpecPath)
     {
         var isWindowsScript = binaryPath.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase)
             || binaryPath.EndsWith(".bat", StringComparison.OrdinalIgnoreCase);
@@ -135,7 +140,7 @@ public sealed class InProcessKataValidator : IKataValidator
             psi.ArgumentList.Add(binaryPath);
         }
 
-        psi.ArgumentList.Add("validate");
+        psi.ArgumentList.Add(verb);
         psi.ArgumentList.Add(runSpecPath);
 
         return psi;

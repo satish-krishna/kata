@@ -12,6 +12,8 @@
 #   - wait-for-cancel        : emits run.started, waits for `cancel`, emits run.cancelled, exits 130
 #   - ignore-cancel          : emits run.started and sleeps, ignoring stdin (forces a kill)
 #   - chatty                 : emits 3000 assistant.text events, then run.completed
+#   - preview-error          : for `preview`, prints a load error to stderr and exits 2
+#   (`preview` in any other mode prints a preview object with one skill and exits 0)
 cmd="$1"
 mode="${KATA_FAKE_MODE:-completed-with-verdict}"
 
@@ -31,6 +33,15 @@ if [ "$cmd" = "validate" ]; then
       exit 0
       ;;
   esac
+fi
+
+if [ "$cmd" = "preview" ]; then
+  if [ "$mode" = "preview-error" ]; then
+    echo "error: failed to parse run-spec JSON" >&2
+    exit 2
+  fi
+  echo '{"items":[{"id":"skill:triage","kind":"skill","name":"triage","source":"project","on":true}],"settings":{},"env":{},"missing":[],"problems":[]}'
+  exit 0
 fi
 
 started='{"type":"run.started","spec":"test","model":"sonnet","workdir":".","isolation":"none"}'

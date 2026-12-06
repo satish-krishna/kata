@@ -68,16 +68,20 @@ services.AddSingleton<IStepTypeRegistry>(new StepTypeRegistry(stepMap));
 
 If your `nuget.config` maps package patterns to sources, map `Kata.*` to the GitHub Packages source as well as `Shokunin.*`, or `Kata.Workflows` is looked up on nuget.org and the restore fails.
 
-Configuration (`appsettings.json` or environment variables):
+Configuration (`appsettings.json` or environment variables), all optional:
 
 ```json
 {
   "Kata": {
-    "BinaryPath": "/path/to/kata",
+    "BinaryPath": "/optional/path/to/kata",
     "Workdir": "/optional/default/base/dir"
   }
 }
 ```
+
+The package ships the `kata` binary for `linux-x64`, `linux-arm64`, `osx-x64`, `osx-arm64` and `win-x64` (`runtimes/<rid>/native/kata[.exe]`, built from the same tag as the package). With `BinaryPath` empty, runs, validations and previews use the one for the machine (`KataBinary.Resolve`); set `BinaryPath` to use another build. The Linux binaries are built on Ubuntu 22.04, so they need glibc 2.35 or later and OpenSSL 3 (`libssl3`).
+
+The run-spec file a run is given (`<workdir>/.kata-run-spec.<runId>.json`) is removed once the run ends, however it ends.
 
 ## Steps
 
@@ -109,6 +113,10 @@ When the run finishes, `InProcessKataLauncher` closes stdin (so headless `ask_us
 - `diff`: `{ worktree, branch, files, insertions, deletions, byType }` (when `run.diff` was emitted)
 - `verdict`: parsed JSON object from `result.json` / `verdictFile` (when present)
 
+## Run preview (`IKataPreviewer`)
+
+`IKataPreviewer.PreviewAsync(spec)` runs `kata preview <spec>` and returns what a run of the spec would start with, without starting Claude: the items it is given (skills, plugins, MCP servers, hooks, context files, each with its source and whether it can be switched off), the settings and environment variables it gets, the items `given` names that are missing, and any settings file that could not be read. `KataPreviewResult.Preview` is the engine's JSON object as printed, the same one the Workbench shows before a run, so a host can pass it to `@satish-krishna/kata-runner` unchanged. `AddKataWorkflows()` registers it as `InProcessKataPreviewer`.
+
 ## Streaming runs (`IKataRunner`)
 
 `IKataRunner` starts a run a host can watch and steer while it works, with no workflow engine involved. `AddKataWorkflows()` registers it as `ProcessKataRunner`; `kata-launch` uses the same runner in headless mode.
@@ -139,4 +147,4 @@ var outcome = await run.Completion; // the same KataOutcome kata.done carries
 - Each event costs one forward scan of its line for `type`, which Kata prints first. `RawJson` is the line as printed; `Data` parses it on first access. The outcome fold parses only `run.diff` and the terminal events.
 - `AnswerAsync`, `DecideAsync`, `SayAsync` and `CancelAsync` write the stdin control lines `answer`, `decide`, `say` and `cancel`. `CancelAsync` kills the process tree if the engine has not exited after the grace period (10 seconds by default).
 - `KataRunRequest.Interactive` is `true` by default. Set it to `false` to close stdin at start: a question then ends the run with exit 123, and the control calls throw.
-- `StartAsync` throws `KataRunStartException` when `Kata:BinaryPath` is not set or the binary cannot start.
+- `StartAsync` throws `KataRunStartException` when `Kata:BinaryPath` is not set and no bundled binary fits the machine, or the binary cannot start.

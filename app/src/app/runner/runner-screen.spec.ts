@@ -3,6 +3,7 @@ import { NEVER, Subject, type Observable } from 'rxjs';
 import type { RunSpec } from '@bindings/RunSpec';
 import { render } from '../../testing/render';
 import type { KataEvent } from '../lib/events';
+import { previewFixture } from '../lib/mock';
 import { defaultSpec } from '../lib/spec';
 import { provideKataRunner, type KataRunInfo, type KataRunnerBackend } from './runner-backend';
 import { KataRunnerScreen } from './runner-screen';
@@ -26,6 +27,7 @@ function fakeBackend(events: Subject<KataEvent>, over: Partial<KataRunnerBackend
     changes: (): Observable<unknown> => NEVER,
     catalog: vi.fn(async () => []),
     validate: vi.fn(async () => [] as string[]),
+    preview: vi.fn(async (spec: RunSpec) => previewFixture(spec)),
     start: vi.fn(async () => RUN),
     events: vi.fn(() => events.asObservable()),
     answer: vi.fn(async () => undefined),
@@ -37,7 +39,7 @@ function fakeBackend(events: Subject<KataEvent>, over: Partial<KataRunnerBackend
   return backend;
 }
 
-const button = (c: HTMLElement, name: string) =>
+const button = (c: ParentNode, name: string) =>
   [...c.querySelectorAll<HTMLButtonElement>('button')].find((b) => (b.textContent ?? '').trim() === name)!;
 
 async function renderScreen(backend: KataRunnerBackend, selected: string | null = null) {
@@ -140,7 +142,7 @@ describe('KataRunnerScreen', () => {
     expect(container.textContent).toContain('task is required');
   });
 
-  it('starts a valid run-spec and puts the new run on screen', async () => {
+  it('previews a valid run-spec, and starts it with what the person switched off', async () => {
     const events = new Subject<KataEvent>();
     const backend = fakeBackend(events);
     const { container, settle, onRunSelected } = await renderScreen(backend);
@@ -149,7 +151,55 @@ describe('KataRunnerScreen', () => {
     await settle();
     container.querySelector<HTMLButtonElement>('[data-start-run]')!.click();
 
+    await vi.waitFor(() => expect(backend.preview).toHaveBeenCalled());
+    expect(vi.mocked(backend.preview).mock.calls[0][0]).toMatchObject({ workdir: '/work' });
+    await settle();
+    expect(backend.start).not.toHaveBeenCalled();
+
+    const row = document.querySelector<HTMLElement>('[data-row="run-spec:skill:doc-writer"]');
+    expect(row).not.toBeNull();
+    row!.querySelector<HTMLElement>('[role="switch"]')!.click();
+    await settle();
+    button(document, 'Start run').click();
+
     await vi.waitFor(() => expect(backend.start).toHaveBeenCalled());
+    expect(vi.mocked(backend.start).mock.calls[0][0].given?.skills).toContain('run-spec:skill:doc-writer');
     await vi.waitFor(() => expect(onRunSelected).toHaveBeenCalledWith('r1'));
+  });
+
+  it('starts nothing when the preview is cancelled', async () => {
+    const events = new Subject<KataEvent>();
+    const backend = fakeBackend(events);
+    const { container, settle } = await renderScreen(backend);
+
+    container.querySelector<HTMLButtonElement>('[data-new-run]')!.click();
+    await settle();
+    container.querySelector<HTMLButtonElement>('[data-start-run]')!.click();
+    await vi.waitFor(() => expect(backend.preview).toHaveBeenCalled());
+    await settle();
+
+    button(document, 'Cancel').click();
+    await settle();
+
+    expect(document.querySelector('[data-row]')).toBeNull();
+    expect(backend.start).not.toHaveBeenCalled();
+  });
+
+  it('shows a failed preview as an objection and starts nothing', async () => {
+    const events = new Subject<KataEvent>();
+    const preview = vi.fn(async () => {
+      throw new Error('error: failed to parse run-spec JSON');
+    });
+    const backend = fakeBackend(events, { preview });
+    const { container, settle } = await renderScreen(backend);
+
+    container.querySelector<HTMLButtonElement>('[data-new-run]')!.click();
+    await settle();
+    container.querySelector<HTMLButtonElement>('[data-start-run]')!.click();
+    await vi.waitFor(() => expect(preview).toHaveBeenCalled());
+    await settle();
+
+    expect(container.textContent).toContain('failed to parse run-spec JSON');
+    expect(backend.start).not.toHaveBeenCalled();
   });
 });

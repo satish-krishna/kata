@@ -18,6 +18,15 @@ if "%cmd%"=="validate" (
   exit /b 0
 )
 
+if "%cmd%"=="preview" (
+  if "%mode%"=="preview-error" (
+    echo error: failed to parse run-spec JSON 1>&2
+    exit /b 2
+  )
+  echo {"items":[{"id":"skill:triage","kind":"skill","name":"triage","source":"project","on":true}],"settings":{},"env":{},"missing":[],"problems":[]}
+  exit /b 0
+)
+
 set "started={"type":"run.started","spec":"test","model":"sonnet","workdir":".","isolation":"none"}"
 set "nobody={"type":"run.error","message":"nobody answered","exit_code":123,"cost_usd":null,"duration_ms":10}"
 if "%mode%"=="ask" goto :mode_ask

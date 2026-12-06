@@ -93,6 +93,60 @@ fn catalog_emits_json_array() {
 }
 
 #[test]
+fn preview_prints_what_a_run_would_start_with() {
+    let home = tempfile::tempdir().unwrap();
+    let work = tempfile::tempdir().unwrap();
+    let skill = work.path().join(".claude").join("skills").join("triage");
+    std::fs::create_dir_all(&skill).unwrap();
+    std::fs::write(
+        skill.join("SKILL.md"),
+        "---\nname: triage\ndescription: triage flaky tests\n---\n",
+    )
+    .unwrap();
+    let spec = write(
+        work.path(),
+        "p.kata.toml",
+        &format!(
+            "schema = 1\nname = \"p\"\ntask = \"t\"\nworkdir = {:?}\n\n[auth]\nbare = false\n",
+            work.path().to_string_lossy()
+        ),
+    );
+    let out = kata()
+        .arg("preview")
+        .arg(&spec)
+        .env("HOME", home.path())
+        .env("USERPROFILE", home.path())
+        .env_remove("KATA_HOME")
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert!(v["settings"].is_object(), "{v}");
+    assert!(
+        v["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|i| i["name"] == "triage"),
+        "{v}"
+    );
+}
+
+#[test]
+fn preview_of_an_unreadable_spec_exits_two() {
+    let out = kata()
+        .arg("preview")
+        .arg("/no/such/spec.kata.toml")
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(2));
+}
+
+#[test]
 fn run_streams_jsonl_events_and_exits_zero() {
     let work = tempfile::tempdir().unwrap();
     let spec = write(

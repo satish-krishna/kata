@@ -80,7 +80,7 @@ The behavior of leaving an item out of a run (the `[given]` switches) was proven
 
 How a consumer drives a run (`docs/consuming-kata.md`).
 
-**Frozen:** `kata run <spec>` emits `KataEvent` lines on **stdout** and human-readable noise plus the transcript path on **stderr**, and its exit code is the leash outcome; the stdin control lines `cancel`, `answer <id> <json>`, `decide <id> allow|deny [reason]`, and `say <id> <json-string>` (`<id>` is chosen by the sender, has no spaces and must be new within the run; `<json-string>` is one JSON string, so a message with line breaks still fits on one line; a line that does not follow this grammar is ignored, like any unparseable control line); `kata validate <spec>` as a side-effect-free preflight whose exit codes are 0/1/2 as above.
+**Frozen:** `kata run <spec>` emits `KataEvent` lines on **stdout** and human-readable noise plus the transcript path on **stderr**, and its exit code is the leash outcome; the stdin control lines `cancel`, `answer <id> <json>`, `decide <id> allow|deny [reason]`, and `say <id> <json-string>` (`<id>` is chosen by the sender, has no spaces and must be new within the run; `<json-string>` is one JSON string, so a message with line breaks still fits on one line; a line that does not follow this grammar is ignored, like any unparseable control line); `kata validate <spec>` as a side-effect-free preflight whose exit codes are 0/1/2 as above; `kata preview <spec>` prints the run preview (what the run would start with) as one JSON object on stdout and exits 0, or 2 when the spec cannot be loaded.
 
 **Breaking (major):** changing which stream carries events; changing the grammar of a control line; changing `validate`'s exit-code semantics.
 
