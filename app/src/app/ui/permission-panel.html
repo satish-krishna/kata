@@ -9,24 +9,29 @@
       <div class="k-ask__q-head">
         <span class="k-ask__q-eyebrow">{{ record().tool }}</span>
       </div>
-      <div class="k-ask__q-text">Allow this tool call?</div>
-      <div class="k-ask__answer" [class.k-ask__answer--empty]="!record().input_summary">
-        {{ record().input_summary || '(no input)' }}
-      </div>
+      @if (plan()) {
+        <div class="k-ask__q-text">Approve this plan?</div>
+        <app-markdown-body [md]="record().input_summary || '(no plan)'" />
+      } @else {
+        <div class="k-ask__q-text">Allow this tool call?</div>
+        <div class="k-ask__answer" [class.k-ask__answer--empty]="!record().input_summary">
+          {{ record().input_summary || '(no input)' }}
+        </div>
+      }
 
       @if (record().decided; as d) {
         <div class="k-ask__confirm">
           <button hlmBtn variant="bare" size="bare" type="button" class="k-ask__confirm-btn" disabled
-            [class.k-ask__confirm-btn--selected]="d.allow">Allow</button>
+            [class.k-ask__confirm-btn--selected]="d.allow">{{ plan() ? 'Approve' : 'Allow' }}</button>
           <button hlmBtn variant="bare" size="bare" type="button" class="k-ask__confirm-btn" disabled
-            [class.k-ask__confirm-btn--selected]="!d.allow">Deny</button>
+            [class.k-ask__confirm-btn--selected]="!d.allow">{{ plan() ? 'Revise' : 'Deny' }}</button>
         </div>
         @if (d.message) {
           <div class="k-ask__answer">{{ d.message }}</div>
         }
       } @else if (!lapsed()) {
         <textarea hlmTextarea class="k-textarea" rows="2"
-          placeholder="reason (optional — claude sees this on a denial)"
+          [attr.placeholder]="plan() ? 'feedback on the plan (claude revises it when you send it)' : 'reason (optional — claude sees this on a denial)'"
           [value]="reason()" (input)="reason.set($any($event.target).value)"></textarea>
       }
     </div>
@@ -35,8 +40,13 @@
       <div class="k-ask__foot">
         <span class="k-ask__hint">the run is paused on the leash</span>
         <div class="k-ask__actions">
-          <button hlmBtn variant="secondary" (click)="deny()">Deny</button>
-          <button hlmBtn variant="primary" (click)="allow()">Allow · resume</button>
+          @if (plan()) {
+            <button hlmBtn variant="secondary" [disabled]="!reason().trim()" (click)="deny()">Send feedback</button>
+            <button hlmBtn variant="primary" (click)="allow()">Approve plan</button>
+          } @else {
+            <button hlmBtn variant="secondary" (click)="deny()">Deny</button>
+            <button hlmBtn variant="primary" (click)="allow()">Allow · resume</button>
+          }
         </div>
       </div>
     }

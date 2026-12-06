@@ -55,6 +55,7 @@ if [ "$cmd" = "changes" ]; then
   verb="$1"
   args=""
   for a in "$@"; do
+    a=$(printf '%s' "$a" | sed 's/\\/\\\\/g; s/"/\\"/g')
     if [ -n "$args" ]; then args="$args,"; fi
     args="$args\"$a\""
   done

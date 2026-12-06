@@ -1,3 +1,10 @@
+import type { HoshinAction } from '@bindings/HoshinAction';
+import type { HoshinChangeView } from '@bindings/HoshinChangeView';
+import type { HoshinCheck } from '@bindings/HoshinCheck';
+import type { HoshinReadiness } from '@bindings/HoshinReadiness';
+import type { HoshinRepoView } from '@bindings/HoshinRepoView';
+import type { HoshinRunRequest } from '@bindings/HoshinRunRequest';
+import { ChangesMock } from '../../lib/changes-mock';
 import type { RepoBoard } from '@bindings/RepoBoard';
 import type { ReviewStanding } from '@bindings/ReviewStanding';
 import type { Stop } from '@bindings/Stop';
@@ -152,6 +159,8 @@ export class MockTransport extends KataTransport {
   private readonly triageStarted = new Map<string, string>();
   private nextRun = 0;
   /** `?demo=build-long` (browser only) widens the build demo to three repositories, seventeen tasks, many files and findings, so every area of the build page overflows at 1280 by 800. */
+  /** The repository mode's fixture repository. */
+  private readonly changes = new ChangesMock();
   private readonly sdlc = new SdlcMock(demoParam() === 'build-long', demoParam(), earlierParam());
   private setupScanned = false;
   /** Set once the legacy fixture folder is migrated; from then on it opens like any workspace. */
@@ -795,4 +804,13 @@ test result: FAILED. 0 passed; 1 failed`, lineCount: 3, canAccept: !accepted, ac
     if (run) run.awaiting = false;
     this.play(runId, run?.kind === 'build' ? run.mid : runScriptTail);
   }
+
+  changesReady(_workdir: string | null): Promise<HoshinReadiness> { return Promise.resolve(this.changes.ready()); }
+  changesRepo(_folder: string): Promise<HoshinRepoView> { return Promise.resolve(this.changes.repo()); }
+  changesShow(_folder: string, _system: string, change: string): Promise<HoshinChangeView> { return settled(() => this.changes.show(change)); }
+  changesSet(_folder: string, _system: string, change: string, action: HoshinAction): Promise<HoshinChangeView> {
+    return settled(() => this.changes.set(change, action));
+  }
+  changesCheck(_folder: string, _system: string, change: string): Promise<HoshinCheck[]> { return settled(() => this.changes.check(change)); }
+  changesRunSpec(_folder: string, request: HoshinRunRequest): Promise<RunSpec> { return Promise.resolve(this.changes.runSpec(request)); }
 }

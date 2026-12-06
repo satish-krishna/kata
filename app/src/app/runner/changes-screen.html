@@ -1,0 +1,315 @@
+<div class="wb-panes kr-screen">
+  <div class="wb-pane wb-pane--rail">
+    <div class="wb-rail__head">
+      <span class="kata-eyebrow">Repository</span>
+      <div class="kr-head__actions">
+        @if (vm.root() !== null) {
+          <button hlmBtn variant="ghost" size="sm" type="button" aria-label="Read the repository again" (click)="vm.reload()">
+            <ng-icon name="lucideRefreshCw" size="14" />
+          </button>
+        }
+      </div>
+    </div>
+    <div class="wb-pane__body">
+      <div class="kc-open">
+        @if (vm.canPick) {
+          <button hlmBtn variant="secondary" size="sm" type="button" data-pick-folder (click)="vm.pickFolder()">
+            <ng-icon name="lucideFolderOpen" size="14" />Open folder
+          </button>
+        } @else {
+          <input
+            hlmInput
+            variant="mono"
+            aria-label="Repository folder"
+            placeholder="Repository folder"
+            [value]="vm.folderDraft()"
+            (input)="vm.folderDraft.set(text($event))"
+            (keydown.enter)="vm.open(vm.folderDraft())"
+          />
+          <button hlmBtn variant="secondary" size="sm" type="button" data-open-folder (click)="vm.open(vm.folderDraft())">Open</button>
+        }
+      </div>
+
+      @if (vm.readiness(); as ready) {
+        @if (ready.kind === 'error') {
+          <p class="kc-note kc-note--error">{{ ready.message }}</p>
+        } @else if (ready.kind === 'ok' && ready.value.kind === 'blocked') {
+          <p class="kc-note kc-note--error" data-blocked>{{ ready.value.message }}</p>
+        }
+      }
+
+      @switch (vm.repo().kind) {
+        @case ('none') {
+          <p class="wb-rail__empty">Open a repository to see its changes.</p>
+        }
+        @case ('loading') {
+          <p class="wb-rail__empty">Reading the repository…</p>
+        }
+      }
+      @if (vm.repo(); as repo) {
+        @if (repo.kind === 'error') {
+          <p class="kc-note kc-note--error">{{ repo.message }}</p>
+        }
+        @if (repo.kind === 'ok') {
+          <p class="kc-root" [attr.title]="repo.value.root">{{ repo.value.root }}@if (repo.value.branch) { · {{ repo.value.branch }}}</p>
+          @for (system of repo.value.systems; track system.name) {
+            <div class="wb-rail__section" data-system>
+              <div class="wb-rail__label">
+                {{ system.name }}
+                <span class="wb-rail__count">{{ system.changes.length }}</span>
+              </div>
+              @for (row of system.changes; track row.change) {
+                <div
+                  class="wb-hist"
+                  [class.wb-hist--active]="vm.selected()?.system === row.system && vm.selected()?.change === row.change"
+                  role="button"
+                  tabindex="0"
+                  [attr.aria-label]="'Open change ' + row.title"
+                  (click)="vm.select({ system: row.system, change: row.change })"
+                  (keydown.enter)="vm.select({ system: row.system, change: row.change })"
+                  data-change-row
+                >
+                  <div class="wb-hist__body">
+                    <span class="kc-row-title">{{ row.title }}</span>
+                    <span class="wb-hist__when">{{ row.change }}@if (row.tasks.total > 0) { · {{ row.tasks.done }}/{{ row.tasks.total }} tasks}</span>
+                  </div>
+                  <span [class]="'k-badge k-badge--' + stageTone[row.stage]">{{ stageWord[row.stage] }}</span>
+                </div>
+              } @empty {
+                <p class="wb-rail__empty">No changes yet.</p>
+              }
+              <div class="kc-rail-actions">
+                <button hlmBtn variant="secondary" size="sm" type="button" data-new-change [disabled]="vm.busy()" (click)="vm.beginNewChange(system.name)">
+                  <ng-icon name="lucidePlus" size="14" />New change
+                </button>
+                <button hlmBtn variant="ghost" size="sm" type="button" data-context [disabled]="vm.busy()" (click)="vm.refreshContext(system.name)">
+                  Refresh context
+                </button>
+              </div>
+              @for (context of system.contexts; track context.path) {
+                <p class="kc-context" [attr.title]="context.path">
+                  <span class="kc-mono">{{ context.repository }}</span>
+                  @switch (context.freshness.kind) {
+                    @case ('fresh') {
+                      <span class="k-status k-status--success"><span class="k-status__dot"></span>fresh</span>
+                    }
+                    @case ('stale') {
+                      <span class="k-status k-status--warning"><span class="k-status__dot"></span>{{ $any(context.freshness).commits }} commits behind</span>
+                    }
+                    @default {
+                      <span class="k-status k-status--idle"><span class="k-status__dot"></span>unknown</span>
+                    }
+                  }
+                </p>
+              }
+            </div>
+          } @empty {
+            <p class="wb-rail__empty">No systems under intent/ yet. Refresh context to write the first context file.</p>
+          }
+        }
+      }
+    </div>
+  </div>
+
+  <div class="wb-pane wb-pane--compose">
+    @if (vm.newChange(); as draft) {
+      <div class="wb-pane__head">
+        <span class="kata-eyebrow">New change · {{ draft.system }}</span>
+        <div class="kr-head__actions">
+          <button hlmBtn variant="ghost" size="sm" type="button" (click)="vm.cancelNewChange()"><ng-icon name="lucideX" size="14" />Close</button>
+          <button hlmBtn size="sm" type="button" data-start-new-change [disabled]="vm.busy()" (click)="vm.startNewChange()">
+            <ng-icon name="lucidePlay" size="14" />Write intent
+          </button>
+        </div>
+      </div>
+      <div class="wb-pane__body kc-body">
+        <textarea
+          hlmTextarea
+          rows="6"
+          aria-label="What the change is for"
+          placeholder="Describe the change: what it is for and who asked for it"
+          [value]="draft.description"
+          (input)="vm.setNewChangeText(text($event))"
+        ></textarea>
+        @if (vm.error(); as error) {
+          <p class="kc-note kc-note--error">{{ error }}</p>
+        }
+      </div>
+    } @else if (vm.view(); as change) {
+      <div class="wb-pane__head">
+        <span class="kr-head__name" [attr.title]="change.folder">{{ change.row.title }}</span>
+        <span [class]="'k-badge k-badge--' + stageTone[change.row.stage]" data-stage>{{ stageWord[change.row.stage] }}</span>
+      </div>
+      <div class="kc-actions" data-actions>
+        @if (vm.offers().length > 0) {
+          @if (vm.offers()[0].note !== 'none' || vm.offers().length > 1) {
+            <textarea
+              hlmTextarea
+              rows="2"
+              aria-label="Note for the next action"
+              placeholder="Feedback for a revision, or instructions for the run"
+              [value]="vm.note()"
+              (input)="vm.note.set(text($event))"
+            ></textarea>
+          }
+          <div class="kc-action-row">
+            @for (offer of vm.offers(); track offer.action; let first = $first) {
+              <button
+                hlmBtn
+                size="sm"
+                type="button"
+                [variant]="first ? 'primary' : 'secondary'"
+                [attr.data-action]="offer.action"
+                [disabled]="vm.busy() || (offer.note === 'required' && vm.note().trim() === '')"
+                (click)="vm.act(offer)"
+              >
+                {{ actionWord[offer.action] }}
+              </button>
+            }
+          </div>
+        } @else if (vm.live()) {
+          <p class="kc-note">A run of this change is working. Its actions come back when it ends.</p>
+        }
+        @if (vm.error(); as error) {
+          <p class="kc-note kc-note--error" data-error>{{ error }}</p>
+        }
+      </div>
+      <div class="kc-tabs">
+        <app-segmented [options]="tabs" [value]="vm.tab()" (valueChange)="vm.tab.set($event)" ariaLabel="Change documents" />
+      </div>
+      <div class="wb-pane__body kc-body">
+        @switch (vm.tab()) {
+          @case ('intent') {
+            <app-markdown-body [md]="change.intentDocument.markdown" />
+          }
+          @case ('spec') {
+            @if (change.specDocument; as spec) {
+              <app-markdown-body [md]="spec.markdown" />
+            } @else {
+              <p class="kc-note">No spec yet.</p>
+            }
+          }
+          @case ('build') {
+            @if (change.tasks.length > 0) {
+              <table hlmTable data-tasks>
+                <thead hlmTHead>
+                  <tr hlmTr><th hlmTh>Task</th><th hlmTh>Status</th><th hlmTh>Scenarios</th><th hlmTh>Commit</th></tr>
+                </thead>
+                <tbody hlmTBody>
+                  @for (task of change.tasks; track task.id) {
+                    <tr hlmTr data-task>
+                      <td hlmTd>
+                        <span class="kc-mono">{{ task.id }}</span> {{ task.title }}
+                        @if (task.comment) {
+                          <span class="kc-comment">{{ task.comment }}</span>
+                        }
+                      </td>
+                      <td hlmTd><span [class]="'k-badge k-badge--' + taskTone[task.status]">{{ taskWord[task.status] }}</span></td>
+                      <td hlmTd class="kc-mono">{{ task.scenarios.join(', ') }}</td>
+                      <td hlmTd class="kc-mono">{{ task.commit ?? '' }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            } @else {
+              <p class="kc-note">No tasks logged yet. The build plans them in plan mode, and they appear here as it logs them.</p>
+            }
+            @if (change.unplanned.length > 0) {
+              <p class="kc-note kc-note--warning">Scenarios no task covers yet: <span class="kc-mono">{{ change.unplanned.join(', ') }}</span></p>
+            }
+            @if (change.unreadLogLines.length > 0) {
+              <p class="kc-note kc-note--error">{{ change.unreadLogLines.length }} line(s) of the build log could not be read.</p>
+            }
+          }
+          @case ('review') {
+            @if (change.reviewDocument; as review) {
+              @if (change.review; as r) {
+                <p class="kc-note">{{ r.open }} open finding(s) over {{ r.rounds.length }} round(s).</p>
+              }
+              <app-markdown-body [md]="review.markdown" />
+            } @else {
+              <p class="kc-note">Not reviewed yet.</p>
+            }
+          }
+          @case ('checks') {
+            <div class="kc-action-row">
+              <button hlmBtn variant="secondary" size="sm" type="button" data-run-checks (click)="vm.runChecks()">Run checks</button>
+            </div>
+            @if (vm.checks(); as checks) {
+              @if (checks.kind === 'loading') {
+                <p class="kc-note">Running the plugin's checks…</p>
+              }
+              @if (checks.kind === 'error') {
+                <p class="kc-note kc-note--error">{{ checks.message }}</p>
+              }
+              @if (checks.kind === 'ok') {
+                @for (check of checks.value; track check.check) {
+                  <div class="kc-check" data-check>
+                    @switch (check.outcome.kind) {
+                      @case ('passed') {
+                        <span class="k-status k-status--success"><span class="k-status__dot"></span>{{ checkWord[check.check] }} passed</span>
+                      }
+                      @case ('problems') {
+                        <span class="k-status k-status--error"><span class="k-status__dot"></span>{{ checkWord[check.check] }}: problems</span>
+                        @for (problem of $any(check.outcome).problems; track $index) {
+                          <p class="kc-problem"><span class="kc-mono">{{ problem.file }}@if (problem.line > 0) {:{{ problem.line }}}</span> {{ problem.message }}</p>
+                        }
+                      }
+                      @default {
+                        <span class="k-status k-status--warning"><span class="k-status__dot"></span>{{ checkWord[check.check] }} could not run</span>
+                        <p class="kc-problem">{{ $any(check.outcome).message }}</p>
+                      }
+                    }
+                  </div>
+                }
+              }
+            }
+          }
+        }
+      </div>
+    } @else {
+      <p class="kr-empty">Pick a change, or start a new one.</p>
+    }
+  </div>
+
+  <div class="wb-pane wb-pane--observe">
+    <div class="wb-pane__head">
+      <span class="kata-eyebrow">Observe · the run</span>
+      @if (vm.runInfo(); as run) {
+        <span class="kr-head__name" [attr.title]="run.name">{{ run.name }}</span>
+      }
+      <div class="kr-head__actions">
+        @for (run of vm.changeRuns().slice(1, 4); track run.id) {
+          <button hlmBtn variant="ghost" size="sm" type="button" [attr.aria-label]="'Open earlier run ' + run.name" (click)="vm.pickRun(run.id)">
+            {{ runWord[run.state] }}
+          </button>
+        }
+        @if (vm.live()) {
+          <button hlmBtn variant="danger" size="sm" type="button" data-cancel-run (click)="vm.cancel()">
+            <ng-icon name="lucideSquare" size="14" />Cancel
+          </button>
+        }
+      </div>
+    </div>
+    @if (vm.runId() === null) {
+      <p class="kr-empty">No run of this change yet.</p>
+    } @else {
+      <app-observe-pane
+        [state]="vm.run().state"
+        [events]="vm.run().events"
+        [spec]="vm.runInfo()?.spec ?? null"
+        [summary]="vm.run().summary"
+        [asks]="vm.run().asks"
+        [permissions]="vm.run().permissions"
+        [given]="vm.run().given"
+        [messages]="vm.run().messages"
+        [refusal]="vm.run().refusal"
+        [draft]="vm.draft()"
+        (draftChange)="vm.draft.set($event)"
+        (answer)="vm.answer($event)"
+        (decide)="vm.decide($event)"
+        (say)="vm.say($event)"
+      />
+    }
+  </div>
+</div>

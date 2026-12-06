@@ -46,6 +46,13 @@ public interface IKataChanges
     /// <summary>Accepts or rejects the change's intent or spec (<c>kata changes set</c>).</summary>
     Task<KataChangesResult> SetAsync(string folder, string system, string change, KataChangeEdit edit, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// The run-spec of a run of a hoshin skill (<c>kata changes runspec</c>): <paramref name="request"/> is a
+    /// <c>HoshinRunRequest</c>, such as <c>{"kind":"change","system":"demo","change":"greet-by-name","action":"build"}</c>.
+    /// Start the answer with <see cref="IKataRunner"/>.
+    /// </summary>
+    Task<KataChangesResult> RunSpecAsync(string folder, JsonObject request, CancellationToken cancellationToken = default);
+
     /// <summary>Runs the plugin's checks that apply to the change (<c>kata changes check</c>).</summary>
     Task<KataChangesResult> CheckAsync(string folder, string system, string change, CancellationToken cancellationToken = default);
 }

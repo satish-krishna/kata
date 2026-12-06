@@ -3,6 +3,7 @@ import type { HoshinAction } from "./HoshinAction";
 import type { HoshinChangeRow } from "./HoshinChangeRow";
 import type { HoshinDocument } from "./HoshinDocument";
 import type { HoshinIntent } from "./HoshinIntent";
+import type { HoshinOffer } from "./HoshinOffer";
 import type { HoshinReview } from "./HoshinReview";
 import type { HoshinSpec } from "./HoshinSpec";
 import type { HoshinTask } from "./HoshinTask";
@@ -30,4 +31,12 @@ unreadLogLines: Array<string>, review: HoshinReview | null, reviewDocument: Hosh
 /**
  * What the engineer can do next, the main action first.
  */
-actions: Array<HoshinAction>, };
+actions: Array<HoshinAction>, 
+/**
+ * The same actions as a screen offers them, in the same order.
+ */
+offers: Array<HoshinOffer>, 
+/**
+ * The run-spec name every run of this change starts with, so a host can tell its runs from others.
+ */
+runPrefix: string, };

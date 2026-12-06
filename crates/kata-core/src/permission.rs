@@ -72,7 +72,8 @@ pub fn parse_rule(raw: &str) -> Option<Rule> {
 /// The string a rule's specifier is matched against for a given tool call.
 ///
 /// Mirrors what an operator would read on an approval card: the command for a
-/// shell call, the path for a file call, the query for a search. Anything else
+/// shell call, the path for a file call, the query for a search, the plan for
+/// leaving plan mode. Anything else
 /// falls back to the compact JSON of the whole input, so a specifier can still
 /// pin an unusual tool without the engine needing to know its schema.
 pub fn target_of(tool: &str, input: &Value) -> String {
@@ -84,6 +85,8 @@ pub fn target_of(tool: &str, input: &Value) -> String {
         "Glob" | "Grep" => field("pattern"),
         "WebFetch" => field("url"),
         "WebSearch" => field("query"),
+        // The plan Claude asks the operator to approve, as markdown.
+        "ExitPlanMode" => field("plan"),
         _ => None,
     };
     match picked {
@@ -141,6 +144,10 @@ mod tests {
         assert_eq!(
             target_of("WebFetch", &json!({"url": "https://x.test"})),
             "https://x.test"
+        );
+        assert_eq!(
+            target_of("ExitPlanMode", &json!({"plan": "# Plan\n\n- one"})),
+            "# Plan\n\n- one"
         );
         // An unknown tool falls back to the whole input, so a rule can still pin it.
         assert_eq!(target_of("Weird", &json!({"a": 1})), r#"{"a":1}"#);

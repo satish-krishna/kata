@@ -1,3 +1,9 @@
+import type { HoshinAction } from '@bindings/HoshinAction';
+import type { HoshinChangeView } from '@bindings/HoshinChangeView';
+import type { HoshinCheck } from '@bindings/HoshinCheck';
+import type { HoshinReadiness } from '@bindings/HoshinReadiness';
+import type { HoshinRepoView } from '@bindings/HoshinRepoView';
+import type { HoshinRunRequest } from '@bindings/HoshinRunRequest';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { open, save } from '@tauri-apps/plugin-dialog';
@@ -228,4 +234,12 @@ export class TauriTransport extends KataTransport {
   onRunEvent(cb: (runId: string, ev: KataEvent, seq?: number) => void) {
     return this.ipc.listen<{ runId: number; seq: number; event: KataEvent }>('kata://event', (e) => cb(String(e.payload.runId), e.payload.event, e.payload.seq));
   }
+  changesReady(workdir: string | null) { return this.ipc.invoke<HoshinReadiness>('changes_ready', { workdir }); }
+  changesRepo(folder: string) { return this.ipc.invoke<HoshinRepoView>('changes_repo', { folder }); }
+  changesShow(folder: string, system: string, change: string) { return this.ipc.invoke<HoshinChangeView>('changes_show', { folder, system, change }); }
+  changesSet(folder: string, system: string, change: string, action: HoshinAction) {
+    return this.ipc.invoke<HoshinChangeView>('changes_set', { folder, system, change, action });
+  }
+  changesCheck(folder: string, system: string, change: string) { return this.ipc.invoke<HoshinCheck[]>('changes_check', { folder, system, change }); }
+  changesRunSpec(folder: string, request: HoshinRunRequest) { return this.ipc.invoke<RunSpec>('changes_runspec', { folder, request }); }
 }
