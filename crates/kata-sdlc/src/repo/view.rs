@@ -85,7 +85,8 @@ pub struct HoshinTaskCounts {
     pub blocked: u32,
 }
 
-/// One document of a change: its path from the root and its text, for the screen to render.
+/// One document of a change: its path from the root and its body (the text after the front matter), for the
+/// screen to render. The front matter's fields reach the screen through the change's other fields.
 #[derive(Serialize, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -209,9 +210,9 @@ fn read_change(root: &Path, system: &str, change: &str) -> Option<HoshinChangeVi
     let folder = format!("{INTENT_DIR}/{system}/{change}");
     let dir = root.join(INTENT_DIR).join(system).join(change);
     let read = |file: &str| std::fs::read_to_string(dir.join(file)).ok();
-    let document = |file: &str, markdown: String| HoshinDocument {
+    let document = |file: &str, text: String| HoshinDocument {
         path: format!("{folder}/{file}"),
-        markdown,
+        markdown: crate::frontmatter::body(&text).to_string(),
     };
 
     let intent_text = read(INTENT_FILE)?;
@@ -374,6 +375,14 @@ pub(crate) mod tests {
             .intent_document
             .markdown
             .contains("# Intent: Greet visitors by name"));
+        for doc in [
+            Some(&view.intent_document),
+            view.spec_document.as_ref(),
+            view.plan_document.as_ref(),
+        ] {
+            let doc = doc.unwrap();
+            assert!(!doc.markdown.contains("status:"), "{}", doc.path);
+        }
         assert_eq!(
             view.spec.as_ref().unwrap().scenario_ids(),
             ["R1.1", "R1.2", "R2.1"]
