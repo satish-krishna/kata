@@ -131,6 +131,13 @@ fn show_and_set_walk_a_change_forward() {
     let refused = kata(&["set", root_s, "demo", "greet-by-name", "accept-intent"]);
     assert_eq!(refused.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&refused.stderr).contains("does not offer"));
+
+    // The plan edits are words `set` takes too; this change stands before its spec, so neither is offered.
+    for word in ["accept-plan", "reject-plan"] {
+        let out = kata(&["set", root_s, "demo", "greet-by-name", word]);
+        assert_eq!(out.status.code(), Some(1), "{word}");
+        assert!(String::from_utf8_lossy(&out.stderr).contains("does not offer"));
+    }
 }
 
 #[test]

@@ -26,7 +26,7 @@ export interface KataChangesBackend {
   repo(folder: string): Promise<HoshinRepoView>;
   /** One change in full (`kata changes show`). */
   show(root: string, system: string, change: string): Promise<HoshinChangeView>;
-  /** Accepts or rejects the change's intent or spec (`kata changes set`), answering the change as it reads after. */
+  /** Accepts or rejects the change's intent, spec or plan (`kata changes set`), answering the change as it reads after. */
   set(root: string, system: string, change: string, action: HoshinAction): Promise<HoshinChangeView>;
   /** Runs the plugin's checks that apply to the change (`kata changes check`). */
   check(root: string, system: string, change: string): Promise<readonly HoshinCheck[]>;

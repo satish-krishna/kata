@@ -80,6 +80,8 @@ public sealed class InProcessKataChanges : IKataChanges
         KataChangeEdit.RejectIntent => "reject-intent",
         KataChangeEdit.AcceptSpec => "accept-spec",
         KataChangeEdit.RejectSpec => "reject-spec",
+        KataChangeEdit.AcceptPlan => "accept-plan",
+        KataChangeEdit.RejectPlan => "reject-plan",
         _ => throw new ArgumentOutOfRangeException(nameof(edit), edit, "Unknown change edit."),
     };
 
