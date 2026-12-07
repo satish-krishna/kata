@@ -98,6 +98,12 @@ Rust (run from repo root):
 - Lint (must be clean): `cargo clippy --all-targets -- -D warnings`
 - Regenerate TS bindings after type changes: `cargo test -p kata-core --features ts export_bindings` (writes `app/src/bindings/`; the event types there come from `npm run gen:events`, below)
 
+Workbench scripts (run from repo root; install `app/` dependencies automatically if missing):
+
+- Build release (installers, or binary + sidecar only with `--no-bundle`): `node build-workbench.mjs [--no-bundle]`
+- Start desktop dev / browser mock / built release binary: `node start-workbench.mjs [--browser | --release]`
+- Script tests: `node --test scripts/workbench-scripts.test.mjs`
+
 App (run from `app/`):
 
 - Browser dev (fixtures, no native backend): `npm start` → `http://localhost:1420`. `http://localhost:1420/?demo=run` auto-starts the scripted Observe-pane run for screenshots.

@@ -94,12 +94,24 @@ Grab a build from [Releases](https://github.com/satish-krishna/kata/releases) (W
 - **Workbench** — `Kata.Workbench_<version>_x64-setup.exe` (installer) or the `.msi`.
 - **CLI** — `kata_<version>_x64.exe`, the standalone engine.
 
-Or build from source (any platform with a Rust toolchain):
+Or build the CLI from source (any platform with a Rust toolchain):
 
 ```console
 $ cargo build --locked --release
 $ ./target/release/kata --help
 ```
+
+To build or start the Workbench from the repository root (needs Rust and Node.js 22.18+):
+
+```console
+$ node build-workbench.mjs              # release build + platform installers
+$ node build-workbench.mjs --no-bundle  # release binary and sidecar only
+$ node start-workbench.mjs              # Tauri desktop app in dev mode (live engine)
+$ node start-workbench.mjs --browser    # browser preview on http://localhost:1420 (mock transport)
+$ node start-workbench.mjs --release    # launch the built release binary
+```
+
+Both scripts install `app/` dependencies automatically on a fresh checkout and stage the `kata` sidecar before building or launching Tauri.
 
 A real run needs an authenticated `claude` on your `PATH`.
 
