@@ -19,6 +19,23 @@ pub fn field(text: &str, key: &str) -> Option<String> {
     None
 }
 
+/// Return `text` without its front matter block: everything after the closing `---` line. Text that does
+/// not open with `---`, or whose block never closes, is returned whole.
+pub fn body(text: &str) -> &str {
+    let mut lines = text.split_inclusive('\n');
+    if lines.next().map(str::trim_end) != Some("---") {
+        return text;
+    }
+    let mut at = text.find('\n').map_or(text.len(), |i| i + 1);
+    for line in lines {
+        at += line.len();
+        if line.trim_end() == "---" {
+            return &text[at..];
+        }
+    }
+    text
+}
+
 fn unquote(v: &str) -> &str {
     for q in ['"', '\''] {
         if v.len() >= 2 && v.starts_with(q) && v.ends_with(q) {
@@ -111,6 +128,19 @@ one: \"
         assert_eq!(field("no front matter\nkey: v\n", "key"), None);
         assert_eq!(field("---\na: 1\n", "b"), None);
     }
+    #[test]
+    fn body_drops_a_closed_front_matter_block_only() {
+        assert_eq!(body("---\nstatus: accepted\n---\n\n# Plan\n"), "\n# Plan\n");
+        assert_eq!(body("---\r\na: 1\r\n---\r\n# Plan\r\n"), "# Plan\r\n");
+        assert_eq!(body("---\na: 1\n---"), "");
+        assert_eq!(
+            body("# Plan\n\n---\nnot: front matter\n---\n"),
+            "# Plan\n\n---\nnot: front matter\n---\n"
+        );
+        assert_eq!(body("---\nnever closed\n"), "---\nnever closed\n");
+        assert_eq!(body(""), "");
+    }
+
     #[test]
     fn set_status_replaces_adds_and_keeps_line_endings() {
         assert_eq!(

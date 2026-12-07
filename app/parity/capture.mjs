@@ -76,6 +76,9 @@ export const VIEWS = [
   { name: 'focus-primary', path: '/', ready: '.wb-toolbar',
     act: async (p) => { await p.keyboard.press('Tab'); await p.getByRole('button', { name: /^Run/ }).focus(); } },
   { name: 'sdlc-mode', path: '/mode', ready: '.k-mode' },
+  { name: 'changes-plan', path: '/changes?folder=/work/shop&change=shop/greet-by-name', ready: '.kc-tabs',
+    act: async (p) => { await p.getByRole('radio', { name: 'Plan' }).click();
+      await p.waitForFunction(() => document.querySelector('.kc-tabs')?.parentElement?.textContent?.includes('Header reads the visitor')); } },
   { name: 'hover-secondary', path: '/', ready: '.wb-toolbar',
     act: async (p) => { await p.getByRole('button', { name: 'Open spec' }).hover(); } },
 ];

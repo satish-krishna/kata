@@ -36,26 +36,15 @@ const OFFERS: Record<HoshinAction, HoshinOffer> = {
 };
 const offer = (action: HoshinAction): HoshinOffer => OFFERS[action];
 
-const INTENT = `---
-title: Greet visitors by name
-author: Alex
-date: 2026-12-03
-scope: storefront
-status: accepted
----
-
-# Greet visitors by name
+// A document's markdown is its body: the backend drops the front matter (`kata_sdlc::frontmatter::body`).
+const INTENT = `# Greet visitors by name
 
 ## Why
 
 Returning visitors should feel recognised.
 `;
 
-const SPEC = `---
-status: accepted
----
-
-# Spec
+const SPEC = `# Spec
 
 \`\`\`gherkin
 @R1
@@ -69,14 +58,7 @@ Rule: A signed-in visitor is greeted by name
 \`\`\`
 `;
 
-const PLAN = `---
-title: Greet visitors by name
-system: shop
-date: 2026-12-04
-status: accepted
----
-
-# Plan: Greet visitors by name
+const PLAN = `# Plan: Greet visitors by name
 
 ## T1: Header reads the visitor
 
@@ -172,7 +154,7 @@ function draft(status: 'draft' | 'accepted' | 'rejected'): HoshinChangeView {
   const stage: HoshinStage = status === 'draft' ? 'intentDraft' : status === 'accepted' ? 'readyForSpec' : 'intentRejected';
   const actions: HoshinAction[] =
     status === 'draft' ? ['acceptIntent', 'reviseIntent', 'rejectIntent'] : status === 'accepted' ? ['writeSpec', 'reviseIntent'] : ['reviseIntent'];
-  const markdown = INTENT.replace('status: accepted', `status: ${status}`).replaceAll('Greet visitors by name', 'Save the basket between visits');
+  const markdown = INTENT.replaceAll('Greet visitors by name', 'Save the basket between visits');
   return {
     row: {
       system: 'shop',
