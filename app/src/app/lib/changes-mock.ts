@@ -218,7 +218,7 @@ export class ChangesMock {
         {
           name: 'shop',
           contexts: [
-            { repository: 'shop', path: 'intent/shop/context/shop.md', sourceCommit: 'a1b2c3d', date: '2026-12-01', freshness: { kind: 'stale', commits: 4 } },
+            { repository: 'shop', path: 'intent/shop/context/shop/overview.md', sourceCommit: 'a1b2c3d', date: '2026-12-01', freshness: { kind: 'stale', commits: 4 } },
           ],
           changes: [draft(this.basket).row, built().row],
         },

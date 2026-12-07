@@ -3,13 +3,13 @@
 // shape whenever it is there, and at the end of a build to every task finished and every scenario in a task. The spec
 // is read by documents/spec.ts.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import type { Problem } from '../common/types.ts';
 import { splitDoc } from '../documents/doc.ts';
 import { parseFrontMatter } from '../documents/front-matter.ts';
 import { readSpec } from '../documents/spec.ts';
 import { finishedProblems, readBuildLog } from './build-log.ts';
-import { readContext } from './context.ts';
+import { readContextFolder } from './context.ts';
 import { fieldText, placeholderProblems, readIntent, statusProblem } from './intent.ts';
 import { readPlan } from './plan.ts';
 import { readResults } from './results.ts';
@@ -126,12 +126,36 @@ export function checkReview(dir: string): CheckResult {
   return { ...empty, problems: readReview(readFileSync(file, 'utf8'), file, change), read: ['review.md'] };
 }
 
-/** Checks one context file, or every `.md` file of a context folder. */
+/**
+ * Checks one repository's context folder, `intent/<system>/context/<repository>/`, or every repository folder of a
+ * system's context folder. A context file of the single-file layout, `<repository>.md`, is reported: it is a folder now.
+ */
 export function checkContext(path: string): CheckResult {
-  const files = statSync(path).isDirectory() ? readdirSync(path).filter((f) => f.endsWith('.md')).sort().map((f) => join(path, f)) : [path];
-  const problems: Problem[] = files.length === 0 ? [{ file: path, line: 0, message: 'the folder holds no context file' }] : [];
-  for (const f of files) problems.push(...readContext(readFileSync(f, 'utf8'), f));
-  return { change: nameOf(path), problems, read: files.map((f) => basename(f)), scenarios: 0, resultsFiles: [], tests: 0 };
+  const problems: Problem[] = [];
+  const read: string[] = [];
+  const single = (f: string): void => {
+    problems.push({ file: f, line: 0, message: `a context file is a folder now: split it into ${f.replace(/\.md$/i, '')}/ as GRAMMAR.md, section Context, says` });
+  };
+  if (!statSync(path).isDirectory()) {
+    if (existsSync(join(dirname(path), 'overview.md'))) return checkContext(dirname(path));
+    single(path);
+  }
+  else if (existsSync(join(path, 'overview.md'))) {
+    const r = readContextFolder(path);
+    problems.push(...r.problems);
+    read.push(...r.read);
+  } else {
+    const entries = readdirSync(path).sort();
+    const folders = entries.filter((e) => statSync(join(path, e)).isDirectory());
+    for (const f of entries.filter((e) => e.endsWith('.md'))) single(join(path, f));
+    for (const f of folders) {
+      const r = readContextFolder(join(path, f));
+      problems.push(...r.problems);
+      read.push(...r.read.map((x) => `${f}/${x}`));
+    }
+    if (folders.length === 0 && problems.length === 0) problems.push({ file: path, line: 0, message: 'the folder holds no context folder' });
+  }
+  return { change: nameOf(path), problems, read, scenarios: 0, resultsFiles: [], tests: 0 };
 }
 
 /** One problem as the checker prints it: `<file>:<line>: <message>`, without the line when it is 0. */

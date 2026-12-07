@@ -1,7 +1,7 @@
 // The checks' command line. Each skill has its own entry in tools/ (check-context.ts, check-intent.ts, check-spec.ts,
 // check-plan.ts, check-build.ts, check-review.ts), which Node 22.18 or later, or Bun, runs as it is:
 //
-//   check-context.ts <context file or folder> [--json]                         a system's context files
+//   check-context.ts <context folder> [--json]                                 a repository's or a system's context
 //   check-intent.ts  <change folder> [--json]                                  the intent
 //   check-spec.ts    <change folder> [--json]                                  the intent and the spec
 //   check-plan.ts    <change folder> [--json]                                  and the plan
@@ -24,10 +24,11 @@ export const RESULTS_DIR = '.hoshin/results';
 
 export type Kind = 'context' | 'intent' | 'spec' | 'plan' | 'build' | 'review';
 
-const usage = (kind: Kind): string => `usage: check-${kind}.ts ${kind === 'context' ? '<context file or folder>' : '<change folder>'}${kind === 'build' ? ' --results <file or folder>...' : ''} [--json] | check-${kind}.ts --hook`;
+const usage = (kind: Kind): string => `usage: check-${kind}.ts ${kind === 'context' ? '<context folder>' : '<change folder>'}${kind === 'build' ? ' --results <file or folder>...' : ''} [--json] | check-${kind}.ts --hook`;
 
-/** A context file's path from the repository root: `intent/<system>/context/<repository>.md`. */
-const CONTEXT_FILE = /^intent\/[^/]+\/context\/[^/]+\.md$/;
+/** A path in a repository's context folder, from the repository root: `intent/<system>/context/<repository>/...`, or a
+ * context file of the single-file layout, `intent/<system>/context/<repository>.md`. Group 1 is what the check takes. */
+const CONTEXT_PATH = /^(intent\/[^/]+\/context\/(?:[^/]+\.md$|[^/]+(?=\/)))/;
 
 type Io = { out: (s: string) => void; err: (s: string) => void; stdin: () => string };
 
@@ -60,7 +61,8 @@ export function hookProblems(kind: Kind, root: string): Problem[] {
   const paths = changedPaths(root);
   const problems: Problem[] = [];
   if (kind === 'context') {
-    for (const p of paths.filter((x) => CONTEXT_FILE.test(x) && existsSync(join(root, x)))) problems.push(...checkContext(join(root, p)).problems);
+    const targets = new Set(paths.map((x) => CONTEXT_PATH.exec(x)?.[1]).filter((x): x is string => x !== undefined && existsSync(join(root, x))));
+    for (const p of [...targets].sort()) problems.push(...checkContext(join(root, p)).problems);
     return problems;
   }
   if (kind === 'review') {
@@ -140,10 +142,10 @@ export function main(kind: Kind, argv: readonly string[], io: Io): number {
         results.push(resolve(v));
       } else if (a.startsWith('-')) throw new CouldNotRun(`unknown option ${a}`);
       else if (folder === null) folder = a;
-      else throw new CouldNotRun(kind === 'context' ? 'give one context file or folder' : 'give one change folder');
+      else throw new CouldNotRun(kind === 'context' ? 'give one context folder' : 'give one change folder');
     }
     if (folder === null || (kind === 'build' && results.length === 0)) throw new CouldNotRun(usage(kind));
-    if (kind === 'context' && !existsSync(folder)) throw new CouldNotRun(`${folder}: no such context file or folder`);
+    if (kind === 'context' && !existsSync(folder)) throw new CouldNotRun(`${folder}: no such context folder`);
     if (kind !== 'context' && (!existsSync(folder) || !statSync(folder).isDirectory())) throw new CouldNotRun(`${folder}: no such change folder`);
     const r =
       kind === 'context' ? checkContext(folder)

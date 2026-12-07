@@ -117,7 +117,7 @@ pub fn spec(root: &Path, request: &HoshinRunRequest) -> Result<RunSpec, RunSpecE
             (
                 format!("{HOSHIN}/{system}/context"),
                 format!(
-                    "Use the hoshin context skill (/hoshin:context) for system {system}: build or refresh the context file of this repository under {INTENT_DIR}/{system}/context/."
+                    "Use the hoshin context skill (/hoshin:context) for system {system}: build or refresh the context folder of this repository under {INTENT_DIR}/{system}/context/."
                 ),
                 Place::default(),
             )
