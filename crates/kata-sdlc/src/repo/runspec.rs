@@ -2,12 +2,12 @@
 //! change offers. Every run works in the repository's root with the hoshin plugin required, is never bare, and
 //! runs under `mode = "auto"` with Kata's `ask_user` for every question the skill asks the engineer.
 //!
-//! The build plans in Claude's own plan mode: `ExitPlanMode` is an `ask` rule, so the plan reaches the operator as
-//! a `permission.requested` whose input holds it, and a denial's message comes back to Claude as feedback. The
-//! build may not edit the change's intent or spec, and its push and pull request each pause on the operator.
+//! The plan skill writes `plan.md`, which the engineer accepts like the intent and the spec; the build builds from
+//! the accepted plan, a subagent per task. A plan run may not edit the change's intent or spec, a build may not edit
+//! its plan either, and a build's push and pull request each pause on the operator.
 
 use super::stage::{HoshinAction, HoshinNote};
-use super::view::{self, OpenError, INTENT_FILE, SPEC_FILE};
+use super::view::{self, OpenError, INTENT_FILE, PLAN_FILE, SPEC_FILE};
 use super::{is_folder_name, INTENT_DIR};
 use crate::permissions::{rule_path, slashes};
 use kata_core::spec::{
@@ -80,6 +80,9 @@ fn word(action: HoshinAction) -> &'static str {
         HoshinAction::WriteSpec | HoshinAction::ReviseSpec => "spec",
         HoshinAction::AcceptSpec => "accept-spec",
         HoshinAction::RejectSpec => "reject-spec",
+        HoshinAction::WritePlan | HoshinAction::RevisePlan => "plan",
+        HoshinAction::AcceptPlan => "accept-plan",
+        HoshinAction::RejectPlan => "reject-plan",
         HoshinAction::Build => "build",
         HoshinAction::Review => "review",
         HoshinAction::Done => "done",
@@ -93,10 +96,13 @@ fn with_note(mut task: String, heading: &str, note: Option<&str>) -> String {
     task
 }
 
-/// What a run's rules depend on: the change folder of a build, and whether the run may push and open a pull request.
+/// What a run's rules depend on: the change folder and the documents in it the run may not edit, whether the run
+/// builds, and whether it may push and open a pull request.
 #[derive(Default)]
 struct Place {
-    build: Option<std::path::PathBuf>,
+    folder: Option<std::path::PathBuf>,
+    guarded: &'static [&'static str],
+    build: bool,
     publishes: bool,
 }
 
@@ -170,11 +176,20 @@ pub fn spec(root: &Path, request: &HoshinRunRequest) -> Result<RunSpec, RunSpecE
                     "The engineer's feedback on it:",
                     note,
                 ),
+                HoshinAction::WritePlan => with_note(
+                    format!("Use the hoshin plan skill (/hoshin:plan) to write the plan of change {change} in system {system}, {folder}/{PLAN_FILE}, from its accepted spec."),
+                    "Instructions from the engineer:",
+                    note,
+                ),
+                HoshinAction::RevisePlan => with_note(
+                    format!("Use the hoshin plan skill (/hoshin:plan) to revise the plan of change {change} in system {system}, {folder}/{PLAN_FILE}."),
+                    "The engineer's feedback on it:",
+                    note,
+                ),
                 HoshinAction::Build => with_note(
                     format!(
-                        "Use the hoshin build-to-spec skill (/hoshin:build-to-spec) to build change {change} in system {system} from {folder}/{SPEC_FILE}. \
-                         Plan in plan mode: call EnterPlanMode first, and when the plan is ready call ExitPlanMode with it; the engineer approves it there, \
-                         or sends feedback for you to revise it. If the build log already has tasks, continue from where they stand."
+                        "Use the hoshin build skill (/hoshin:build) to build change {change} in system {system} from its accepted plan, {folder}/{PLAN_FILE}. \
+                         If the build log already has tasks, continue from where they stand."
                     ),
                     "Instructions from the engineer for this run:",
                     note,
@@ -196,12 +211,18 @@ pub fn spec(root: &Path, request: &HoshinRunRequest) -> Result<RunSpec, RunSpecE
                 ),
                 _ => unreachable!("is_run() admits only these"),
             };
-            let build = (action == HoshinAction::Build).then(|| root.join(folder));
+            let guarded: &'static [&'static str] = match action {
+                HoshinAction::WritePlan | HoshinAction::RevisePlan => &[INTENT_FILE, SPEC_FILE],
+                HoshinAction::Build => &[INTENT_FILE, SPEC_FILE, PLAN_FILE],
+                _ => &[],
+            };
             (
                 format!("{}{}", run_prefix(system, change), word(action)),
                 task,
                 Place {
-                    build,
+                    folder: Some(root.join(folder)),
+                    guarded,
+                    build: action == HoshinAction::Build,
                     publishes: matches!(action, HoshinAction::Build | HoshinAction::Done),
                 },
             )
@@ -216,9 +237,8 @@ pub fn spec(root: &Path, request: &HoshinRunRequest) -> Result<RunSpec, RunSpecE
         unmatched: UnmatchedPolicy::Ask,
     };
     let build = place.build;
-    if let Some(folder) = &build {
-        permissions.ask.push("ExitPlanMode".into());
-        for file in [INTENT_FILE, SPEC_FILE] {
+    if let Some(folder) = &place.folder {
+        for file in place.guarded {
             permissions
                 .deny
                 .push(format!("Edit({})", rule_path(&folder.join(file))));
@@ -238,7 +258,7 @@ pub fn spec(root: &Path, request: &HoshinRunRequest) -> Result<RunSpec, RunSpecE
         plugins: BTreeMap::from([(HOSHIN.to_string(), PluginConfig::default())]),
         given: Some(Given {
             required_plugins: vec![HOSHIN.to_string()],
-            build: build.is_some(),
+            build,
             ..Given::default()
         }),
         auth: Auth {
@@ -250,7 +270,7 @@ pub fn spec(root: &Path, request: &HoshinRunRequest) -> Result<RunSpec, RunSpecE
             answer_timeout_secs: Some(ANSWER_TIMEOUT_SECS),
         },
         leash: Leash {
-            timeout_secs: Some(if build.is_some() {
+            timeout_secs: Some(if build {
                 BUILD_TIMEOUT_SECS
             } else {
                 RUN_TIMEOUT_SECS
@@ -277,7 +297,7 @@ mod tests {
     }
 
     #[test]
-    fn a_build_plans_for_approval_and_cannot_rewrite_its_spec() {
+    fn a_build_builds_from_the_plan_and_cannot_rewrite_its_documents() {
         let dir = tempfile::tempdir().unwrap();
         let root = fixture(dir.path());
         let spec = spec(
@@ -287,24 +307,26 @@ mod tests {
         .unwrap();
         assert_eq!(spec.name, "hoshin/demo/greet-by-name/build");
         assert_eq!(spec.workdir, slashes(&root));
-        assert!(spec.task.contains("/hoshin:build-to-spec"));
-        assert!(spec.task.contains("EnterPlanMode"));
+        assert!(spec.task.contains("/hoshin:build"));
+        assert!(spec.task.contains("intent/demo/greet-by-name/plan.md"));
+        assert!(!spec.task.contains("PlanMode"));
         assert!(spec
             .task
             .ends_with("Instructions from the engineer for this run:\nKeep it small."));
         assert_eq!(spec.permissions.mode, PermissionMode::Auto);
         assert_eq!(
             spec.permissions.ask,
-            ["ExitPlanMode", "Bash(git push:*)", "Bash(gh pr create:*)"]
+            ["Bash(git push:*)", "Bash(gh pr create:*)"]
         );
         assert!(spec.permissions.allow.is_empty());
-        assert_eq!(spec.permissions.deny.len(), 2);
+        assert_eq!(spec.permissions.deny.len(), 3);
         assert!(spec
             .permissions
             .deny
             .iter()
             .all(|r| r.starts_with("Edit(//")));
         assert!(spec.permissions.deny[1].ends_with("/intent/demo/greet-by-name/spec.md)"));
+        assert!(spec.permissions.deny[2].ends_with("/intent/demo/greet-by-name/plan.md)"));
         let given = spec.given.as_ref().unwrap();
         assert_eq!(given.required_plugins, ["hoshin"]);
         assert!(given.build);
@@ -378,6 +400,62 @@ mod tests {
         assert!(spec.permissions.ask.is_empty() && spec.permissions.deny.is_empty());
         assert!(!spec.given.unwrap().build);
         assert_eq!(spec.leash.timeout_secs, Some(RUN_TIMEOUT_SECS));
+    }
+
+    #[test]
+    fn a_plan_run_writes_the_plan_and_cannot_rewrite_the_intent_or_the_spec() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = fixture(dir.path());
+        let folder = root.join("intent/demo/greet-by-name");
+        std::fs::remove_file(folder.join("plan.md")).unwrap();
+        let spec = spec(
+            &root,
+            &change(
+                "greet-by-name",
+                HoshinAction::WritePlan,
+                Some("Keep tasks small."),
+            ),
+        )
+        .unwrap();
+        assert_eq!(spec.name, "hoshin/demo/greet-by-name/plan");
+        assert!(spec.task.contains("/hoshin:plan"));
+        assert!(spec
+            .task
+            .contains("intent/demo/greet-by-name/plan.md, from its accepted spec"));
+        assert!(spec
+            .task
+            .ends_with("Instructions from the engineer:\nKeep tasks small."));
+        assert!(spec.permissions.ask.is_empty());
+        assert_eq!(spec.permissions.deny.len(), 2);
+        assert!(spec.permissions.deny[1].ends_with("/intent/demo/greet-by-name/spec.md)"));
+        assert!(!spec.given.as_ref().unwrap().build);
+        assert_eq!(spec.leash.timeout_secs, Some(RUN_TIMEOUT_SECS));
+
+        std::fs::write(folder.join("plan.md"), crate::repo::docs::tests::PLAN).unwrap();
+        assert!(matches!(
+            super::spec(
+                &root,
+                &change("greet-by-name", HoshinAction::RevisePlan, None)
+            ),
+            Err(RunSpecError::NoteRequired { .. })
+        ));
+        let revise = super::spec(
+            &root,
+            &change("greet-by-name", HoshinAction::RevisePlan, Some("Split T1.")),
+        )
+        .unwrap();
+        assert_eq!(revise.name, "hoshin/demo/greet-by-name/plan");
+        assert!(revise.task.contains("to revise the plan"));
+        assert!(revise
+            .task
+            .ends_with("The engineer's feedback on it:\nSplit T1."));
+        assert!(matches!(
+            super::spec(
+                &root,
+                &change("greet-by-name", HoshinAction::AcceptPlan, None)
+            ),
+            Err(RunSpecError::NotARun { .. })
+        ));
     }
 
     #[test]

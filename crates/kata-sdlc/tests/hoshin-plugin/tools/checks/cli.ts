@@ -1,9 +1,10 @@
 // The checks' command line. Each skill has its own entry in tools/ (check-context.ts, check-intent.ts, check-spec.ts,
-// check-build.ts, check-review.ts), which Node 22.18 or later, or Bun, runs as it is:
+// check-plan.ts, check-build.ts, check-review.ts), which Node 22.18 or later, or Bun, runs as it is:
 //
 //   check-context.ts <context file or folder> [--json]                         a system's context files
 //   check-intent.ts  <change folder> [--json]                                  the intent
 //   check-spec.ts    <change folder> [--json]                                  the intent and the spec
+//   check-plan.ts    <change folder> [--json]                                  and the plan
 //   check-build.ts   <change folder> --results <file or folder>... [--json]   and the tests that ran
 //   check-review.ts  <change folder> [--json]                                  the review
 //   check-<kind>.ts --hook                 (a Claude Code Stop hook: reads the hook's JSON on stdin)
@@ -21,7 +22,7 @@ import { resultsFiles } from './results.ts';
 /** Where the build writes test results for the Stop hook to read, from the repository root. */
 export const RESULTS_DIR = '.hoshin/results';
 
-export type Kind = 'context' | 'intent' | 'spec' | 'build' | 'review';
+export type Kind = 'context' | 'intent' | 'spec' | 'plan' | 'build' | 'review';
 
 const usage = (kind: Kind): string => `usage: check-${kind}.ts ${kind === 'context' ? '<context file or folder>' : '<change folder>'}${kind === 'build' ? ' --results <file or folder>...' : ''} [--json] | check-${kind}.ts --hook`;
 
@@ -78,7 +79,7 @@ export function hookProblems(kind: Kind, root: string): Problem[] {
     const results = join(root, RESULTS_DIR);
     const files = existsSync(results) ? resultsFiles(results) : [];
     if (files.length === 0) {
-      problems.push({ file: RESULTS_DIR, line: 0, message: `no test results: run the tests with a TRX or JUnit logger writing to ${RESULTS_DIR}` });
+      problems.push({ file: RESULTS_DIR, line: 0, message: `no test results: run the tests with a CTRF reporter writing to ${RESULTS_DIR}` });
       continue;
     }
     const newestResult = Math.max(...files.map((f) => statSync(f).mtimeMs));
@@ -93,7 +94,7 @@ export function hookProblems(kind: Kind, root: string): Problem[] {
 }
 
 function runHook(kind: Kind, io: Io): number {
-  let input: { cwd?: string; stop_hook_active?: boolean } = {};
+  let input: { cwd?: string; stop_hook_active?: boolean; agent_id?: unknown; hook_event_name?: unknown } = {};
   try {
     input = JSON.parse(io.stdin() || '{}');
   } catch {
@@ -101,6 +102,9 @@ function runHook(kind: Kind, io: Io): number {
   }
   // A Stop hook that blocks again while Claude is already answering one would loop; CI still holds the line.
   if (input.stop_hook_active === true) return EXIT.PASS;
+  // A subagent the skill dispatched, such as the build's implementer, stops after its own part; the check waits for
+  // the session that runs the skill.
+  if (input.agent_id !== undefined || input.hook_event_name === 'SubagentStop') return EXIT.PASS;
   const root = git(input.cwd ?? process.cwd(), ['rev-parse', '--show-toplevel']);
   if (root === null) return EXIT.PASS;
   let problems: Problem[];
@@ -144,7 +148,7 @@ export function main(kind: Kind, argv: readonly string[], io: Io): number {
     const r =
       kind === 'context' ? checkContext(folder)
       : kind === 'review' ? checkReview(folder)
-      : checkChange(folder, kind === 'build' ? { results } : { only: kind === 'intent' ? 'intent' : 'documents' });
+      : checkChange(folder, kind === 'build' ? { results } : { only: kind === 'intent' ? 'intent' : kind === 'plan' ? 'plan' : 'documents' });
     if (json) {
       io.out(JSON.stringify(r));
     } else {

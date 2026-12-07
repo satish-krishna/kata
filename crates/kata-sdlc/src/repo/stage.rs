@@ -1,7 +1,7 @@
 //! Where a change stands and what can be done with it next, decided from its files alone.
 //!
-//! The stage follows the documents in order: the intent's status, then the spec's, then the build log, then the
-//! review. Facts only a host has (a run of the change is live) are applied by [`HoshinAction::offered`]'s caller.
+//! The stage follows the documents in order: the intent's status, then the spec's, then the plan's, then the build
+//! log, then the review. Facts only a host has (a run of the change is live) are applied by [`HoshinAction::offered`]'s caller.
 
 use super::build_log::HoshinBuildLog;
 use super::docs::HoshinDocStatus;
@@ -23,7 +23,12 @@ pub enum HoshinStage {
     /// The spec is a draft, or its status cannot be read.
     SpecDraft,
     SpecRejected,
-    /// The spec is accepted and the build has not logged a task.
+    /// The spec is accepted and there is no plan yet.
+    ReadyToPlan,
+    /// The plan is a draft, or its status cannot be read.
+    PlanDraft,
+    PlanRejected,
+    /// The plan is accepted and the build has not logged a task.
     ReadyToBuild,
     /// A task is planned, in progress, red or green.
     Building,
@@ -51,7 +56,13 @@ pub enum HoshinAction {
     RejectSpec,
     /// Run the spec skill again with the engineer's note.
     ReviseSpec,
-    /// Run the build-to-spec skill: start, continue or address review findings.
+    /// Run the plan skill.
+    WritePlan,
+    AcceptPlan,
+    RejectPlan,
+    /// Run the plan skill again with the engineer's note.
+    RevisePlan,
+    /// Run the build skill: start, continue or address review findings.
     Build,
     /// Run the review skill.
     Review,
@@ -64,6 +75,8 @@ pub struct Facts<'a> {
     pub intent: HoshinDocStatus,
     /// `None` when there is no `spec.md`.
     pub spec: Option<HoshinDocStatus>,
+    /// `None` when there is no `plan.md`.
+    pub plan: Option<HoshinDocStatus>,
     pub log: &'a HoshinBuildLog,
     pub review: Option<&'a HoshinReview>,
 }
@@ -80,6 +93,14 @@ impl HoshinStage {
             Some(HoshinDocStatus::Rejected) => return HoshinStage::SpecRejected,
             Some(HoshinDocStatus::Draft | HoshinDocStatus::Unknown) => {
                 return HoshinStage::SpecDraft
+            }
+            Some(HoshinDocStatus::Accepted) => {}
+        }
+        match facts.plan {
+            None => return HoshinStage::ReadyToPlan,
+            Some(HoshinDocStatus::Rejected) => return HoshinStage::PlanRejected,
+            Some(HoshinDocStatus::Draft | HoshinDocStatus::Unknown) => {
+                return HoshinStage::PlanDraft
             }
             Some(HoshinDocStatus::Accepted) => {}
         }
@@ -103,6 +124,9 @@ impl HoshinStage {
             HoshinStage::ReadyForSpec => vec![WriteSpec, ReviseIntent],
             HoshinStage::SpecDraft => vec![AcceptSpec, ReviseSpec, RejectSpec],
             HoshinStage::SpecRejected => vec![ReviseSpec],
+            HoshinStage::ReadyToPlan => vec![WritePlan, ReviseSpec],
+            HoshinStage::PlanDraft => vec![AcceptPlan, RevisePlan, RejectPlan],
+            HoshinStage::PlanRejected => vec![RevisePlan],
             HoshinStage::ReadyToBuild | HoshinStage::Building => vec![Build],
             HoshinStage::Built => vec![Review, Build],
             HoshinStage::Reviewed => vec![Build, Review, Done],
@@ -129,6 +153,8 @@ impl HoshinAction {
                 | HoshinAction::RejectIntent
                 | HoshinAction::AcceptSpec
                 | HoshinAction::RejectSpec
+                | HoshinAction::AcceptPlan
+                | HoshinAction::RejectPlan
         )
     }
 }
@@ -163,8 +189,11 @@ impl HoshinAction {
     /// Whether the action takes the engineer's note.
     pub fn note(self) -> HoshinNote {
         match self {
-            HoshinAction::ReviseIntent | HoshinAction::ReviseSpec => HoshinNote::Required,
+            HoshinAction::ReviseIntent | HoshinAction::ReviseSpec | HoshinAction::RevisePlan => {
+                HoshinNote::Required
+            }
             HoshinAction::WriteSpec
+            | HoshinAction::WritePlan
             | HoshinAction::Build
             | HoshinAction::Review
             | HoshinAction::Done => HoshinNote::Optional,
@@ -195,11 +224,22 @@ mod tests {
         log: &str,
         review: Option<&str>,
     ) -> HoshinStage {
+        planned(intent, spec, Some(HoshinDocStatus::Accepted), log, review)
+    }
+
+    fn planned(
+        intent: HoshinDocStatus,
+        spec: Option<HoshinDocStatus>,
+        plan: Option<HoshinDocStatus>,
+        log: &str,
+        review: Option<&str>,
+    ) -> HoshinStage {
         let log = HoshinBuildLog::read(log);
         let review = review.map(HoshinReview::read);
         HoshinStage::of(&Facts {
             intent,
             spec,
+            plan,
             log: &log,
             review: review.as_ref(),
         })
@@ -243,6 +283,38 @@ mod tests {
                 "{intent:?} {spec:?} {log} {review:?}"
             );
         }
+    }
+
+    #[test]
+    fn the_plan_stands_between_the_accepted_spec_and_the_build() {
+        use HoshinDocStatus::*;
+        use HoshinStage as S;
+        let rows = [
+            (Some(Draft), None, "", S::SpecDraft),
+            (Some(Accepted), None, "", S::ReadyToPlan),
+            (Some(Accepted), None, DONE, S::ReadyToPlan),
+            (Some(Accepted), Some(Draft), "", S::PlanDraft),
+            (Some(Accepted), Some(Unknown), PLANNED, S::PlanDraft),
+            (Some(Accepted), Some(Rejected), "", S::PlanRejected),
+            (Some(Accepted), Some(Accepted), "", S::ReadyToBuild),
+            (Some(Accepted), Some(Accepted), PLANNED, S::Building),
+        ];
+        for (spec, plan, log, want) in rows {
+            assert_eq!(
+                planned(Accepted, spec, plan, log, None),
+                want,
+                "{spec:?} {plan:?} {log}"
+            );
+        }
+        use HoshinAction::*;
+        assert_eq!(S::ReadyToPlan.actions(), [WritePlan, ReviseSpec]);
+        assert_eq!(S::PlanDraft.actions(), [AcceptPlan, RevisePlan, RejectPlan]);
+        assert_eq!(S::PlanRejected.actions(), [RevisePlan]);
+        assert_eq!(S::ReadyToBuild.actions(), [Build]);
+        assert_eq!(RevisePlan.note(), HoshinNote::Required);
+        assert_eq!(WritePlan.note(), HoshinNote::Optional);
+        assert!(!AcceptPlan.is_run() && !RejectPlan.is_run());
+        assert!(WritePlan.is_run() && RevisePlan.is_run());
     }
 
     #[test]

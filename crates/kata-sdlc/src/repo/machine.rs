@@ -1,4 +1,4 @@
-//! What the repository mode needs on this machine: the hoshin plugin at 2.0.0 or later, whose checks run on
+//! What the repository mode needs on this machine: the hoshin plugin at 3.0.0 or later, whose checks run on
 //! Node.js 22.18 or later, or on Bun. `git` and `gh` are the skills' business, not Kata's: the build skill starts
 //! them for the branch and the pull request, so their absence is shown but blocks nothing.
 
@@ -7,7 +7,7 @@ use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
 /// The first plugin release whose documents and checks this mode reads.
-pub const MIN_PLUGIN: &str = "2.0.0";
+pub const MIN_PLUGIN: &str = "3.0.0";
 
 /// The oldest Node.js that runs the plugin's TypeScript checks as they are.
 pub const MIN_NODE: &str = "22.18";
@@ -69,8 +69,8 @@ pub enum HoshinReadiness {
 pub struct Machine {
     /// The installed plugin's folder and its manifest's version.
     pub plugin: Option<(PathBuf, Option<String>)>,
-    /// A plugin named `hoshin` that is not hoshin 2.x (it has no `build-to-spec` skill), with its version, when
-    /// no 2.x one was found: it names what the engineer has instead.
+    /// A plugin named `hoshin` that is not hoshin 2.x or later (see [`plugin_in`]), with its version, when no such
+    /// one was found: it names what the engineer has instead.
     pub other: Option<(PathBuf, Option<String>)>,
     /// What `node --version` printed, when `node` ran.
     pub node: Option<String>,
@@ -121,21 +121,24 @@ fn catalog_for(workdir: Option<&Path>) -> Vec<kata_core::catalog::CatalogEntry> 
     kata_core::catalog::discover(&kata_core::catalog::roots_for_workdir(workdir.as_deref()))
 }
 
-/// The hoshin 2.x plugin a run in `workdir` would be given: the catalog's plugin named `hoshin` that provides the
-/// `build-to-spec` skill, from the project scope of `workdir` or the user scope. A 1.x install provides no such
-/// skill and is not found.
+/// The hoshin 2.x or later plugin a run in `workdir` would be given: the catalog's plugin named `hoshin` that
+/// provides the `build-to-spec` skill (2.x) or the `plan` and `build` skills without 1.x's `setup` (3.x), from the
+/// project scope of `workdir` or the user scope. A 1.x install is not found. Whether the version found is recent
+/// enough is [`readiness`]'s to say.
 pub fn find_plugin(workdir: Option<&Path>) -> Option<PathBuf> {
     plugin_in(&catalog_for(workdir))
 }
 
-/// The hoshin 2.x plugin among catalog entries; see [`find_plugin`].
+/// The hoshin 2.x or later plugin among catalog entries; see [`find_plugin`].
 pub fn plugin_in(found: &[kata_core::catalog::CatalogEntry]) -> Option<PathBuf> {
     found
         .iter()
         .find(|e| {
+            let has = |skill: &str| e.provides.iter().any(|p| p == skill);
             e.kind == kata_core::catalog::EntryKind::Plugin
                 && e.name == "hoshin"
-                && e.provides.iter().any(|p| p == "skill:build-to-spec")
+                && (has("skill:build-to-spec")
+                    || (has("skill:plan") && has("skill:build") && !has("skill:setup")))
         })
         .map(|e| e.path.clone())
 }
@@ -182,7 +185,7 @@ pub fn readiness(machine: &Machine) -> HoshinReadiness {
     let Some((dir, version)) = &machine.plugin else {
         let message = match &machine.other {
             Some((dir, version)) => format!(
-                "The hoshin plugin found ({} at {}) is not hoshin {MIN_PLUGIN} or later: it has no build-to-spec skill. Install or enable hoshin {MIN_PLUGIN} with /plugin install hoshin@hoshin.",
+                "The hoshin plugin found ({} at {}) is not hoshin {MIN_PLUGIN} or later. Install or enable hoshin {MIN_PLUGIN} with /plugin install hoshin@hoshin.",
                 version.as_deref().unwrap_or("an unknown version"),
                 dir.display()
             ),
@@ -277,7 +280,7 @@ mod tests {
 
     #[test]
     fn readiness_rows() {
-        let ready = readiness(&machine(Some("2.0.0"), Some("v22.18.0"), false));
+        let ready = readiness(&machine(Some("3.0.0"), Some("v22.18.0"), false));
         assert!(matches!(
             ready,
             HoshinReadiness::Ready {
@@ -287,7 +290,7 @@ mod tests {
                 ..
             }
         ));
-        let bun = readiness(&machine(Some("2.3.0"), Some("v20.0.0"), true));
+        let bun = readiness(&machine(Some("3.1.0"), Some("v20.0.0"), true));
         assert!(matches!(
             bun,
             HoshinReadiness::Ready {
@@ -301,14 +304,18 @@ mod tests {
                 HoshinBlock::PluginTooOld,
             ),
             (
+                machine(Some("2.0.1"), Some("v22.18.0"), false),
+                HoshinBlock::PluginTooOld,
+            ),
+            (
                 machine(None, Some("v22.18.0"), false),
                 HoshinBlock::PluginTooOld,
             ),
             (
-                machine(Some("2.0.0"), Some("v20.0.0"), false),
+                machine(Some("3.0.0"), Some("v20.0.0"), false),
                 HoshinBlock::NoRuntime,
             ),
-            (machine(Some("2.0.0"), None, false), HoshinBlock::NoRuntime),
+            (machine(Some("3.0.0"), None, false), HoshinBlock::NoRuntime),
         ];
         for (m, want) in rows {
             assert!(
@@ -345,7 +352,7 @@ mod tests {
     }
 
     #[test]
-    fn only_a_hoshin_that_builds_to_spec_is_found() {
+    fn only_a_hoshin_2_or_later_is_found() {
         use kata_core::catalog::{CatalogEntry, EntryKind};
         let entry = |name: &str, provides: &[&str], path: &str| CatalogEntry {
             kind: EntryKind::Plugin,
@@ -357,12 +364,25 @@ mod tests {
             mcp_servers: Vec::new(),
         };
         let found = [
-            entry("hoshin", &["skill:build", "skill:plan"], "/old"),
+            entry(
+                "hoshin",
+                &["skill:build", "skill:plan", "skill:setup"],
+                "/old",
+            ),
             entry("other", &["skill:build-to-spec"], "/other"),
-            entry("hoshin", &["skill:intent", "skill:build-to-spec"], "/new"),
+            entry("hoshin", &["skill:intent", "skill:build-to-spec"], "/two"),
         ];
-        assert_eq!(plugin_in(&found), Some(PathBuf::from("/new")));
+        assert_eq!(plugin_in(&found), Some(PathBuf::from("/two")));
         assert_eq!(plugin_in(&found[..2]), None);
+        let three = [
+            found[0].clone(),
+            entry(
+                "hoshin",
+                &["skill:intent", "skill:plan", "skill:build"],
+                "/three",
+            ),
+        ];
+        assert_eq!(plugin_in(&three), Some(PathBuf::from("/three")));
     }
 
     #[test]

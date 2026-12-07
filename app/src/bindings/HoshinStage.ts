@@ -3,4 +3,4 @@
 /**
  * Where a change stands.
  */
-export type HoshinStage = "intentDraft" | "intentRejected" | "readyForSpec" | "specDraft" | "specRejected" | "readyToBuild" | "building" | "built" | "reviewed";
+export type HoshinStage = "intentDraft" | "intentRejected" | "readyForSpec" | "specDraft" | "specRejected" | "readyToPlan" | "planDraft" | "planRejected" | "readyToBuild" | "building" | "built" | "reviewed";

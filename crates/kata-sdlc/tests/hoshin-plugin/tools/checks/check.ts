@@ -1,5 +1,5 @@
-// Checks one change folder: the shape of intent.md and spec.md, the spec's tracing to the intent, and,
-// given test results, the link from every scenario to a test that passed. A build log, build-log.jsonl, is held to its
+// Checks one change folder: the shape of intent.md, spec.md and plan.md, the spec's tracing to the intent, the plan's
+// tasks to the spec's scenarios, and, given test results, the link from every scenario to a test that passed. A build log, build-log.jsonl, is held to its
 // shape whenever it is there, and at the end of a build to every task finished and every scenario in a task. The spec
 // is read by documents/spec.ts.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -11,12 +11,16 @@ import { readSpec } from '../documents/spec.ts';
 import { finishedProblems, readBuildLog } from './build-log.ts';
 import { readContext } from './context.ts';
 import { fieldText, placeholderProblems, readIntent, statusProblem } from './intent.ts';
+import { readPlan } from './plan.ts';
 import { readResults } from './results.ts';
 import { readReview } from './review.ts';
 import { traceProblems } from './trace.ts';
 
-/** `intent` reads the intent alone; `documents`, the default, the intent and the spec; `results` adds the tests that ran. */
-export type CheckOptions = { only?: 'intent' | 'documents'; results?: readonly string[] };
+/**
+ * `intent` reads the intent alone; `documents`, the default, the intent, the spec and the plan when it is there; `plan`
+ * also requires the plan and an accepted spec; `results` adds the tests that ran and requires an accepted plan.
+ */
+export type CheckOptions = { only?: 'intent' | 'documents' | 'plan'; results?: readonly string[] };
 export type CheckResult = { change: string; problems: Problem[]; read: string[]; scenarios: number; resultsFiles: string[]; tests: number };
 
 const DECISION_SOURCE = /^D\d+$/;
@@ -44,7 +48,15 @@ export function checkChange(dir: string, options: CheckOptions = {}): CheckResul
   }
   const logFile = join(dir, 'build-log.jsonl');
   const hasLog = existsSync(logFile);
+  const planFile = join(dir, 'plan.md');
+  const hasPlan = existsSync(planFile);
   if (!existsSync(specFile)) {
+    if (hasPlan) {
+      problems.push(...readPlan(readFileSync(planFile, 'utf8'), planFile, change, null).problems);
+      problems.push({ file: planFile, line: 0, message: 'plan.md is there, but the change has no spec.md to plan from' });
+      read.push('plan.md');
+    }
+    if (options.only === 'plan' && !hasPlan) problems.push({ file: planFile, line: 0, message: 'the change has no plan.md' });
     if (hasLog) {
       problems.push(...readBuildLog(readFileSync(logFile, 'utf8'), logFile, null).problems);
       read.push('build-log.jsonl');
@@ -79,10 +91,24 @@ export function checkChange(dir: string, options: CheckOptions = {}): CheckResul
     problems.push(...log.problems);
     read.push('build-log.jsonl');
   }
+  const plan = hasPlan ? readPlan(readFileSync(planFile, 'utf8'), planFile, change, ids) : null;
+  if (plan !== null) {
+    problems.push(...plan.problems);
+    read.push('plan.md');
+  }
+  if (options.only === 'plan') {
+    if (plan === null) problems.push({ file: planFile, line: 0, message: 'the change has no plan.md' });
+    if (status !== 'accepted') problems.push({ file: specFile, line: 1, message: `the spec is ${status ?? 'without a status'}: plan from an accepted spec` });
+  }
   if (options.results === undefined) return { change, problems, read, scenarios, resultsFiles: [], tests: 0 };
   if (status !== 'accepted') problems.push({ file: specFile, line: 1, message: `the spec is ${status ?? 'without a status'}: build from an accepted spec` });
+  if (plan === null) problems.push({ file: planFile, line: 0, message: 'the change has no plan.md: build from an accepted plan' });
+  else if (plan.status !== 'accepted') problems.push({ file: planFile, line: 1, message: `the plan is ${plan.status ?? 'without a status'}: build from an accepted plan` });
+  if (plan !== null && log !== null) {
+    for (const t of plan.tasks) if (!log.tasks.has(t.task)) problems.push({ file: planFile, line: t.line, message: `${t.task} of plan.md is not in build-log.jsonl` });
+  }
   const { runs, files } = readResults(options.results);
-  if (files.length === 0) problems.push({ file: options.results.join(', '), line: 0, message: 'no TRX or JUnit results file found' });
+  if (files.length === 0) problems.push({ file: options.results.join(', '), line: 0, message: 'no CTRF results file found' });
   problems.push(...traceProblems(change, specFile, requirements, runs));
   if (log === null) problems.push({ file: logFile, line: 0, message: 'the build logged no tasks: append each task\'s status to build-log.jsonl' });
   else problems.push(...finishedProblems(log, logFile, ids));

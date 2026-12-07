@@ -19,7 +19,7 @@ export type Loaded<T> =
   | { readonly kind: 'error'; readonly message: string };
 
 /** The change page's tabs, one per document, plus the checks. */
-export type ChangeTab = 'intent' | 'spec' | 'build' | 'review' | 'checks';
+export type ChangeTab = 'intent' | 'spec' | 'plan' | 'build' | 'review' | 'checks';
 
 const NONE = { kind: 'none' } as const;
 const LOADING = { kind: 'loading' } as const;
@@ -120,6 +120,10 @@ export class KataChangesScreenViewModel {
         case 'specDraft':
         case 'specRejected':
           return 'spec';
+        case 'readyToPlan':
+        case 'planDraft':
+        case 'planRejected':
+          return 'plan';
         case 'readyToBuild':
         case 'building':
         case 'built':

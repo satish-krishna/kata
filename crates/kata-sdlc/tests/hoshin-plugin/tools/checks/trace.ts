@@ -1,6 +1,6 @@
 // The link between a spec and the tests that ran: every scenario is proved by at least one test that passed, and
 // every test that names a scenario names one the spec has. A test names a scenario by carrying `<change>/<scenario ID>`
-// in its name, which every results format keeps.
+// in its name, which CTRF keeps.
 import type { ParsedRequirement, Problem } from '../common/types.ts';
 import type { TestRun } from './results.ts';
 
