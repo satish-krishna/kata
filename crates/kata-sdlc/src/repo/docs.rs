@@ -1,4 +1,5 @@
-//! The intent and the spec of a change: their front matter, and the spec's rules and scenarios.
+//! The intent, the spec and the plan of a change: their front matter, the spec's rules and scenarios, and the
+//! plan's tasks.
 //!
 //! The plugin's own reader (`tools/documents/`) is the judge of whether a document is well formed; its checks
 //! say so. These readers are lenient on purpose: they take what the screens need and never refuse a document,
@@ -7,7 +8,7 @@
 use crate::frontmatter;
 use serde::Serialize;
 
-/// The `status` field of an intent's or a spec's front matter.
+/// The `status` field of an intent's, a spec's or a plan's front matter.
 #[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -118,6 +119,92 @@ impl HoshinSpec {
             .iter()
             .flat_map(|r| r.scenarios.iter().map(|s| s.id.clone()))
             .collect()
+    }
+}
+
+/// One task of a plan (`T1`), with the scenarios its `Scenarios:` line lists.
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export, export_to = "../../../app/src/bindings/"))]
+pub struct HoshinPlanTask {
+    pub id: String,
+    pub title: String,
+    pub scenarios: Vec<String>,
+}
+
+/// A plan's front matter and its tasks, `## T<n>: <title>` in order.
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export, export_to = "../../../app/src/bindings/"))]
+pub struct HoshinPlan {
+    pub title: Option<String>,
+    pub status: HoshinDocStatus,
+    pub tasks: Vec<HoshinPlanTask>,
+}
+
+impl HoshinPlan {
+    pub fn read(text: &str) -> HoshinPlan {
+        let mut tasks: Vec<HoshinPlanTask> = Vec::new();
+        let mut fence: Option<char> = None;
+        // Whether the lines read belong to the last task, up to the next `#` or `##` heading.
+        let mut in_task = false;
+        for line in text.lines() {
+            let t = line.trim_start();
+            if let Some(c) = t.chars().next().filter(|c| *c == '`' || *c == '~') {
+                if t.chars().take_while(|x| *x == c).count() >= 3 {
+                    fence = match fence {
+                        Some(open) if open == c => None,
+                        None => Some(c),
+                        other => other,
+                    };
+                    continue;
+                }
+            }
+            if fence.is_some() {
+                continue;
+            }
+            if let Some(rest) = t.strip_prefix("## ") {
+                if let Some((id, title)) = rest.split_once(':') {
+                    let id = id.trim();
+                    if id.len() > 1
+                        && id.starts_with('T')
+                        && id[1..].chars().all(|c| c.is_ascii_digit())
+                    {
+                        tasks.push(HoshinPlanTask {
+                            id: id.to_string(),
+                            title: title.trim().to_string(),
+                            scenarios: Vec::new(),
+                        });
+                        in_task = true;
+                        continue;
+                    }
+                }
+            }
+            if t.starts_with("## ") || t.starts_with("# ") {
+                in_task = false;
+                continue;
+            }
+            if let (true, Some(task), Some(list)) =
+                (in_task, tasks.last_mut(), t.strip_prefix("Scenarios:"))
+            {
+                if task.scenarios.is_empty() {
+                    task.scenarios = list
+                        .split(|c: char| c == ',' || c.is_whitespace())
+                        .filter(|x| !x.is_empty())
+                        .map(String::from)
+                        .collect();
+                }
+            }
+        }
+        HoshinPlan {
+            title: frontmatter::field(text, "title")
+                .filter(|v| !v.is_empty())
+                .or_else(|| heading(text, "# Plan:")),
+            status: HoshinDocStatus::of(text),
+            tasks,
+        }
     }
 }
 
@@ -265,6 +352,75 @@ Every visitor sees "Hello, world", so people who told us their name do not feel 
 
 None.
 "#;
+
+    pub const PLAN: &str = r#"---
+title: Greet visitors by name
+system: demo
+date: 2026-12-07
+status: draft
+---
+
+# Plan: Greet visitors by name
+
+## T1: Greet a plain name
+
+Scenarios: R1.1, R1.2
+
+### Tests
+
+- `a plain name [greet-by-name/R1.1]` and `spaces [greet-by-name/R1.2]`
+
+```text
+## T9: not a task, inside a fence
+Scenarios: R9.9
+```
+
+### Steps
+
+1. Trim the name.
+
+## T2: Greet no name
+
+Scenarios: R2.1
+
+### Tests
+
+- `no name [greet-by-name/R2.1]`
+
+### Steps
+
+1. Fall back.
+
+## Engineering decisions
+
+Scenarios: R7.7 is prose here, not a task's line.
+"#;
+
+    #[test]
+    fn a_plan_reads_its_tasks_and_their_scenarios_outside_fences() {
+        let plan = HoshinPlan::read(PLAN);
+        assert_eq!(plan.title.as_deref(), Some("Greet visitors by name"));
+        assert_eq!(plan.status, HoshinDocStatus::Draft);
+        let tasks: Vec<_> = plan
+            .tasks
+            .iter()
+            .map(|t| (t.id.as_str(), t.title.as_str(), t.scenarios.join(",")))
+            .collect();
+        assert_eq!(
+            tasks,
+            [
+                ("T1", "Greet a plain name", "R1.1,R1.2".to_string()),
+                ("T2", "Greet no name", "R2.1".to_string())
+            ]
+        );
+        let bare = HoshinPlan::read(
+            "# Plan: Short\n\n## T1:\n### Tests\nScenarios: R1.1\n## Notes\nScenarios: R2.1\n",
+        );
+        assert_eq!(bare.title.as_deref(), Some("Short"));
+        assert_eq!(bare.status, HoshinDocStatus::Unknown);
+        assert_eq!(bare.tasks[0].scenarios, ["R1.1"]);
+        assert!(HoshinPlan::read("no plan here").tasks.is_empty());
+    }
 
     pub const SPEC: &str = r#"---
 layout: 2

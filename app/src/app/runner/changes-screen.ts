@@ -13,8 +13,8 @@ import { Segmented } from '../ui/segmented';
 import { KataChangesScreenViewModel, type ChangeTab } from './changes-screen.view-model';
 
 /**
- * Kata's change screens for hoshin 2.x: open a repository, pick a change, read its intent, spec, build log and
- * review, do what it offers (accept, reject, or run a hoshin skill), and watch the run beside it, with plan approval,
+ * Kata's change screens for hoshin 3.x: open a repository, pick a change, read its intent, spec, plan, build log and
+ * review, do what it offers (accept, reject, or run a hoshin skill), and watch the run beside it, with permission checks,
  * questions and messages. Mount it under `provideKataChanges(...)`.
  */
 @Component({
@@ -36,6 +36,7 @@ export class KataChangesScreen {
   protected readonly tabs: { value: ChangeTab; label: string }[] = [
     { value: 'intent', label: 'Intent' },
     { value: 'spec', label: 'Spec' },
+    { value: 'plan', label: 'Plan' },
     { value: 'build', label: 'Build' },
     { value: 'review', label: 'Review' },
     { value: 'checks', label: 'Checks' },

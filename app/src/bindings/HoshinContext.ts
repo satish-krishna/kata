@@ -2,14 +2,14 @@
 import type { HoshinFreshness } from "./HoshinFreshness";
 
 /**
- * One context file.
+ * One repository's context.
  */
 export type HoshinContext = { 
 /**
- * The file's name without `.md`.
+ * The repository: the context folder's name, or the file's name without `.md`.
  */
 repository: string, 
 /**
- * Its path from the repository root, with `/`.
+ * The file holding its front matter (a folder's `overview.md`), from the repository root, with `/`.
  */
 path: string, sourceCommit: string | null, date: string | null, freshness: HoshinFreshness, };

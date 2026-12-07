@@ -126,7 +126,7 @@ describe('KataChangesScreen', () => {
     expect(vi.mocked(runner.start).mock.calls[0][0].name).toBe('hoshin/shop/keep-basket/reviseIntent');
   });
 
-  it('follows the build run: offers nothing while it works, approves its plan, and reads the log again', async () => {
+  it('follows the build run: offers nothing while it works, and reads the log again', async () => {
     const { container, settle, backend, runner, events } = await renderScreen({ system: 'shop', change: 'greet-by-name' });
     expect(container.querySelectorAll('[data-task]')).toHaveLength(2);
 
@@ -136,12 +136,6 @@ describe('KataChangesScreen', () => {
     await vi.waitFor(() => expect(runner.events).toHaveBeenCalledWith('r1'));
     expect(container.querySelector('[data-action]')).toBeNull();
 
-    events.next({ type: 'permission.requested', id: 'p1', tool: 'ExitPlanMode', input_summary: JSON.stringify({ plan: '## Plan\n\n1. T3 translate' }) } as KataEvent);
-    await settle();
-    expect(container.textContent).toContain('T3 translate');
-    button(container, 'Approve plan').click();
-    await vi.waitFor(() => expect(runner.decide).toHaveBeenCalledWith('r1', 'p1', true, null));
-
     const reads = backend.show.mock.calls.length;
     events.next({ type: 'tool.result', id: 't1', is_error: false, output: 'logged T3' } as unknown as KataEvent);
     await vi.waitFor(() => expect(backend.show.mock.calls.length).toBeGreaterThan(reads), { timeout: 2000 });
@@ -149,6 +143,14 @@ describe('KataChangesScreen', () => {
     events.next({ type: 'run.completed', exit_code: 0 } as unknown as KataEvent);
     await settle();
     await vi.waitFor(() => expect(container.querySelector('[data-action="review"]')).not.toBeNull());
+  });
+
+  it('shows the accepted plan on its own tab', async () => {
+    const { container, settle } = await renderScreen({ system: 'shop', change: 'greet-by-name' });
+    button(container, 'Plan').click();
+    await settle();
+    expect(container.textContent).toContain('Header reads the visitor');
+    expect(container.textContent).not.toContain('No plan yet.');
   });
 
   it('runs the checks and lists their problems', async () => {

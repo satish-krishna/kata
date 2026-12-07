@@ -1,8 +1,8 @@
-//! Accepting and rejecting an intent or a spec: Kata edits the one `status` line of the document's front matter
+//! Accepting and rejecting an intent, a spec or a plan: Kata edits the one `status` line of the document's front matter
 //! and commits nothing. The next skill run commits the change with the rest of its work.
 
 use super::stage::HoshinAction;
-use super::view::{self, OpenError, INTENT_FILE, SPEC_FILE};
+use super::view::{self, OpenError, INTENT_FILE, PLAN_FILE, SPEC_FILE};
 use crate::frontmatter;
 use std::path::Path;
 
@@ -19,7 +19,7 @@ pub enum AcceptError {
     Write { path: String, reason: String },
 }
 
-/// Applies `action` (accept or reject the intent or the spec) to the change, when the change offers it now, and
+/// Applies `action` (accept or reject the intent, the spec or the plan) to the change, when the change offers it now, and
 /// returns the change as it reads afterwards.
 pub fn apply(
     root: &Path,
@@ -32,6 +32,8 @@ pub fn apply(
         HoshinAction::RejectIntent => (INTENT_FILE, "rejected"),
         HoshinAction::AcceptSpec => (SPEC_FILE, "accepted"),
         HoshinAction::RejectSpec => (SPEC_FILE, "rejected"),
+        HoshinAction::AcceptPlan => (PLAN_FILE, "accepted"),
+        HoshinAction::RejectPlan => (PLAN_FILE, "rejected"),
         _ => return Err(AcceptError::NotAnEdit { action }),
     };
     let before = view::change(root, system, change)?;
@@ -91,6 +93,29 @@ mod tests {
             apply(&root, "demo", "older", HoshinAction::Build),
             Err(AcceptError::NotAnEdit { .. })
         ));
+    }
+
+    #[test]
+    fn a_draft_plan_is_accepted_or_rejected_by_its_status_line() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = fixture(dir.path());
+        let plan = root.join("intent/demo/greet-by-name/plan.md");
+        let draft = std::fs::read_to_string(&plan)
+            .unwrap()
+            .replace("status: accepted", "status: draft");
+        std::fs::write(&plan, &draft).unwrap();
+        let before = view::change(&root, "demo", "greet-by-name").unwrap();
+        assert_eq!(before.row.stage, HoshinStage::PlanDraft);
+        let after = apply(&root, "demo", "greet-by-name", HoshinAction::AcceptPlan).unwrap();
+        assert_eq!(after.plan.unwrap().status, HoshinDocStatus::Accepted);
+        assert_eq!(after.row.stage, HoshinStage::Building);
+        assert_eq!(
+            std::fs::read_to_string(&plan).unwrap(),
+            draft.replace("status: draft", "status: accepted")
+        );
+        std::fs::write(&plan, &draft).unwrap();
+        let rejected = apply(&root, "demo", "greet-by-name", HoshinAction::RejectPlan).unwrap();
+        assert_eq!(rejected.row.stage, HoshinStage::PlanRejected);
     }
 
     #[test]

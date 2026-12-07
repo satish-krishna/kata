@@ -2,7 +2,7 @@
 
 use super::build_log::{HoshinBuildLog, HoshinTask, HoshinTaskStatus};
 use super::context::{self, HoshinContext};
-use super::docs::{HoshinIntent, HoshinSpec};
+use super::docs::{HoshinIntent, HoshinPlan, HoshinSpec};
 use super::review::HoshinReview;
 use super::stage::{Facts, HoshinAction, HoshinOffer, HoshinStage};
 use super::{is_folder_name, CONTEXT_DIR, INTENT_DIR};
@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 
 pub const INTENT_FILE: &str = "intent.md";
 pub const SPEC_FILE: &str = "spec.md";
+pub const PLAN_FILE: &str = "plan.md";
 pub const BUILD_LOG_FILE: &str = "build-log.jsonl";
 pub const REVIEW_FILE: &str = "review.md";
 
@@ -107,6 +108,8 @@ pub struct HoshinChangeView {
     pub intent_document: HoshinDocument,
     pub spec: Option<HoshinSpec>,
     pub spec_document: Option<HoshinDocument>,
+    pub plan: Option<HoshinPlan>,
+    pub plan_document: Option<HoshinDocument>,
     /// The build log's tasks, in the order they were first logged.
     pub tasks: Vec<HoshinTask>,
     /// The spec's scenarios no task names yet.
@@ -215,6 +218,8 @@ fn read_change(root: &Path, system: &str, change: &str) -> Option<HoshinChangeVi
     let intent = HoshinIntent::read(&intent_text);
     let spec_text = read(SPEC_FILE);
     let spec = spec_text.as_deref().map(HoshinSpec::read);
+    let plan_text = read(PLAN_FILE);
+    let plan = plan_text.as_deref().map(HoshinPlan::read);
     let log = read(BUILD_LOG_FILE)
         .map(|t| HoshinBuildLog::read(&t))
         .unwrap_or_default();
@@ -224,6 +229,7 @@ fn read_change(root: &Path, system: &str, change: &str) -> Option<HoshinChangeVi
     let stage = HoshinStage::of(&Facts {
         intent: intent.status,
         spec: spec.as_ref().map(|s| s.status),
+        plan: plan.as_ref().map(|p| p.status),
         log: &log,
         review: review.as_ref(),
     });
@@ -259,6 +265,8 @@ fn read_change(root: &Path, system: &str, change: &str) -> Option<HoshinChangeVi
         intent,
         spec_document: spec_text.map(|t| document(SPEC_FILE, t)),
         spec,
+        plan_document: plan_text.map(|t| document(PLAN_FILE, t)),
+        plan,
         tasks: log.tasks,
         unplanned,
         unread_log_lines: log.unread,
@@ -272,7 +280,7 @@ fn read_change(root: &Path, system: &str, change: &str) -> Option<HoshinChangeVi
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use crate::repo::docs::tests::{INTENT, SPEC};
+    use crate::repo::docs::tests::{INTENT, PLAN, SPEC};
     use crate::testutil;
 
     const LOG: &str = r#"{"at":"2026-12-03T10:00:00Z","task":"T1","title":"Greet by name","status":"planned","scenarios":["R1.1","R1.2"]}
@@ -280,12 +288,17 @@ pub(crate) mod tests {
 {"at":"2026-12-03T10:05:00Z","task":"T1","status":"done","scenarios":[],"commit":"3f9c2ab"}
 "#;
 
-    /// A repository with system `demo`: a context file and the changes `greet-by-name` (spec accepted, one of two
-    /// tasks done) and `older` (an intent draft from an earlier date).
+    /// A repository with system `demo`: a context file and the changes `greet-by-name` (spec and plan accepted, one
+    /// of two tasks done) and `older` (an intent draft from an earlier date).
     pub fn fixture(dir: &Path) -> PathBuf {
         let root = testutil::repo(dir, "greeter");
         testutil::write(&root, "intent/demo/greet-by-name/intent.md", INTENT);
         testutil::write(&root, "intent/demo/greet-by-name/spec.md", SPEC);
+        testutil::write(
+            &root,
+            "intent/demo/greet-by-name/plan.md",
+            &PLAN.replace("status: draft", "status: accepted"),
+        );
         testutil::write(&root, "intent/demo/greet-by-name/build-log.jsonl", LOG);
         testutil::write(
             &root,

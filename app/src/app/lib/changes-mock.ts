@@ -26,6 +26,10 @@ const OFFERS: Record<HoshinAction, HoshinOffer> = {
   acceptSpec: { action: 'acceptSpec', run: false, note: 'none' },
   rejectSpec: { action: 'rejectSpec', run: false, note: 'none' },
   reviseSpec: { action: 'reviseSpec', run: true, note: 'required' },
+  writePlan: { action: 'writePlan', run: true, note: 'optional' },
+  acceptPlan: { action: 'acceptPlan', run: false, note: 'none' },
+  rejectPlan: { action: 'rejectPlan', run: false, note: 'none' },
+  revisePlan: { action: 'revisePlan', run: true, note: 'required' },
   build: { action: 'build', run: true, note: 'optional' },
   review: { action: 'review', run: true, note: 'optional' },
   done: { action: 'done', run: true, note: 'optional' },
@@ -65,6 +69,40 @@ Rule: A signed-in visitor is greeted by name
 \`\`\`
 `;
 
+const PLAN = `---
+title: Greet visitors by name
+system: shop
+date: 2026-12-04
+status: accepted
+---
+
+# Plan: Greet visitors by name
+
+## T1: Header reads the visitor
+
+Scenarios: R1.1
+
+### Tests
+
+- \`shows the visitor's name [greet-by-name/R1.1]\`
+
+### Steps
+
+1. Read the signed-in visitor in the header.
+
+## T2: Greeting text
+
+Scenarios: R1.1
+
+### Tests
+
+- \`greets by name [greet-by-name/R1.1]\`
+
+### Steps
+
+1. Write the greeting from the visitor's name.
+`;
+
 const REVIEW = `# Review
 
 ## Round 1
@@ -97,6 +135,15 @@ function built(): HoshinChangeView {
       rules: [{ id: 'R1', title: 'A signed-in visitor is greeted by name', scenarios: [{ id: 'R1.1', title: 'Greeting on the home page' }] }],
     },
     specDocument: { path: 'intent/shop/greet-by-name/spec.md', markdown: SPEC },
+    plan: {
+      title: 'Greet visitors by name',
+      status: 'accepted',
+      tasks: [
+        { id: 'T1', title: 'Header reads the visitor', scenarios: ['R1.1'] },
+        { id: 'T2', title: 'Greeting text', scenarios: ['R1.1'] },
+      ],
+    },
+    planDocument: { path: 'intent/shop/greet-by-name/plan.md', markdown: PLAN },
     tasks: [
       { id: 'T1', title: 'Header reads the visitor', status: 'done', comment: null, scenarios: ['greet-by-name/R1.1'], commit: 'a1b2c3d', at: '2026-12-04T09:10:00Z', steps: [] },
       { id: 'T2', title: 'Greeting text', status: 'done', comment: 'kept the old text for guests', scenarios: ['greet-by-name/R1.1'], commit: 'e4f5a6b', at: '2026-12-04T09:40:00Z', steps: [] },
@@ -143,6 +190,8 @@ function draft(status: 'draft' | 'accepted' | 'rejected'): HoshinChangeView {
     intentDocument: { path: 'intent/shop/keep-basket/intent.md', markdown },
     spec: null,
     specDocument: null,
+    plan: null,
+    planDocument: null,
     tasks: [],
     unplanned: [],
     unreadLogLines: [],
@@ -169,7 +218,7 @@ export class ChangesMock {
         {
           name: 'shop',
           contexts: [
-            { repository: 'shop', path: 'intent/shop/context/shop.md', sourceCommit: 'a1b2c3d', date: '2026-12-01', freshness: { kind: 'stale', commits: 4 } },
+            { repository: 'shop', path: 'intent/shop/context/shop/overview.md', sourceCommit: 'a1b2c3d', date: '2026-12-01', freshness: { kind: 'stale', commits: 4 } },
           ],
           changes: [draft(this.basket).row, built().row],
         },

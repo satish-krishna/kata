@@ -186,5 +186,5 @@ fn ready_reads_the_plugin_version() {
     let plugin = plugin();
     let out = json(&kata(&["ready", "--plugin", plugin.to_str().unwrap()]));
     assert_eq!(out["kind"], "ready", "{out}");
-    assert_eq!(out["version"], "2.0.0");
+    assert_eq!(out["version"], "3.0.0");
 }

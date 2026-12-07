@@ -4,6 +4,7 @@ import type { HoshinChangeRow } from "./HoshinChangeRow";
 import type { HoshinDocument } from "./HoshinDocument";
 import type { HoshinIntent } from "./HoshinIntent";
 import type { HoshinOffer } from "./HoshinOffer";
+import type { HoshinPlan } from "./HoshinPlan";
 import type { HoshinReview } from "./HoshinReview";
 import type { HoshinSpec } from "./HoshinSpec";
 import type { HoshinTask } from "./HoshinTask";
@@ -15,7 +16,7 @@ export type HoshinChangeView = { row: HoshinChangeRow,
 /**
  * The change folder from the repository root, with `/`: `intent/<system>/<change>`.
  */
-folder: string, intent: HoshinIntent, intentDocument: HoshinDocument, spec: HoshinSpec | null, specDocument: HoshinDocument | null, 
+folder: string, intent: HoshinIntent, intentDocument: HoshinDocument, spec: HoshinSpec | null, specDocument: HoshinDocument | null, plan: HoshinPlan | null, planDocument: HoshinDocument | null, 
 /**
  * The build log's tasks, in the order they were first logged.
  */

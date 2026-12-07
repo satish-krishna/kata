@@ -3,4 +3,4 @@
 /**
  * One of the plugin's checks of a change.
  */
-export type HoshinCheckKind = "intent" | "spec" | "build" | "review";
+export type HoshinCheckKind = "intent" | "spec" | "plan" | "build" | "review";

@@ -28,6 +28,7 @@ pub const LIMIT: Duration = Duration::from_secs(60);
 pub enum HoshinCheckKind {
     Intent,
     Spec,
+    Plan,
     Build,
     Review,
 }
@@ -37,6 +38,7 @@ impl HoshinCheckKind {
         match self {
             HoshinCheckKind::Intent => "intent",
             HoshinCheckKind::Spec => "spec",
+            HoshinCheckKind::Plan => "plan",
             HoshinCheckKind::Build => "build",
             HoshinCheckKind::Review => "review",
         }
@@ -85,11 +87,13 @@ pub struct HoshinCheck {
     pub outcome: HoshinCheckOutcome,
 }
 
-/// The checks that say something about `change` where it stands: the spec check once there is a spec (it reads
-/// the intent, the build log and the review too), else the intent check; the build check once the build has
+/// The checks that say something about `change` where it stands: the plan check once there is a plan, else the spec
+/// check once there is a spec (each reads the intent, the build log and the review too), else the intent check; the build check once the build has
 /// logged a task and results exist; the review check once there is a review.
 pub fn checks_for(root: &Path, change: &HoshinChangeView) -> Vec<HoshinCheckKind> {
-    let mut out = vec![if change.spec.is_some() {
+    let mut out = vec![if change.plan.is_some() {
+        HoshinCheckKind::Plan
+    } else if change.spec.is_some() {
         HoshinCheckKind::Spec
     } else {
         HoshinCheckKind::Intent
@@ -200,7 +204,10 @@ mod tests {
         let older = view::change(&root, "demo", "older").unwrap();
         assert_eq!(checks_for(&root, &older), [HoshinCheckKind::Intent]);
         let building = view::change(&root, "demo", "greet-by-name").unwrap();
-        assert_eq!(checks_for(&root, &building), [HoshinCheckKind::Spec]);
+        assert_eq!(checks_for(&root, &building), [HoshinCheckKind::Plan]);
+        std::fs::remove_file(root.join("intent/demo/greet-by-name/plan.md")).unwrap();
+        let unplanned = view::change(&root, "demo", "greet-by-name").unwrap();
+        assert_eq!(checks_for(&root, &unplanned), [HoshinCheckKind::Spec]);
         std::fs::create_dir_all(root.join(RESULTS_DIR)).unwrap();
         std::fs::write(
             root.join("intent/demo/greet-by-name/review.md"),
@@ -210,11 +217,7 @@ mod tests {
         let building = view::change(&root, "demo", "greet-by-name").unwrap();
         assert_eq!(
             checks_for(&root, &building),
-            [
-                HoshinCheckKind::Spec,
-                HoshinCheckKind::Build,
-                HoshinCheckKind::Review
-            ]
+            [HoshinCheckKind::Spec, HoshinCheckKind::Review]
         );
     }
 

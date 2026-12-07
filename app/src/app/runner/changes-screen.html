@@ -104,7 +104,7 @@
               }
             </div>
           } @empty {
-            <p class="wb-rail__empty">No systems under intent/ yet. Refresh context to write the first context file.</p>
+            <p class="wb-rail__empty">No systems under intent/ yet. Refresh context to write the first context.</p>
           }
         }
       }
@@ -189,6 +189,13 @@
               <p class="kc-note">No spec yet.</p>
             }
           }
+          @case ('plan') {
+            @if (change.planDocument; as plan) {
+              <app-markdown-body [md]="plan.markdown" />
+            } @else {
+              <p class="kc-note">No plan yet.</p>
+            }
+          }
           @case ('build') {
             @if (change.tasks.length > 0) {
               <table hlmTable data-tasks>
@@ -212,7 +219,7 @@
                 </tbody>
               </table>
             } @else {
-              <p class="kc-note">No tasks logged yet. The build plans them in plan mode, and they appear here as it logs them.</p>
+              <p class="kc-note">No tasks logged yet. The build logs the accepted plan's tasks, and they appear here as it works through them.</p>
             }
             @if (change.unplanned.length > 0) {
               <p class="kc-note kc-note--warning">Scenarios no task covers yet: <span class="kc-mono">{{ change.unplanned.join(', ') }}</span></p>
