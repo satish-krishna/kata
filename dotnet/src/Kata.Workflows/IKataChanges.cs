@@ -17,13 +17,15 @@ namespace Kata.Workflows;
 /// <param name="Errors">The engine's error lines when not <see cref="Ok"/>.</param>
 public sealed record KataChangesResult(bool Ok, JsonNode? Answer, int? ExitCode, string[] Errors);
 
-/// <summary>An edit of a change's intent or spec status that Kata makes itself, without a run.</summary>
+/// <summary>An edit of a change's intent, spec or plan status that Kata makes itself, without a run.</summary>
 public enum KataChangeEdit
 {
     AcceptIntent,
     RejectIntent,
     AcceptSpec,
     RejectSpec,
+    AcceptPlan,
+    RejectPlan,
 }
 
 /// <summary>
@@ -43,7 +45,7 @@ public interface IKataChanges
     /// <summary>One change in full (<c>kata changes show</c>).</summary>
     Task<KataChangesResult> ShowAsync(string folder, string system, string change, CancellationToken cancellationToken = default);
 
-    /// <summary>Accepts or rejects the change's intent or spec (<c>kata changes set</c>).</summary>
+    /// <summary>Accepts or rejects the change's intent, spec or plan (<c>kata changes set</c>).</summary>
     Task<KataChangesResult> SetAsync(string folder, string system, string change, KataChangeEdit edit, CancellationToken cancellationToken = default);
 
     /// <summary>

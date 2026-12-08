@@ -107,6 +107,8 @@ public sealed class KataChangesTests : IDisposable
     [InlineData(KataChangeEdit.RejectIntent, "reject-intent")]
     [InlineData(KataChangeEdit.AcceptSpec, "accept-spec")]
     [InlineData(KataChangeEdit.RejectSpec, "reject-spec")]
+    [InlineData(KataChangeEdit.AcceptPlan, "accept-plan")]
+    [InlineData(KataChangeEdit.RejectPlan, "reject-plan")]
     public void Every_edit_has_its_engine_word(KataChangeEdit edit, string word)
     {
         InProcessKataChanges.EditWord(edit).Should().Be(word);

@@ -30,7 +30,7 @@ pub enum ChangesCmd {
         system: String,
         change: String,
     },
-    /// Accept or reject the change's intent or spec (edits its `status` line, commits nothing).
+    /// Accept or reject the change's intent, spec or plan (edits its `status` line, commits nothing).
     Set {
         folder: PathBuf,
         system: String,
@@ -58,6 +58,8 @@ pub enum Edit {
     RejectIntent,
     AcceptSpec,
     RejectSpec,
+    AcceptPlan,
+    RejectPlan,
 }
 
 impl From<Edit> for HoshinAction {
@@ -67,6 +69,8 @@ impl From<Edit> for HoshinAction {
             Edit::RejectIntent => HoshinAction::RejectIntent,
             Edit::AcceptSpec => HoshinAction::AcceptSpec,
             Edit::RejectSpec => HoshinAction::RejectSpec,
+            Edit::AcceptPlan => HoshinAction::AcceptPlan,
+            Edit::RejectPlan => HoshinAction::RejectPlan,
         }
     }
 }
