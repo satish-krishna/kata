@@ -1,6 +1,8 @@
 import type { HoshinAction } from '@bindings/HoshinAction';
 import type { HoshinChangeView } from '@bindings/HoshinChangeView';
 import type { HoshinCheck } from '@bindings/HoshinCheck';
+import type { HoshinDiff } from '@bindings/HoshinDiff';
+import type { HoshinKnowledge } from '@bindings/HoshinKnowledge';
 import type { HoshinReadiness } from '@bindings/HoshinReadiness';
 import type { HoshinRepoView } from '@bindings/HoshinRepoView';
 import type { HoshinRunRequest } from '@bindings/HoshinRunRequest';
@@ -170,6 +172,8 @@ export class MockTransport extends KataTransport {
   changesReady(_workdir: string | null): Promise<HoshinReadiness> { return Promise.resolve(this.changes.ready()); }
   changesRepo(_folder: string): Promise<HoshinRepoView> { return Promise.resolve(this.changes.repo()); }
   changesShow(_folder: string, _system: string, change: string): Promise<HoshinChangeView> { return settled(() => this.changes.show(change)); }
+  changesContext(_folder: string): Promise<HoshinKnowledge[]> { return settled(() => this.changes.context()); }
+  changesDiff(_folder: string, _system: string, change: string): Promise<HoshinDiff> { return settled(() => this.changes.diff(change)); }
   changesSet(_folder: string, _system: string, change: string, action: HoshinAction): Promise<HoshinChangeView> {
     return settled(() => this.changes.set(change, action));
   }

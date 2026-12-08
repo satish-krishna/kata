@@ -1,10 +1,14 @@
 import type { HoshinAction } from '@bindings/HoshinAction';
 import type { HoshinChangeView } from '@bindings/HoshinChangeView';
 import type { HoshinCheck } from '@bindings/HoshinCheck';
+import type { HoshinDiff } from '@bindings/HoshinDiff';
+import type { HoshinKnowledge } from '@bindings/HoshinKnowledge';
 import type { HoshinOffer } from '@bindings/HoshinOffer';
 import type { HoshinReadiness } from '@bindings/HoshinReadiness';
 import type { HoshinRepoView } from '@bindings/HoshinRepoView';
 import type { HoshinStage } from '@bindings/HoshinStage';
+import type { HoshinStep } from '@bindings/HoshinStep';
+import type { HoshinStepName } from '@bindings/HoshinStepName';
 import type { HoshinRunRequest } from '@bindings/HoshinRunRequest';
 import type { RunSpec } from '@bindings/RunSpec';
 import { defaultSpec } from './spec';
@@ -35,6 +39,13 @@ const OFFERS: Record<HoshinAction, HoshinOffer> = {
   done: { action: 'done', run: true, note: 'optional' },
 };
 const offer = (action: HoshinAction): HoshinOffer => OFFERS[action];
+
+/** The pipeline `kata_sdlc::repo::stage::HoshinStage::steps` gives, with `at` as the current step. */
+function steps(at: HoshinStepName): HoshinStep[] {
+  const names: HoshinStepName[] = ['intent', 'spec', 'plan', 'build', 'review'];
+  const i = names.indexOf(at);
+  return names.map((name, n) => ({ name, state: n < i ? 'done' : n === i ? 'current' : 'ahead' }));
+}
 
 // A document's markdown is its body: the backend drops the front matter (`kata_sdlc::frontmatter::body`).
 const INTENT = `# Greet visitors by name
@@ -106,6 +117,7 @@ function built(): HoshinChangeView {
       stage: 'built',
       tasks: { total: 2, done: 2, blocked: 0 },
       openFindings: 1,
+      runPrefix: 'hoshin/shop/greet-by-name/',
     },
     folder: 'intent/shop/greet-by-name',
     intent: { title: 'Greet visitors by name', author: 'Alex', date: '2026-12-03', scope: 'storefront', status: 'accepted' },
@@ -146,6 +158,7 @@ function built(): HoshinChangeView {
     reviewDocument: { path: 'intent/shop/greet-by-name/review.md', markdown: REVIEW },
     actions: ['review', 'build'],
     offers: [offer('review'), offer('build')],
+    steps: steps('review'),
     runPrefix: 'hoshin/shop/greet-by-name/',
   };
 }
@@ -166,6 +179,7 @@ function draft(status: 'draft' | 'accepted' | 'rejected'): HoshinChangeView {
       stage,
       tasks: { total: 0, done: 0, blocked: 0 },
       openFindings: 0,
+      runPrefix: 'hoshin/shop/keep-basket/',
     },
     folder: 'intent/shop/keep-basket',
     intent: { title: 'Save the basket between visits', author: 'Alex', date: '2026-12-05', scope: 'storefront', status },
@@ -181,7 +195,127 @@ function draft(status: 'draft' | 'accepted' | 'rejected'): HoshinChangeView {
     reviewDocument: null,
     actions,
     offers: actions.map(offer),
+    steps: steps(status === 'accepted' ? 'spec' : 'intent'),
     runPrefix: 'hoshin/shop/keep-basket/',
+  };
+}
+
+const OVERVIEW = `# Context: shop
+
+The storefront where visitors browse the catalogue, fill a basket and check out.
+
+## Who uses it
+
+- **Visitors** browse and buy.
+- **Store staff** keep the catalogue.
+`;
+
+const RULES = `# Rules the system enforces
+
+- **C1** A basket belongs to one visitor. *(seen in code)*
+- **C2** A price shown is the price charged. *(confirmed by engineer)*
+- **C3** Guests are greeted with the generic text. *(intent unknown)*
+`;
+
+const POLICIES = `# Policies
+
+| Area | Owner | Applies to |
+|---|---|---|
+| Pricing | Sam (commerce) | shop |
+| Privacy | Dana (legal) | every app |
+`;
+
+/** A system's knowledge as `kata_sdlc::repo::knowledge` reads it. */
+function knowledge(system: string): HoshinKnowledge {
+  const base = `intent/${system}/context/shop`;
+  const md = (name: string, title: string, markdown: string) => ({ name, path: `${base}/${name}`, title, kind: 'markdown' as const, markdown });
+  return {
+    system,
+    policies: { path: `intent/${system}/policies.md`, markdown: POLICIES },
+    repositories: [
+      {
+        context: { repository: 'shop', path: `${base}/overview.md`, sourceCommit: 'a1b2c3d', date: '2026-12-01', freshness: { kind: 'stale', commits: 4 } },
+        files: [
+          md('overview.md', 'Context: shop', OVERVIEW),
+          md('rules.md', 'Rules the system enforces', RULES),
+          md('capabilities.md', 'Capabilities', '# Capabilities\n\n- **cap.browse** Browse the catalogue.\n- **cap.basket** Keep a basket.\n'),
+          md('data-and-concepts.md', 'Data and concepts', '# Data and concepts\n\nA **basket** holds lines of products and quantities.\n'),
+          md('integrations.md', 'Integrations', '# Integrations\n\n- Payments go to the payment provider.\n'),
+          md('constraints-and-gaps.md', 'Constraints and gaps', '# Constraints and gaps\n\n- **gap.guest-basket** A guest basket is lost when the tab closes.\n'),
+          md('workflows.md', 'Workflows', '# Workflows\n\n```mermaid\nflowchart LR\n  Browse --> Basket --> Checkout\n```\n'),
+          { name: 'screenshots/home.png', path: `${base}/screenshots/home.png`, title: 'home', kind: 'image', markdown: null },
+        ],
+      },
+    ],
+  };
+}
+
+/** What `kata_sdlc::repo::diff` reads for the built change; the draft has changed nothing yet. */
+function diff(change: string): HoshinDiff {
+  if (change !== 'greet-by-name') {
+    return { branch: change, baseBranch: 'origin/main', base: '9f8e7d6', files: [], insertions: 0, deletions: 0, tasks: [] };
+  }
+  return {
+    branch: 'greet-by-name',
+    baseBranch: 'origin/main',
+    base: '9f8e7d6',
+    insertions: 9,
+    deletions: 2,
+    files: [
+      {
+        path: 'src/header.ts',
+        oldPath: null,
+        status: 'modified',
+        insertions: 4,
+        deletions: 2,
+        committed: true,
+        uncommitted: false,
+        binary: false,
+        truncated: false,
+        hunks: [
+          {
+            header: '@@ -8,6 +8,8 @@ export class Header {',
+            lines: [
+              { kind: 'context', old: 8, new: 8, text: '  render() {' },
+              { kind: 'removed', old: 9, new: null, text: "    const name = 'there';" },
+              { kind: 'removed', old: 10, new: null, text: '    return `Hello, ${name}`;' },
+              { kind: 'added', old: null, new: 9, text: '    const visitor = this.session.visitor();' },
+              { kind: 'added', old: null, new: 10, text: "    const name = visitor?.name ?? 'there';" },
+              { kind: 'added', old: null, new: 11, text: '    // F1: the greeting string is not translated yet' },
+              { kind: 'added', old: null, new: 12, text: '    return `Hello, ${name}`;' },
+              { kind: 'context', old: 11, new: 13, text: '  }' },
+            ],
+          },
+        ],
+      },
+      {
+        path: 'src/header.spec.ts',
+        oldPath: null,
+        status: 'added',
+        insertions: 5,
+        deletions: 0,
+        committed: true,
+        uncommitted: true,
+        binary: false,
+        truncated: false,
+        hunks: [
+          {
+            header: '@@ -0,0 +1,5 @@',
+            lines: [
+              { kind: 'added', old: null, new: 1, text: "it(\"shows the visitor's name [greet-by-name/R1.1]\", () => {" },
+              { kind: 'added', old: null, new: 2, text: "  const header = new Header(session('Ana'));" },
+              { kind: 'added', old: null, new: 3, text: "  expect(header.render()).toBe('Hello, Ana');" },
+              { kind: 'added', old: null, new: 4, text: '});' },
+              { kind: 'added', old: null, new: 5, text: '' },
+            ],
+          },
+        ],
+      },
+    ],
+    tasks: [
+      { task: 'T1', commit: 'a1b2c3d', files: ['src/header.spec.ts', 'src/header.ts'] },
+      { task: 'T2', commit: 'e4f5a6b', files: ['src/header.ts'] },
+    ],
   };
 }
 
@@ -212,6 +346,15 @@ export class ChangesMock {
     if (change === 'greet-by-name') return built();
     if (change === 'keep-basket') return draft(this.basket);
     throw new Error(`no change ${change} in shop`);
+  }
+
+  context(): HoshinKnowledge[] {
+    return [knowledge('shop')];
+  }
+
+  diff(change: string): HoshinDiff {
+    this.show(change);
+    return diff(change);
   }
 
   set(change: string, action: HoshinAction): HoshinChangeView {

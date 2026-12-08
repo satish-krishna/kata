@@ -1,6 +1,8 @@
 import type { HoshinAction } from '@bindings/HoshinAction';
 import type { HoshinChangeView } from '@bindings/HoshinChangeView';
 import type { HoshinCheck } from '@bindings/HoshinCheck';
+import type { HoshinDiff } from '@bindings/HoshinDiff';
+import type { HoshinKnowledge } from '@bindings/HoshinKnowledge';
 import type { HoshinReadiness } from '@bindings/HoshinReadiness';
 import type { HoshinRepoView } from '@bindings/HoshinRepoView';
 import type { HoshinRunRequest } from '@bindings/HoshinRunRequest';
@@ -70,6 +72,8 @@ export class TauriTransport extends KataTransport {
   changesReady(workdir: string | null) { return this.ipc.invoke<HoshinReadiness>('changes_ready', { workdir }); }
   changesRepo(folder: string) { return this.ipc.invoke<HoshinRepoView>('changes_repo', { folder }); }
   changesShow(folder: string, system: string, change: string) { return this.ipc.invoke<HoshinChangeView>('changes_show', { folder, system, change }); }
+  changesContext(folder: string) { return this.ipc.invoke<HoshinKnowledge[]>('changes_context', { folder }); }
+  changesDiff(folder: string, system: string, change: string) { return this.ipc.invoke<HoshinDiff>('changes_diff', { folder, system, change }); }
   changesSet(folder: string, system: string, change: string, action: HoshinAction) {
     return this.ipc.invoke<HoshinChangeView>('changes_set', { folder, system, change, action });
   }

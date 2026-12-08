@@ -38,6 +38,41 @@ pub enum HoshinStage {
     Reviewed,
 }
 
+/// A step of a change's pipeline, one per document: the intent, the spec, the plan, the build and the review.
+#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export, export_to = "../../../app/src/bindings/"))]
+pub enum HoshinStepName {
+    Intent,
+    Spec,
+    Plan,
+    Build,
+    Review,
+}
+
+/// Where a step stands against the change's stage.
+#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export, export_to = "../../../app/src/bindings/"))]
+pub enum HoshinStepState {
+    Done,
+    /// The step the change is at: its document is being written, revised or decided.
+    Current,
+    Ahead,
+}
+
+/// One step of the pipeline.
+#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export, export_to = "../../../app/src/bindings/"))]
+pub struct HoshinStep {
+    pub name: HoshinStepName,
+    pub state: HoshinStepState,
+}
+
 /// Something the engineer can do with a change from where it stands.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -113,6 +148,38 @@ impl HoshinStage {
         } else {
             HoshinStage::Built
         }
+    }
+
+    /// The step the change is at.
+    pub fn step(self) -> HoshinStepName {
+        match self {
+            HoshinStage::IntentDraft | HoshinStage::IntentRejected => HoshinStepName::Intent,
+            HoshinStage::ReadyForSpec | HoshinStage::SpecDraft | HoshinStage::SpecRejected => {
+                HoshinStepName::Spec
+            }
+            HoshinStage::ReadyToPlan | HoshinStage::PlanDraft | HoshinStage::PlanRejected => {
+                HoshinStepName::Plan
+            }
+            HoshinStage::ReadyToBuild | HoshinStage::Building => HoshinStepName::Build,
+            HoshinStage::Built | HoshinStage::Reviewed => HoshinStepName::Review,
+        }
+    }
+
+    /// The pipeline, in order: the steps before [`HoshinStage::step`] are done, the ones after it are ahead.
+    pub fn steps(self) -> Vec<HoshinStep> {
+        use HoshinStepName::*;
+        let at = self.step();
+        [Intent, Spec, Plan, Build, Review]
+            .into_iter()
+            .map(|name| HoshinStep {
+                name,
+                state: match (name as u8).cmp(&(at as u8)) {
+                    std::cmp::Ordering::Less => HoshinStepState::Done,
+                    std::cmp::Ordering::Equal => HoshinStepState::Current,
+                    std::cmp::Ordering::Greater => HoshinStepState::Ahead,
+                },
+            })
+            .collect()
     }
 
     /// The actions a change at this stage offers, in the order the screens show them; the first is the main one.
@@ -357,5 +424,31 @@ mod tests {
         assert!(!HoshinAction::AcceptSpec.is_run());
         assert!(HoshinAction::Build.is_run());
         assert!(HoshinAction::ReviseIntent.is_run());
+    }
+
+    #[test]
+    fn the_pipeline_marks_the_step_the_change_is_at() {
+        use HoshinStepState::*;
+        let states = |stage: HoshinStage| stage.steps().iter().map(|s| s.state).collect::<Vec<_>>();
+        assert_eq!(
+            states(HoshinStage::IntentDraft),
+            [Current, Ahead, Ahead, Ahead, Ahead]
+        );
+        assert_eq!(
+            states(HoshinStage::ReadyToPlan),
+            [Done, Done, Current, Ahead, Ahead]
+        );
+        assert_eq!(
+            states(HoshinStage::Building),
+            [Done, Done, Done, Current, Ahead]
+        );
+        assert_eq!(
+            states(HoshinStage::Reviewed),
+            [Done, Done, Done, Done, Current]
+        );
+        assert_eq!(
+            HoshinStage::SpecRejected.steps()[1].name,
+            HoshinStepName::Spec
+        );
     }
 }

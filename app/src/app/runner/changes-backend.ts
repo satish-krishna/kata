@@ -2,6 +2,8 @@ import { InjectionToken, makeEnvironmentProviders, type EnvironmentProviders, ty
 import type { HoshinAction } from '@bindings/HoshinAction';
 import type { HoshinChangeView } from '@bindings/HoshinChangeView';
 import type { HoshinCheck } from '@bindings/HoshinCheck';
+import type { HoshinDiff } from '@bindings/HoshinDiff';
+import type { HoshinKnowledge } from '@bindings/HoshinKnowledge';
 import type { HoshinReadiness } from '@bindings/HoshinReadiness';
 import type { HoshinRepoView } from '@bindings/HoshinRepoView';
 import type { HoshinRunRequest } from '@bindings/HoshinRunRequest';
@@ -26,6 +28,10 @@ export interface KataChangesBackend {
   repo(folder: string): Promise<HoshinRepoView>;
   /** One change in full (`kata changes show`). */
   show(root: string, system: string, change: string): Promise<HoshinChangeView>;
+  /** Every system's knowledge, by system: each file of each repository's context folder and the system's policies (`kata changes context`). */
+  context(root: string): Promise<readonly HoshinKnowledge[]>;
+  /** What the change's branch changed against the default branch, file by file with hunks (`kata changes diff`). */
+  diff(root: string, system: string, change: string): Promise<HoshinDiff>;
   /** Accepts or rejects the change's intent, spec or plan (`kata changes set`), answering the change as it reads after. */
   set(root: string, system: string, change: string, action: HoshinAction): Promise<HoshinChangeView>;
   /** Runs the plugin's checks that apply to the change (`kata changes check`). */

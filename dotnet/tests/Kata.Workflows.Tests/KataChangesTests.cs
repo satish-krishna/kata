@@ -33,6 +33,21 @@ public sealed class KataChangesTests : IDisposable
     }
 
     [Fact]
+    public async Task Context_and_diff_pass_their_arguments()
+    {
+        var context = await Changes().ContextAsync("/repo");
+        var diff = await Changes().DiffAsync("/repo", "demo", "greet-by-name");
+
+        context.Ok.Should().BeTrue();
+        diff.Ok.Should().BeTrue();
+        if (!OperatingSystem.IsWindows())
+        {
+            Args(context).Should().Equal("context", "/repo");
+            Args(diff).Should().Equal("diff", "/repo", "demo", "greet-by-name");
+        }
+    }
+
+    [Fact]
     public async Task Set_names_the_edit_in_the_engine_s_words()
     {
         var result = await Changes().SetAsync("/repo", "demo", "greet-by-name", KataChangeEdit.AcceptSpec);

@@ -1,6 +1,8 @@
 import type { HoshinAction } from '@bindings/HoshinAction';
 import type { HoshinChangeView } from '@bindings/HoshinChangeView';
 import type { HoshinCheck } from '@bindings/HoshinCheck';
+import type { HoshinDiff } from '@bindings/HoshinDiff';
+import type { HoshinKnowledge } from '@bindings/HoshinKnowledge';
 import type { HoshinReadiness } from '@bindings/HoshinReadiness';
 import type { HoshinRepoView } from '@bindings/HoshinRepoView';
 import type { HoshinRunRequest } from '@bindings/HoshinRunRequest';
@@ -77,6 +79,10 @@ export abstract class KataTransport {
   abstract changesRepo(folder: string): Promise<HoshinRepoView>;
   /** One change in full. */
   abstract changesShow(folder: string, system: string, change: string): Promise<HoshinChangeView>;
+  /** Every system's knowledge: each repository's context folder in full, and the system's policies. */
+  abstract changesContext(folder: string): Promise<HoshinKnowledge[]>;
+  /** What a change's branch changed against the default branch. */
+  abstract changesDiff(folder: string, system: string, change: string): Promise<HoshinDiff>;
   /** Accepts or rejects a change's intent or spec, answering the change as it reads after. */
   abstract changesSet(folder: string, system: string, change: string, action: HoshinAction): Promise<HoshinChangeView>;
   /** Runs the plugin's checks that apply to a change. */

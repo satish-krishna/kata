@@ -32,6 +32,12 @@ export class WorkbenchChangesBackend implements KataChangesBackend {
   show(root: string, system: string, change: string) {
     return this.transport.changesShow(root, system, change);
   }
+  context(root: string) {
+    return this.transport.changesContext(root);
+  }
+  diff(root: string, system: string, change: string) {
+    return this.transport.changesDiff(root, system, change);
+  }
   set(root: string, system: string, change: string, action: HoshinAction) {
     return this.transport.changesSet(root, system, change, action);
   }

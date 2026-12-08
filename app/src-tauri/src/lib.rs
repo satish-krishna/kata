@@ -582,6 +582,8 @@ pub fn run() {
             changes::changes_ready,
             changes::changes_repo,
             changes::changes_show,
+            changes::changes_context,
+            changes::changes_diff,
             changes::changes_set,
             changes::changes_check,
             changes::changes_runspec,

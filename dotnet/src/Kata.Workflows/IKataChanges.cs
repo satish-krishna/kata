@@ -45,6 +45,18 @@ public interface IKataChanges
     /// <summary>One change in full (<c>kata changes show</c>).</summary>
     Task<KataChangesResult> ShowAsync(string folder, string system, string change, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Every system's knowledge (<c>kata changes context</c>), as a list by system: each file of each repository's
+    /// context folder, and the system's <c>policies.md</c>.
+    /// </summary>
+    Task<KataChangesResult> ContextAsync(string folder, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// What the change's branch changed against the default branch (<c>kata changes diff</c>): each file,
+    /// committed or not, with its hunks, and the files each build task's commit changed.
+    /// </summary>
+    Task<KataChangesResult> DiffAsync(string folder, string system, string change, CancellationToken cancellationToken = default);
+
     /// <summary>Accepts or rejects the change's intent, spec or plan (<c>kata changes set</c>).</summary>
     Task<KataChangesResult> SetAsync(string folder, string system, string change, KataChangeEdit edit, CancellationToken cancellationToken = default);
 

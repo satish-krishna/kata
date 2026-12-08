@@ -3,7 +3,7 @@
 
 use kata_core::RunSpec;
 use kata_sdlc::repo::{
-    accept, checks, machine,
+    accept, checks, diff, knowledge, machine,
     runspec::{self, HoshinRunRequest},
     stage::HoshinAction,
     view,
@@ -46,6 +46,22 @@ pub async fn changes_show(
 ) -> Result<view::HoshinChangeView, String> {
     blocking(move || view::change(&root(&folder)?, &system, &change).map_err(|e| e.to_string()))
         .await
+}
+
+/// Every system's knowledge: each repository's context folder in full, and the system's policies.
+#[tauri::command]
+pub async fn changes_context(folder: String) -> Result<Vec<knowledge::HoshinKnowledge>, String> {
+    blocking(move || knowledge::knowledge(Path::new(&folder)).map_err(|e| e.to_string())).await
+}
+
+/// What the change's branch changed against the default branch.
+#[tauri::command]
+pub async fn changes_diff(
+    folder: String,
+    system: String,
+    change: String,
+) -> Result<diff::HoshinDiff, String> {
+    blocking(move || diff::diff(&root(&folder)?, &system, &change).map_err(|e| e.to_string())).await
 }
 
 #[tauri::command]
