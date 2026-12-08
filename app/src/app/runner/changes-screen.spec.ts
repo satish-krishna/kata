@@ -21,6 +21,8 @@ function fakeChanges() {
     show: vi.fn(async (_root: string, _system: string, change: string) => mock.show(change)),
     set: vi.fn(async (_root: string, _system: string, change: string, action: Parameters<KataChangesBackend['set']>[3]) => mock.set(change, action)),
     check: vi.fn(async (_root: string, _system: string, change: string) => mock.check(change)),
+    context: vi.fn(async () => mock.context()),
+    diff: vi.fn(async (_root: string, _system: string, change: string) => mock.diff(change)),
     runSpec: vi.fn(async (_root: string, request: HoshinRunRequest) => mock.runSpec(request)),
   } satisfies KataChangesBackend;
 }
@@ -49,6 +51,16 @@ function fakeRunner(events: Subject<KataEvent>) {
 
 const button = (c: ParentNode, name: string) =>
   [...c.querySelectorAll<HTMLButtonElement>('button')].find((b) => (b.textContent ?? '').trim() === name)!;
+
+/** Every run starts from its preview: wait for it, then press its start. */
+async function startFromPreview(runner: ReturnType<typeof fakeRunner>, settle: () => Promise<void>) {
+  await vi.waitFor(() => expect(runner.preview).toHaveBeenCalled());
+  await settle();
+  expect(runner.start).not.toHaveBeenCalled();
+  button(document, 'Start run').click();
+  await vi.waitFor(() => expect(runner.start).toHaveBeenCalled());
+  await settle();
+}
 
 async function renderScreen(selected: KataChangeRef | null = null, folder: string | null = MOCK_ROOT) {
   const events = new Subject<KataEvent>();
@@ -115,7 +127,7 @@ describe('KataChangesScreen', () => {
     expect(revise.disabled).toBe(false);
     revise.click();
 
-    await vi.waitFor(() => expect(runner.start).toHaveBeenCalled());
+    await startFromPreview(runner, settle);
     expect(backend.runSpec).toHaveBeenCalledWith(MOCK_ROOT, {
       kind: 'change',
       system: 'shop',
@@ -128,11 +140,13 @@ describe('KataChangesScreen', () => {
 
   it('follows the build run: offers nothing while it works, and reads the log again', async () => {
     const { container, settle, backend, runner, events } = await renderScreen({ system: 'shop', change: 'greet-by-name' });
+
+    button(container, 'Build').click();
+    await settle();
     expect(container.querySelectorAll('[data-task]')).toHaveLength(2);
 
     container.querySelector<HTMLButtonElement>('[data-action="build"]')!.click();
-    await vi.waitFor(() => expect(runner.start).toHaveBeenCalled());
-    await settle();
+    await startFromPreview(runner, settle);
     await vi.waitFor(() => expect(runner.events).toHaveBeenCalledWith('r1'));
     expect(container.querySelector('[data-action]')).toBeNull();
 
@@ -155,7 +169,7 @@ describe('KataChangesScreen', () => {
 
   it('runs the checks and lists their problems', async () => {
     const { container, settle, backend } = await renderScreen({ system: 'shop', change: 'greet-by-name' });
-    button(container, 'Checks').click();
+    container.querySelector<HTMLButtonElement>('[data-pane-checks]')!.click();
     await settle();
     container.querySelector<HTMLButtonElement>('[data-run-checks]')!.click();
     await vi.waitFor(() => expect(backend.check).toHaveBeenCalledWith(MOCK_ROOT, 'shop', 'greet-by-name'));
@@ -173,7 +187,90 @@ describe('KataChangesScreen', () => {
     text.dispatchEvent(new Event('input', { bubbles: true }));
     await settle();
     container.querySelector<HTMLButtonElement>('[data-start-new-change]')!.click();
-    await vi.waitFor(() => expect(runner.start).toHaveBeenCalled());
+    await startFromPreview(runner, settle);
     expect(backend.runSpec).toHaveBeenCalledWith(MOCK_ROOT, { kind: 'newChange', system: 'shop', description: 'Let visitors pick a language.' });
+  });
+
+  it('opens on the step the change is at, with the pipeline marked', async () => {
+    const { container } = await renderScreen({ system: 'shop', change: 'greet-by-name' });
+    const tabs = [...container.querySelectorAll<HTMLElement>('[role="tab"]')];
+    expect(tabs.map((t) => (t.textContent ?? '').replace(/\s+/g, ' ').trim())).toEqual(['Conversation', 'Intent', 'Spec', 'Plan', 'Build', 'Review']);
+    expect(tabs.find((t) => t.getAttribute('aria-selected') === 'true')?.textContent).toContain('Review');
+    expect(tabs[1].className).toContain('kc-tab--done');
+    expect(tabs[5].className).toContain('kc-tab--current');
+  });
+
+  it('browses the knowledge base: every file of the context folder, and the policies', async () => {
+    const { container, settle, backend } = await renderScreen();
+    expect(backend.context).toHaveBeenCalledWith(MOCK_ROOT);
+    const files = [...container.querySelectorAll('[data-context-file]')].map((f) => (f.textContent ?? '').trim());
+    expect(files).toEqual([
+      'overview.md',
+      'rules.md',
+      'capabilities.md',
+      'data-and-concepts.md',
+      'integrations.md',
+      'constraints-and-gaps.md',
+      'workflows.md',
+      'screenshots/home.png',
+    ]);
+    (container.querySelectorAll<HTMLButtonElement>('[data-context-file]')[1]).click();
+    await settle();
+    expect(container.querySelector('main')?.textContent).toContain('C2 A price shown is the price charged.');
+    expect(container.querySelector('[data-freshness]')?.textContent).toContain('4 commits behind');
+
+    container.querySelector<HTMLButtonElement>('[data-policies]')!.click();
+    await settle();
+    expect(container.querySelector('main')?.textContent).toContain('Pricing');
+
+    container.querySelector<HTMLButtonElement>('[data-context-repo]')!.click();
+    await settle();
+    expect(container.querySelectorAll('[data-context-file]')).toHaveLength(0);
+  });
+
+  it("shows a task's changed files and a finding's line in the one pane", async () => {
+    const { container, settle, backend } = await renderScreen({ system: 'shop', change: 'greet-by-name' });
+    button(container, 'Build').click();
+    await settle();
+    container.querySelector<HTMLButtonElement>('button[aria-label="Changed files of T2"]')!.click();
+    await vi.waitFor(() => expect(backend.diff).toHaveBeenCalledWith(MOCK_ROOT, 'shop', 'greet-by-name'));
+    await settle();
+    expect([...container.querySelectorAll('[data-file]')].map((f) => f.textContent)).toEqual([expect.stringContaining('src/header.ts')]);
+    expect(container.querySelectorAll('[data-pane]')).toHaveLength(1);
+
+    button(container, 'Review').click();
+    await settle();
+    container.querySelector<HTMLButtonElement>('button[aria-label="Show src/header.ts:12"]')!.click();
+    await settle();
+    expect(container.querySelector('.kc-diff__line--hit')?.textContent).toContain('F1: the greeting string');
+
+    container.querySelector<HTMLButtonElement>('[data-pane-expand]')!.click();
+    await settle();
+    expect(container.querySelector('.kc')?.className).toContain('kc--full');
+    container.querySelector<HTMLButtonElement>('[data-pane-move]')!.click();
+    await settle();
+    expect(container.querySelector('.kc')?.className).toContain('kc--bottom');
+    container.querySelector<HTMLButtonElement>('[data-pane-close]')!.click();
+    await settle();
+    expect(container.querySelector('[data-pane]')).toBeNull();
+  });
+
+  it('lists every run in the agent manager and opens one on its change', async () => {
+    const { container, settle, runner } = await renderScreen({ system: 'shop', change: 'keep-basket' });
+    container.querySelector<HTMLButtonElement>('[data-action="acceptIntent"]')!.click();
+    await settle();
+    await vi.waitFor(() => expect(container.querySelector('[data-action="writeSpec"]')).not.toBeNull());
+    container.querySelector<HTMLButtonElement>('[data-action="writeSpec"]')!.click();
+    await startFromPreview(runner, settle);
+
+    container.querySelector<HTMLButtonElement>('[data-agents]')!.click();
+    await settle();
+    const runs = container.querySelectorAll<HTMLButtonElement>('[data-agent-list] button');
+    expect(runs).toHaveLength(1);
+    expect(runs[0].textContent).toContain('Save the basket between visits');
+    runs[0].click();
+    await settle();
+    expect(container.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toContain('Conversation');
+    expect(container.querySelector('app-observe-pane')).not.toBeNull();
   });
 });

@@ -33,57 +33,36 @@ Before any run starts, Run opens a preview of what the run will start with: its 
 
 ## AI-SDLC mode
 
-The same app has a second mode for taking a change from an idea to open pull requests inside a workspace of git repos: one master repo holds the intents, specs, plans, build logs and reviews, and the product repos hold the code they describe. Kata drives the `hoshin` plugin through the same `kata run` path and shows what a stopped run left behind before anything is discarded. The plugin (1.0.0 or later) owns the workflow itself: it starts, renames and removes changes, commits, accepts documents, finishes builds and declares changes done. Kata starts the agent runs, shows the plugin's answers and keeps the rules a run is held to. Pick the mode on first launch and switch any time from the toolbar.
+The same app has a second mode for taking a change from an idea to a pull request in one git repository with the `hoshin` plugin (3.0.0 or later): the repository's `intent/` folder holds each system's knowledge base and every change's intent, spec, plan, build log and review. Kata reads those files itself, decides where each change stands and what it offers next, and starts the plugin's skills through the same `kata run` path. Pick the mode on first launch and switch any time from the toolbar.
 
-The workspace home lists your workspaces (add or remove one, switch between them) and each system's changes; the AI-SDLC settings dialog holds the mode's own preferences. One change has one page, and it follows the change through these steps:
+The change screens are laid out like a desktop agent app, and nothing shows twice:
 
-- **Start.** New change takes a description and a track. "Let the workflow decide" triages the description, says why, and routes it to the light track or the full pipeline. The plugin makes the change's branch and its own copy of the master repository.
-- **Intent, spec and plan.** The full pipeline. Each document opens on its own tab, and you accept it (or reject the intent, or send feedback) before the next step. A spec or plan that no longer matches the document above it is marked out of date.
-- **Fix.** The light track for a bug or a small enhancement in one repository: one run writes a short intent, spec and plan, which you accept once.
-- **Build.** One agent per repository, several at once, on a build page whose four areas (tasks, activity, changed files, findings) you can arrange; `Ctrl+1` to `Ctrl+4` pick the overview, watch, changes and review arrangements.
-- **Red.** Each plan task names the test that should fail before its code exists, and the build log records whether it did. The task list shows the verdict on every built task, and a task whose test was not seen failing first stands out; picking it shows the test run the plugin recorded on this machine, with its commit, outcome and output.
-- **Changes.** The files each commit on a change branch touched, with a side-by-side diff against the base branch.
-- **Review.** One reviewer per repository plus one across them. Findings are grouped by repository and read from the change's `build/review.md`.
-- **Done.** Declaring a change done is the plugin's step: it verifies the change, pushes every touched repository and opens one pull request per repository through `gh`, the master last, and records them in the change. A change declared done before the plugin recorded pull requests is shown as done, read only.
+- **The sidebar** lists what needs you (a run waiting on a question or a permission, across every change), the **knowledge base** (every file of each repository's context folder: overview, rules, capabilities, data and concepts, integrations, constraints and gaps, workflows and screenshots, plus the system's `policies.md`, with how many commits each context is behind), the **changes** with their stage, and the **agent manager**.
+- **One tab row over the middle** is the only place a document opens: the change's **conversation** (its runs, with questions, permission checks and messages), then **intent, spec, plan, build and review**, each marked done, current or ahead. A change opens on the step it is at.
+- **The composer** under the change does what it offers (accept, reject, revise with a note, write the next document, build, review, done). Every run opens its **run preview** first, where you see the settings and items it will start with and can switch items off. While a run works the composer offers only Cancel.
+- **One pane**, beside the middle or below it, holds one tool at a time: the **changed files** of the change's branch against the default branch (all, committed or uncommitted, or only the files one task's commit changed, with each file's hunks), the plugin's **checks**, or the change's **runs**. Expand fills the window beside the sidebar; close puts it away. A review finding's `file:line` opens that line in the pane.
 
-| Pick the mode | The workspace's changes |
+| Pick the mode | A change at its review step |
 | --- | --- |
-| ![Choosing between the Workbench and AI-SDLC modes](docs/images/sdlc-mode.png) | ![AI-SDLC workspace home](docs/images/sdlc-home.png) |
-| **Switch between workspaces** | **Add a workspace: multiple repos or a single repo** |
-| ![The workspace switcher open](docs/images/sdlc-switcher-open.png) | ![The add workspace dialog with its layout picker and repositories](docs/images/sdlc-add-workspace.png) |
-| **Triage routes a new change** | **The intent, in the product owner's words** |
-| ![Start triage recommending the light track](docs/images/sdlc-start-triage.png) | ![A change's intent document](docs/images/sdlc-change-intent.png) |
-| **The spec, with its diagrams drawn** | **The spec's requirements as Gherkin scenarios** |
-| ![A spec awaiting acceptance, with its flow diagram](docs/images/sdlc-change-spec.png) | ![A spec requirement with its scenarios and an examples table](docs/images/sdlc-spec-scenarios.png) |
-| **The plan, awaiting acceptance** | **Send feedback and run the step again** |
-| ![A plan awaiting acceptance](docs/images/sdlc-change-plan.png) | ![Feedback on a plan before it runs again](docs/images/sdlc-feedback.png) |
-| **A light-track fix awaiting acceptance** | **What a run will start with** |
-| ![A light-track fix awaiting acceptance](docs/images/sdlc-fix.png) | ![The run settings preview before a build](docs/images/sdlc-run-settings.png) |
-| **A run paused on a question** | **What a cancelled run left behind** |
-| ![A spec run paused on a question](docs/images/sdlc-lock-ask.png) | ![The files a cancelled run left behind, before they are discarded](docs/images/sdlc-leftovers.png) |
-| **Watch the build, one agent per repository** | **Each changed file, diffed against the base** |
-| ![The build page in Watch mode](docs/images/sdlc-build.png) | ![A changed file in the side-by-side diff](docs/images/sdlc-changes.png) |
-| **Review findings by repository, beside the diff** | **Did each test fail first?** |
-| ![The build page in Review mode](docs/images/sdlc-review.png) | ![A task whose test passed before its code, with the recorded run](docs/images/sdlc-red.png) |
-| **Done, with one pull request per repository** | |
-| ![A finished change with its pull requests](docs/images/sdlc-done-pr.png) | |
+| ![Choosing between the Workbench and AI-SDLC modes](docs/images/sdlc-mode.png) | ![A built change on its review tab, with the open finding](docs/images/changes-review.png) |
+| **A task's changed files in the pane** | **The pane below the middle** |
+| ![The changed files of task T1 beside the build tab](docs/images/changes-files.png) | ![The changed files pane docked below the change](docs/images/changes-pane-bottom.png) |
+| **The pane expanded** | **The knowledge base** |
+| ![The changed files pane filling the window beside the sidebar](docs/images/changes-pane-expanded.png) | ![A context file of the knowledge base with its freshness and source](docs/images/changes-context.png) |
+| **An intent draft, waiting on you** | **What a run will start with** |
+| ![A change whose intent is a draft, with accept, revise and reject](docs/images/changes-intent.png) | ![The run preview before the spec run starts](docs/images/changes-preview.png) |
+| **The run in the conversation, asking a question** | **Every run, in the agent manager** |
+| ![The spec run paused on a question in the conversation](docs/images/changes-conversation.png) | ![The agent manager listing the working run](docs/images/changes-agents.png) |
+
+The same screens ship in `@satish-krishna/kata-runner` for web hosts (Dojo hosts them over `kata changes` through `Kata.Workflows`), branded through the `--kr-color-*` tokens.
 
 ### Building a change
 
-Building and declaring a change done have prerequisites beyond an authenticated `claude` on your `PATH`:
+The mode needs, beyond an authenticated `claude` on your `PATH`, the `hoshin` plugin at version 3.0.0 or later, Node.js 22.18 or later (or Bun) for the plugin's checks, and `git` and `gh` on your `PATH`, signed in to GitHub, because the skills start them for commits, the push and the pull request. Kata stores no token. The Workbench mode needs none of these.
 
-- The `hoshin` plugin at version 1.0.0 or later, and Node.js 22.18 or later on your `PATH`. Kata reads and changes a change through the plugin's program, which runs on Node. Below that version the mode is blocked and says why.
-- `git` and `gh` on your `PATH`, signed in to GitHub. The plugin starts them for commits, pushes and pull requests as you, and Kata stores no token. The Workbench mode needs neither.
+Every run of a change runs under `permissions.mode = "auto"` with deny rules Kata generates, whatever permission setting the rest of the app uses, because deny rules do not exist under the default bypass posture. The build runs from the accepted plan and may not edit it, and every run that can publish asks you before `git push` and `gh pr create`. One folder holds one run at a time. Closing the Workbench with runs live asks first, names every live run, and cancels them all if you confirm.
 
-A build runs one agent per repository, inside that repository, with several running at once. Each run has its own time limit. Builds always run under `permissions.mode = "auto"` with deny rules (no `git push`, `gh` or `git remote`, no edits to another repository's work), whatever permission setting the rest of the app uses, because deny rules do not exist under the default bypass posture. The build runs in the Workbench's backend, so leaving the build page does not stop it.
-
-**Several changes at once.** Each change runs in its own copy of the master repository, so changes do not share a working tree. They run side by side unless two of them need the same product repository folder; a repository is held by one change at a time for its build and review, and the one that asks second is told which change holds it. The running strip lists every change that is working or needs you, and picking an entry opens the session that waits. Closing the Workbench with runs live asks first, names every running change, and cancels them all if you confirm.
-
-**Team checks.** The checks that judge a change are the team's `build.finish` hooks, committed to the master repository and run by the plugin when a repository's build finishes, so every engineer runs the same gate. The change page shows what each repository's checks came to: passed, failed and what to fix, failed and stopped, could not run, out of date, or not run yet. Checks you kept in the earlier per-machine file (`<kata home>/workbench/checks/<system>.toml`) are not run any more and are not converted; the workspace home tells you once what that file held, read only.
-
-**An accepted gap.** The deny rules apply to Claude's editing tools. A write made from a shell inside a run is not covered by them, and the plugin's guard covers shell commands only for the paths it guards (its hook configuration, the change record, the ledger and pushes). One change's agent could therefore write into another change's copy from a shell; the only layer left there is Claude's own classifier.
-
-The review is only as portable as what was committed: findings are read from `build/review.md` as committed in the master repository, and only when the review wrote none does Kata fall back to the closing words of the review run recorded on this machine.
+**An accepted gap.** The deny rules apply to Claude's editing tools. A write made from a shell inside a run is not covered by them; the only layer left there is Claude's own classifier.
 
 ## Quickstart
 
