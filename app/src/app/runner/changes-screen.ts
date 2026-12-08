@@ -1,45 +1,117 @@
 import { Component, inject } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideFolderOpen, lucidePlay, lucidePlus, lucideRefreshCw, lucideSquare, lucideX } from '@ng-icons/lucide';
+import {
+  lucideBellRing,
+  lucideBookOpen,
+  lucideBot,
+  lucideCheck,
+  lucideChevronDown,
+  lucideChevronLeft,
+  lucideChevronRight,
+  lucideFileDiff,
+  lucideFileText,
+  lucideFolderOpen,
+  lucideGitBranch,
+  lucideGitPullRequest,
+  lucideHistory,
+  lucideImage,
+  lucideListChecks,
+  lucideMaximize2,
+  lucideMessagesSquare,
+  lucideMinimize2,
+  lucidePanelBottom,
+  lucidePanelRight,
+  lucidePlay,
+  lucidePlus,
+  lucideRefreshCw,
+  lucideScale,
+  lucideSquare,
+  lucideX,
+} from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
-import { HlmTableImports } from '@spartan-ng/helm/table';
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
-import { ACTION_WORD, CHECK_WORD, STAGE_TONE, STAGE_WORD, TASK_TONE, TASK_WORD } from '../lib/changes-words';
+import {
+  ACTION_WORD,
+  CHECK_WORD,
+  FILE_STATUS_TONE,
+  FILE_STATUS_WORD,
+  STAGE_TONE,
+  STAGE_WORD,
+  STEP_WORD,
+  TASK_TONE,
+  TASK_WORD,
+} from '../lib/changes-words';
 import { STATUS_LABEL } from '../lib/events';
+import { ChangeDiff } from '../ui/change-diff';
 import { MarkdownBody } from '../ui/markdown-body';
 import { ObservePane } from '../ui/observe-pane';
+import { RunPreviewDialog } from '../ui/run-preview-dialog';
 import { Segmented } from '../ui/segmented';
-import { KataChangesScreenViewModel, type ChangeTab } from './changes-screen.view-model';
+import { KataChangesScreenViewModel, type FileScope, type PaneItem } from './changes-screen.view-model';
 
 /**
- * Kata's change screens for hoshin 3.x: open a repository, pick a change, read its intent, spec, plan, build log and
- * review, do what it offers (accept, reject, or run a hoshin skill), and watch the run beside it, with permission checks,
- * questions and messages. Mount it under `provideKataChanges(...)`.
+ * Kata's change screens for hoshin 3.x, laid out like a desktop agent app. The sidebar lists what needs the person, the
+ * knowledge base (every repository's context folder and the system's policies) and the changes; the middle shows one
+ * change with one tab row (its conversation, then intent, spec, plan, build and review, marked done, current or ahead),
+ * a knowledge file, or the agent manager; a composer under the change does what it offers after a run preview; and one
+ * pane beside or below holds one tool (changed files, checks or runs), which expands to the whole window. Nothing shows
+ * twice. Mount it under `provideKataChanges(...)`.
  */
 @Component({
   selector: 'kata-changes-screen',
   host: { class: 'kata-runner' },
-  imports: [NgIcon, HlmButtonImports, HlmInputImports, HlmTableImports, HlmTextareaImports, MarkdownBody, ObservePane, Segmented],
-  providers: [KataChangesScreenViewModel, provideIcons({ lucideFolderOpen, lucidePlay, lucidePlus, lucideRefreshCw, lucideSquare, lucideX })],
+  imports: [NgIcon, HlmButtonImports, HlmInputImports, HlmTextareaImports, ChangeDiff, MarkdownBody, ObservePane, RunPreviewDialog, Segmented],
+  providers: [
+    KataChangesScreenViewModel,
+    provideIcons({
+      lucideBellRing,
+      lucideBookOpen,
+      lucideBot,
+      lucideCheck,
+      lucideChevronDown,
+      lucideChevronLeft,
+      lucideChevronRight,
+      lucideFileDiff,
+      lucideFileText,
+      lucideFolderOpen,
+      lucideGitBranch,
+      lucideGitPullRequest,
+      lucideHistory,
+      lucideImage,
+      lucideListChecks,
+      lucideMaximize2,
+      lucideMessagesSquare,
+      lucideMinimize2,
+      lucidePanelBottom,
+      lucidePanelRight,
+      lucidePlay,
+      lucidePlus,
+      lucideRefreshCw,
+      lucideScale,
+      lucideSquare,
+      lucideX,
+    }),
+  ],
   templateUrl: './changes-screen.html',
 })
 export class KataChangesScreen {
   protected readonly vm = inject(KataChangesScreenViewModel);
   protected readonly stageWord = STAGE_WORD;
   protected readonly stageTone = STAGE_TONE;
+  protected readonly stepWord = STEP_WORD;
   protected readonly actionWord = ACTION_WORD;
   protected readonly taskWord = TASK_WORD;
   protected readonly taskTone = TASK_TONE;
   protected readonly checkWord = CHECK_WORD;
+  protected readonly fileWord = FILE_STATUS_WORD;
+  protected readonly fileTone = FILE_STATUS_TONE;
   protected readonly runWord = STATUS_LABEL;
-  protected readonly tabs: { value: ChangeTab; label: string }[] = [
-    { value: 'intent', label: 'Intent' },
-    { value: 'spec', label: 'Spec' },
-    { value: 'plan', label: 'Plan' },
-    { value: 'build', label: 'Build' },
-    { value: 'review', label: 'Review' },
-    { value: 'checks', label: 'Checks' },
+  protected readonly paneWord: Record<PaneItem, string> = { files: 'Changed files', checks: 'Checks', runs: 'Runs' };
+  protected readonly scopes: { value: FileScope; label: string }[] = [
+    { value: 'all', label: 'All' },
+    { value: 'committed', label: 'Committed' },
+    { value: 'uncommitted', label: 'Uncommitted' },
   ];
 
   protected text(event: Event): string {

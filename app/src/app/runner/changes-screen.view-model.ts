@@ -1,13 +1,20 @@
 import { Injectable, computed, inject, linkedSignal, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { EMPTY, Subject, catchError, debounceTime, from, map, merge, of, scan, startWith, switchMap, tap } from 'rxjs';
+import type { HoshinChangeRow } from '@bindings/HoshinChangeRow';
 import type { HoshinChangeView } from '@bindings/HoshinChangeView';
 import type { HoshinCheck } from '@bindings/HoshinCheck';
+import type { HoshinDiff } from '@bindings/HoshinDiff';
+import type { HoshinKnowledge } from '@bindings/HoshinKnowledge';
 import type { HoshinOffer } from '@bindings/HoshinOffer';
 import type { HoshinReadiness } from '@bindings/HoshinReadiness';
 import type { HoshinRepoView } from '@bindings/HoshinRepoView';
 import type { HoshinRunRequest } from '@bindings/HoshinRunRequest';
+import type { HoshinStepName } from '@bindings/HoshinStepName';
+import type { RunSpec } from '@bindings/RunSpec';
 import { IDLE, reduce, type RunSnapshot } from '../core/run/reduce';
+import { groupRows, itemSourceLabel, presetRows, settingRows, toGiven, toggle, type PresetRow } from '../lib/given';
+import type { PreviewEnvRow, PreviewSettingRow } from '../ui/run-preview-dialog';
 import { KATA_CHANGES_BACKEND, KATA_CHANGES_HOST, KATA_CHANGES_RUNNER, type KataChangeRef } from './changes-backend';
 import type { KataRunInfo } from './runner-backend';
 
@@ -18,14 +25,34 @@ export type Loaded<T> =
   | { readonly kind: 'ok'; readonly value: T }
   | { readonly kind: 'error'; readonly message: string };
 
-/** The change page's tabs, one per document, plus the checks. */
-export type ChangeTab = 'intent' | 'spec' | 'plan' | 'build' | 'review' | 'checks';
+/** The tabs over the middle: the change's conversation (its runs), then one per document. The only place a document opens. */
+export type ChangeTab = 'conversation' | HoshinStepName;
+
+/** What the middle shows: a change, a file of the knowledge base, every run (the agent manager), or a new change. */
+export type Place = 'change' | 'context' | 'agents' | 'new';
+
+/** The one pane beside the middle holds one tool at a time; documents never open there. */
+export type PaneItem = 'files' | 'checks' | 'runs';
+
+/** Which part of the branch's work the changed files list shows. */
+export type FileScope = 'all' | 'committed' | 'uncommitted';
+
+/** A file of the knowledge base, as the middle shows it. */
+export type KnowledgeOpen = {
+  readonly system: string;
+  readonly repository: string | null;
+  readonly path: string;
+  readonly title: string;
+  readonly markdown: string | null;
+  readonly image: boolean;
+};
 
 const NONE = { kind: 'none' } as const;
 const LOADING = { kind: 'loading' } as const;
 const STARTED: RunSnapshot = { ...IDLE, state: 'running' };
 /** Events after which a document may have changed on disk: a tool finished, or the run ended. */
 const REREAD = new Set(['tool.result', 'run.completed', 'run.error', 'run.cancelled']);
+const ENDED = new Set(['run.completed', 'run.error', 'run.cancelled']);
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -39,14 +66,20 @@ function loaded<T>(call: () => Promise<T>) {
   );
 }
 
+/** Keeps the last answer on screen while the same thing is read again. */
+function keep<T>(last: Loaded<T>, next: Loaded<T>): Loaded<T> {
+  return next.kind === 'loading' && last.kind === 'ok' ? last : next;
+}
+
 const sameRef = (a: KataChangeRef | null, b: KataChangeRef | null) => a?.system === b?.system && a?.change === b?.change;
 
 /**
- * The change screens' state, over the host's `KataChangesBackend` and `KataRunnerBackend`: the repository opened, the
- * change picked, its documents, build log and review as Kata's Rust library read them, the actions it offers, and the
- * run of the change on screen. Every decision is the library's: the stage, the actions and whether each takes a note
- * come with the change. This class arranges them, starts what the person picks, and reads the change again while its
- * run works, so the build's task list moves as the log grows.
+ * The change screens' state, over the host's `KataChangesBackend` and `KataRunnerBackend`: the repository opened, its
+ * knowledge base and changes, the change picked with its documents, pipeline, changed files and runs, the one tool pane,
+ * and the agent manager over every run. Every decision is the library's: the stage, the pipeline, the actions and
+ * whether each takes a note, the diff and which files each task's commit changed come with the answers. This class
+ * arranges them, filters lists, starts what the person picks after a preview, and reads the change again while its
+ * run works, so the task list and the changed files move as the run writes.
  */
 @Injectable()
 export class KataChangesScreenViewModel {
@@ -73,9 +106,9 @@ export class KataChangesScreenViewModel {
   );
 
   readonly repo = toSignal(
-    merge(toObservable(computed(() => [this.folder(), this.repoReads()] as const))).pipe(
+    toObservable(computed(() => [this.folder(), this.repoReads()] as const)).pipe(
       switchMap(([folder]) => (folder === null ? of<Loaded<HoshinRepoView>>(NONE) : loaded(() => this.backend.repo(folder)))),
-      scan((last: Loaded<HoshinRepoView>, next) => (next.kind === 'loading' && last.kind === 'ok' ? last : next), NONE as Loaded<HoshinRepoView>),
+      scan(keep<HoshinRepoView>, NONE as Loaded<HoshinRepoView>),
     ),
     { initialValue: NONE as Loaded<HoshinRepoView> },
   );
@@ -83,6 +116,57 @@ export class KataChangesScreenViewModel {
   readonly root = computed(() => {
     const repo = this.repo();
     return repo.kind === 'ok' ? repo.value.root : null;
+  });
+  /** The last part of the root, the name the sidebar shows. */
+  readonly repoName = computed(() => this.root()?.split(/[\\/]/).filter(Boolean).pop() ?? null);
+  readonly systems = computed(() => {
+    const repo = this.repo();
+    return repo.kind === 'ok' ? repo.value.systems : [];
+  });
+
+  /** Every system's knowledge base, read with the repository. */
+  readonly knowledge = toSignal(
+    toObservable(computed(() => [this.root(), this.repoReads()] as const)).pipe(
+      switchMap(([root]) => (root === null ? of<Loaded<readonly HoshinKnowledge[]>>(NONE) : loaded(() => this.backend.context(root)))),
+      scan(keep<readonly HoshinKnowledge[]>, NONE as Loaded<readonly HoshinKnowledge[]>),
+    ),
+    { initialValue: NONE as Loaded<readonly HoshinKnowledge[]> },
+  );
+  readonly knowledgeList = computed(() => {
+    const k = this.knowledge();
+    return k.kind === 'ok' ? k.value : [];
+  });
+  /** The repositories whose files the sidebar folds away, by `system/repository`. */
+  readonly folded = signal<ReadonlySet<string>>(new Set());
+
+  /** What the middle shows. */
+  readonly place = signal<Place>('change');
+  /** The knowledge file open in the middle, by its path from the root. */
+  readonly contextPath = signal<string | null>(null);
+  readonly contextFile = computed<KnowledgeOpen | null>(() => {
+    const path = this.contextPath();
+    if (path === null) return null;
+    for (const k of this.knowledgeList()) {
+      if (k.policies?.path === path) return { system: k.system, repository: null, path, title: 'Policies', markdown: k.policies.markdown, image: false };
+      for (const r of k.repositories) {
+        const f = r.files.find((file) => file.path === path);
+        if (f) return { system: k.system, repository: r.context.repository, path, title: f.title, markdown: f.markdown, image: f.kind === 'image' };
+      }
+    }
+    return null;
+  });
+  /** The context the open file belongs to: its freshness and source commit. */
+  readonly contextOf = computed(() => {
+    const open = this.contextFile();
+    if (open === null || open.repository === null) return null;
+    return this.knowledgeList().find((k) => k.system === open.system)?.repositories.find((r) => r.context.repository === open.repository)?.context ?? null;
+  });
+  /** The changes of the open file's system whose scope names its repository. */
+  readonly contextUsedBy = computed<readonly HoshinChangeRow[]>(() => {
+    const open = this.contextFile();
+    if (open === null) return [];
+    const changes = this.systems().find((s) => s.name === open.system)?.changes ?? [];
+    return open.repository === null ? changes : changes.filter((c) => c.scope === null || c.scope === open.repository);
   });
 
   /** The change on screen: the host's pick when it routes, else the person's last click. */
@@ -110,29 +194,12 @@ export class KataChangesScreenViewModel {
     return change.kind === 'ok' && this.sameChange(change.value) ? change.value : null;
   });
 
-  /** The tab on screen; a new change opens on the tab of the document it stands at. */
+  /** The tab on screen; a change opens on the document of the step it is at, and on its conversation while a run works. */
   readonly tab = linkedSignal<HoshinChangeView | null, ChangeTab>({
     source: this.view,
     computation: (view, previous) => {
       if (view !== null && previous?.source?.folder === view.folder) return previous.value;
-      switch (view?.row.stage) {
-        case 'readyForSpec':
-        case 'specDraft':
-        case 'specRejected':
-          return 'spec';
-        case 'readyToPlan':
-        case 'planDraft':
-        case 'planRejected':
-          return 'plan';
-        case 'readyToBuild':
-        case 'building':
-        case 'built':
-          return 'build';
-        case 'reviewed':
-          return 'review';
-        default:
-          return 'intent';
-      }
+      return view?.steps.find((s) => s.state === 'current')?.name ?? 'intent';
     },
   });
 
@@ -144,16 +211,28 @@ export class KataChangesScreenViewModel {
     ),
     { initialValue: [] as readonly KataRunInfo[] },
   );
+  /** Every change of the repository, for naming a run by the change it belongs to. */
+  private readonly rows = computed(() => this.systems().flatMap((s) => s.changes));
+  /** The change a run belongs to, by the run-spec name the library gave its runs. */
+  rowOf(run: KataRunInfo): HoshinChangeRow | null {
+    return this.rows().find((r) => run.name.startsWith(r.runPrefix)) ?? null;
+  }
+  /** The runs that wait on a person, across every change. */
+  readonly needsYou = computed(() => this.runs().filter((r) => r.state === 'awaiting'));
+  /** How many runs work now, across every change. */
+  readonly working = computed(() => this.runs().filter((r) => r.state === 'running' || r.state === 'awaiting').length);
+
   /** The runs of the change on screen, by the run-spec name the library gave them. */
   readonly changeRuns = computed(() => {
     const prefix = this.view()?.runPrefix;
     return prefix ? this.runs().filter((r) => r.name.startsWith(prefix)) : [];
   });
-  /** The run on screen: the one picked or just started while this change is on screen, else the change's newest. */
-  readonly runId = linkedSignal<{ readonly prefix: string | null; readonly newest: string | null }, string | null>({
-    source: () => ({ prefix: this.view()?.runPrefix ?? null, newest: this.changeRuns()[0]?.id ?? null }),
-    computation: (source, previous) =>
-      previous && previous.source.prefix === source.prefix && previous.value !== null ? previous.value : source.newest,
+  /** The run the person picked or started last; it stays on screen while it is one of the change's runs. */
+  private readonly picked = signal<string | null>(null);
+  readonly runId = computed(() => {
+    const picked = this.picked();
+    const runs = this.changeRuns();
+    return picked !== null && runs.some((r) => r.id === picked) ? picked : (runs[0]?.id ?? null);
   });
   readonly runInfo = computed(() => this.runs().find((r) => r.id === this.runId()) ?? null);
 
@@ -165,9 +244,10 @@ export class KataChangesScreenViewModel {
           : this.runner.events(id).pipe(
               tap((ev) => {
                 if (REREAD.has(ev.type)) this.rereads.next();
-                if (ev.type === 'run.completed' || ev.type === 'run.error' || ev.type === 'run.cancelled') {
+                if (ENDED.has(ev.type)) {
                   this.repoReads.update((n) => n + 1);
                   this.runReads.update((n) => n + 1);
+                  this.diffReads.update((n) => n + 1);
                 }
               }),
               scan((s: RunSnapshot, ev) => reduce(s, ev), STARTED),
@@ -188,15 +268,73 @@ export class KataChangesScreenViewModel {
    * screen offers nothing (the library's `HoshinAction::offered` rule, applied here because only the host knows a run is live).
    */
   readonly offers = computed(() => (this.live() ? [] : (this.view()?.offers ?? [])));
+  /** Whether the composer shows the note: some offer takes one. */
+  readonly takesNote = computed(() => this.offers().some((o) => o.note !== 'none'));
   /** The engineer's note for the next action: feedback for a revision, or instructions for a run. */
   readonly note = signal('');
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
 
+  /** The one tool pane: which tool it holds, where it sits, and whether it fills the window beside the sidebar. */
+  readonly pane = signal<PaneItem | null>(null);
+  readonly paneAt = signal<'right' | 'bottom'>('right');
+  readonly paneFull = signal(false);
+
+  private readonly diffReads = signal(0);
+  /** The change's diff, read while the changed files are in the pane. */
+  readonly diff = toSignal(
+    toObservable(computed(() => [this.root(), this.selected(), this.pane() === 'files', this.diffReads()] as const)).pipe(
+      switchMap(([root, ref, wanted]) =>
+        root === null || ref === null || !wanted ? of<Loaded<HoshinDiff>>(NONE) : loaded(() => this.backend.diff(root, ref.system, ref.change)),
+      ),
+      scan(keep<HoshinDiff>, NONE as Loaded<HoshinDiff>),
+    ),
+    { initialValue: NONE as Loaded<HoshinDiff> },
+  );
+  readonly fileScope = signal<FileScope>('all');
+  /** The task whose commit's files the list shows; null for every file. */
+  readonly fileTask = signal<string | null>(null);
+  /** The file whose hunks the pane shows. */
+  readonly openFile = signal<string | null>(null);
+  /** The line a finding names, highlighted in the open file. */
+  readonly openLine = signal<number | null>(null);
+  readonly files = computed(() => {
+    const d = this.diff();
+    if (d.kind !== 'ok') return [];
+    const scope = this.fileScope();
+    const task = this.fileTask();
+    const only = task === null ? null : new Set(d.value.tasks.find((t) => t.task === task)?.files ?? []);
+    return d.value.files.filter(
+      (f) => (scope === 'all' || (scope === 'committed' ? f.committed : f.uncommitted)) && (only === null || only.has(f.path)),
+    );
+  });
+  readonly openedFile = computed(() => {
+    const d = this.diff();
+    return d.kind === 'ok' ? (d.value.files.find((f) => f.path === this.openFile()) ?? null) : null;
+  });
+  /** The tasks whose commit the diff could read, for the task filter. */
+  readonly taskFiles = computed(() => {
+    const d = this.diff();
+    return d.kind === 'ok' ? d.value.tasks : [];
+  });
+
   readonly checks = signal<Loaded<readonly HoshinCheck[]>>(NONE);
   /** The description of a new change, and the system it goes in. */
   readonly newChange = signal<{ system: string; description: string } | null>(null);
   readonly draft = signal('');
+
+  /** The run preview between an offer and its start: open once the run-spec is read. */
+  readonly previewOpen = signal(false);
+  readonly previewBusy = signal(false);
+  readonly previewTitle = signal('Run preview');
+  private readonly previewRows = signal<PresetRow[]>([]);
+  readonly previewGroups = computed(() => groupRows(this.previewRows()));
+  readonly previewSettings = signal<PreviewSettingRow[]>([]);
+  readonly previewEnv = signal<PreviewEnvRow[]>([]);
+  readonly previewWarnings = signal<string[]>([]);
+  readonly previewEmptyRoom = signal(false);
+  private previewSpec: RunSpec | null = null;
+  private previewDone: (() => void) | null = null;
 
   async pickFolder(): Promise<void> {
     const folder = await this.host.pickFolder?.();
@@ -214,54 +352,125 @@ export class KataChangesScreenViewModel {
   reload(): void {
     this.repoReads.update((n) => n + 1);
     this.changeReads.update((n) => n + 1);
+    this.diffReads.update((n) => n + 1);
   }
 
   select(ref: KataChangeRef | null): void {
+    this.place.set('change');
     if (sameRef(ref, this.selected())) return;
     this.selected.set(ref);
     this.note.set('');
     this.error.set(null);
     this.checks.set(NONE);
+    this.fileTask.set(null);
+    this.openFile.set(null);
     this.host.onChangeSelected?.(ref);
   }
 
-  /** Does what an offer names: a run of a skill, or an edit of a document's status. */
+  openContext(path: string): void {
+    this.contextPath.set(path);
+    this.place.set('context');
+  }
+
+  toggleFold(key: string): void {
+    this.folded.update((s) => {
+      const next = new Set(s);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
+
+  showAgents(): void {
+    this.place.set('agents');
+  }
+
+  /** Opens a run from the agent manager or the needs-you list: its change, on the conversation, with the run on screen. */
+  openRun(run: KataRunInfo): void {
+    const row = this.rowOf(run);
+    if (row === null) return;
+    this.select({ system: row.system, change: row.change });
+    this.picked.set(run.id);
+    this.tab.set('conversation');
+  }
+
+  showPane(item: PaneItem): void {
+    if (this.pane() === item) {
+      this.closePane();
+      return;
+    }
+    this.pane.set(item);
+  }
+
+  closePane(): void {
+    this.pane.set(null);
+    this.paneFull.set(false);
+  }
+
+  movePane(): void {
+    this.paneAt.update((at) => (at === 'right' ? 'bottom' : 'right'));
+  }
+
+  expandPane(): void {
+    this.paneFull.update((full) => !full);
+  }
+
+  /** The changed files a task's commit made, in the pane. */
+  showTaskFiles(task: string): void {
+    this.fileTask.set(task);
+    this.fileScope.set('all');
+    this.openFile.set(null);
+    this.pane.set('files');
+  }
+
+  /** The file and line a review finding names (`path:line`), in the pane. */
+  showFinding(where: string): void {
+    const at = /^(.*?)(?::(\d+))?$/.exec(where.trim());
+    this.fileTask.set(null);
+    this.fileScope.set('all');
+    this.openFile.set(at?.[1] ?? where);
+    this.openLine.set(at?.[2] ? Number(at[2]) : null);
+    this.pane.set('files');
+  }
+
+  pickFile(path: string | null): void {
+    this.openFile.set(path);
+    this.openLine.set(null);
+  }
+
+  /** Does what an offer names: a run of a skill after its preview, or an edit of a document's status. */
   async act(offer: HoshinOffer): Promise<void> {
     const root = this.root();
     const ref = this.selected();
     if (root === null || ref === null || this.busy()) return;
     const note = this.note().trim();
-    this.busy.set(true);
-    this.error.set(null);
-    try {
-      if (offer.run) {
-        await this.start(root, { kind: 'change', system: ref.system, change: ref.change, action: offer.action, ...(note ? { note } : {}) });
-      } else {
-        await this.backend.set(root, ref.system, ref.change, offer.action);
-        this.repoReads.update((n) => n + 1);
-        this.changeReads.update((n) => n + 1);
-      }
-      this.note.set('');
-    } catch (e) {
-      this.error.set(messageOf(e));
-    } finally {
-      this.busy.set(false);
+    if (offer.run) {
+      await this.preview(root, { kind: 'change', system: ref.system, change: ref.change, action: offer.action, ...(note ? { note } : {}) }, () => this.note.set(''));
+      return;
     }
+    await this.guarded(async () => {
+      await this.backend.set(root, ref.system, ref.change, offer.action);
+      this.repoReads.update((n) => n + 1);
+      this.changeReads.update((n) => n + 1);
+      this.note.set('');
+    });
   }
 
   /** Runs the context skill for a system: it writes or refreshes the system's context files. */
   async refreshContext(system: string): Promise<void> {
     const root = this.root();
     if (root === null || this.busy()) return;
-    await this.guarded(() => this.start(root, { kind: 'context', system }));
+    await this.preview(root, { kind: 'context', system }, () => undefined);
   }
 
   beginNewChange(system: string): void {
     this.newChange.set({ system, description: '' });
+    this.place.set('new');
   }
 
   cancelNewChange(): void {
     this.newChange.set(null);
+    this.place.set('change');
   }
 
   setNewChangeText(description: string): void {
@@ -272,9 +481,9 @@ export class KataChangesScreenViewModel {
     const root = this.root();
     const draft = this.newChange();
     if (root === null || draft === null || this.busy()) return;
-    await this.guarded(async () => {
-      await this.start(root, { kind: 'newChange', system: draft.system, description: draft.description });
+    await this.preview(root, { kind: 'newChange', system: draft.system, description: draft.description }, () => {
       this.newChange.set(null);
+      this.place.set('agents');
     });
   }
 
@@ -291,7 +500,32 @@ export class KataChangesScreenViewModel {
   }
 
   pickRun(runId: string): void {
-    this.runId.set(runId);
+    this.picked.set(runId);
+    this.tab.set('conversation');
+  }
+
+  togglePreview(event: { key: string; off: boolean }): void {
+    this.previewRows.update((rows) => toggle(rows, event.key, event.off));
+  }
+
+  cancelPreview(): void {
+    this.closePreview();
+  }
+
+  /** Starts the previewed run with the items the person left on, and puts it on screen. */
+  async confirmPreview(): Promise<void> {
+    const spec = this.previewSpec;
+    const done = this.previewDone;
+    if (spec === null || this.previewBusy() || this.busy()) return;
+    const given = toGiven(this.previewRows(), spec.given ?? undefined);
+    this.closePreview();
+    await this.guarded(async () => {
+      const started = await this.runner.start({ ...spec, given });
+      this.runReads.update((n) => n + 1);
+      this.picked.set(started.id);
+      this.tab.set('conversation');
+      done?.();
+    });
   }
 
   answer(event: { id: string; answers: string[][] }): Promise<void> {
@@ -314,11 +548,43 @@ export class KataChangesScreenViewModel {
     });
   }
 
-  private async start(root: string, request: HoshinRunRequest): Promise<void> {
-    const spec = await this.backend.runSpec(root, request);
-    const started = await this.runner.start(spec);
-    this.runReads.update((n) => n + 1);
-    this.runId.set(started.id);
+  /** Reads the run-spec and what a run of it would be given, and opens the preview; the run starts on its confirm. */
+  private async preview(root: string, request: HoshinRunRequest, done: () => void): Promise<void> {
+    if (this.previewOpen()) return;
+    await this.guarded(async () => {
+      const spec = await this.backend.runSpec(root, request);
+      this.previewSpec = spec;
+      this.previewDone = done;
+      this.previewTitle.set(`Run preview · ${spec.name}`);
+      this.previewOpen.set(true);
+      this.previewBusy.set(true);
+      try {
+        const resolved = await this.runner.preview(spec);
+        if (this.previewSpec !== spec) return;
+        const preset = presetRows(resolved, { workdir: spec.workdir, session: new Set(), job: spec.given ?? null, build: null });
+        this.previewRows.set(preset.rows);
+        this.previewWarnings.set(preset.warnings);
+        this.previewEmptyRoom.set(resolved.empty_room);
+        this.previewSettings.set(settingRows(resolved.settings, 'workbench'));
+        this.previewEnv.set(resolved.env.map((e) => ({ name: e.name, source: itemSourceLabel(e.source), apiKey: e.api_key })));
+        this.previewBusy.set(false);
+      } catch (e) {
+        this.closePreview();
+        throw e;
+      }
+    });
+  }
+
+  private closePreview(): void {
+    this.previewSpec = null;
+    this.previewDone = null;
+    this.previewOpen.set(false);
+    this.previewBusy.set(false);
+    this.previewRows.set([]);
+    this.previewSettings.set([]);
+    this.previewEnv.set([]);
+    this.previewWarnings.set([]);
+    this.previewEmptyRoom.set(false);
   }
 
   private async guarded(work: () => Promise<void>): Promise<void> {

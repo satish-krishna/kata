@@ -48,6 +48,20 @@ public sealed class InProcessKataChanges : IKataChanges
         return RunAsync(["show", folder, system, change], cancellationToken);
     }
 
+    public Task<KataChangesResult> ContextAsync(string folder, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(folder);
+        return RunAsync(["context", folder], cancellationToken);
+    }
+
+    public Task<KataChangesResult> DiffAsync(string folder, string system, string change, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(folder);
+        ArgumentException.ThrowIfNullOrWhiteSpace(system);
+        ArgumentException.ThrowIfNullOrWhiteSpace(change);
+        return RunAsync(["diff", folder, system, change], cancellationToken);
+    }
+
     public Task<KataChangesResult> SetAsync(string folder, string system, string change, KataChangeEdit edit, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(folder);

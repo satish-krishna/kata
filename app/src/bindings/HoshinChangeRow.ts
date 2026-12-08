@@ -17,4 +17,8 @@ title: string, author: string | null, date: string | null, scope: string | null,
 /**
  * Findings still open in the review; 0 without one.
  */
-openFindings: number, };
+openFindings: number, 
+/**
+ * The run-spec name every run of this change starts with, so a host can tell its runs from others.
+ */
+runPrefix: string, };

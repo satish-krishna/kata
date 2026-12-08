@@ -6,7 +6,9 @@
 //! folder, system or change cannot be read (the reason on stderr).
 
 use clap::{Subcommand, ValueEnum};
-use kata_sdlc::repo::{accept, checks, machine, runspec, stage::HoshinAction, view};
+use kata_sdlc::repo::{
+    accept, checks, diff, knowledge, machine, runspec, stage::HoshinAction, view,
+};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -26,6 +28,15 @@ pub enum ChangesCmd {
     Repo { folder: PathBuf },
     /// One change in full.
     Show {
+        folder: PathBuf,
+        system: String,
+        change: String,
+    },
+    /// Every system's knowledge: each file of each repository's context folder, and the system's `policies.md`.
+    Context { folder: PathBuf },
+    /// What the change's branch changed against the default branch: each file, committed or not, with its hunks,
+    /// and the files each build task's commit changed.
+    Diff {
         folder: PathBuf,
         system: String,
         change: String,
@@ -113,6 +124,21 @@ pub fn run(cmd: ChangesCmd) -> ExitCode {
             change,
         } => match root(&folder).and_then(|r| view::change(&r, &system, &change)) {
             Ok(change) => print(&change),
+            Err(e) => fail(e),
+        },
+        ChangesCmd::Context { folder } => match knowledge::knowledge(&folder) {
+            Ok(k) => print(&k),
+            Err(e) => fail(e),
+        },
+        ChangesCmd::Diff {
+            folder,
+            system,
+            change,
+        } => match root(&folder)
+            .map_err(diff::DiffError::from)
+            .and_then(|r| diff::diff(&r, &system, &change))
+        {
+            Ok(d) => print(&d),
             Err(e) => fail(e),
         },
         ChangesCmd::Set {

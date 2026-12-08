@@ -195,3 +195,41 @@ fn ready_reads_the_plugin_version() {
     assert_eq!(out["kind"], "ready", "{out}");
     assert_eq!(out["version"], "3.0.0");
 }
+
+#[test]
+fn context_reads_a_systems_knowledge_and_diff_reads_the_branch() {
+    let (_dir, root) = repo();
+    write(
+        &root,
+        "intent/demo/context/greeter/overview.md",
+        "---\nsystem: demo\nrepository: greeter\n---\n# Context: greeter\n",
+    );
+    write(&root, "intent/demo/context/greeter/rules.md", "# Rules\n");
+    write(&root, "intent/demo/policies.md", "# Policies\n");
+    let root_s = root.to_str().unwrap();
+    let all = json(&kata(&["context", root_s]));
+    assert_eq!(all[0]["system"], "demo");
+    let k = &all[0];
+    assert_eq!(k["policies"]["path"], "intent/demo/policies.md");
+    assert_eq!(k["repositories"][0]["context"]["repository"], "greeter");
+    assert_eq!(k["repositories"][0]["files"][1]["name"], "rules.md");
+    assert_eq!(k["repositories"][0]["files"][1]["kind"], "markdown");
+
+    git(&root, &["switch", "-q", "-c", "greet"]);
+    write(&root, "src/greet.txt", "hello\n");
+    let d = json(&kata(&["diff", root_s, "demo", "greet-by-name"]));
+    assert_eq!(d["branch"], "greet");
+    assert_eq!(d["baseBranch"], "main");
+    let greet = d["files"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["path"] == "src/greet.txt")
+        .unwrap();
+    assert_eq!(greet["status"], "added");
+    assert_eq!(greet["uncommitted"], true);
+    assert_eq!(greet["hunks"][0]["lines"][0]["text"], "hello");
+
+    let missing = kata(&["diff", root_s, "demo", "missing"]);
+    assert_eq!(missing.status.code(), Some(2));
+}

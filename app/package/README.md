@@ -14,7 +14,9 @@ const injector = createEnvironmentInjector(
 // mount KataRunnerScreen with that injector
 ```
 
-Load `@satish-krishna/kata-runner/styles.css` once, and let Tailwind scan the package (`@source "../node_modules/@satish-krishna/kata-runner";`). ## Theming
+Load `@satish-krishna/kata-runner/styles.css` once, and let Tailwind scan the package (`@source "../node_modules/@satish-krishna/kata-runner";`).
+
+## Theming
 
 The screens are themed through `--kr-color-*` and `--kr-radius-*` custom properties. A host sets any of them on `:root` (and under its dark-theme selector) to apply its brand; dialogs and menus open in an overlay outside the screen, so set them on `:root` rather than on `kata-runner-screen`. Each one left unset falls back to the host's spartan token, so a spartan host is branded with no overrides at all.
 
@@ -48,3 +50,20 @@ The backend port, in `KataRunnerBackend`:
 | `answer`, `decide`, `say`, `cancel` | The engine's `answer`, `decide`, `say` and `cancel` stdin lines |
 
 In .NET, `Kata.Workflows`' `IKataRunner` gives a host the run calls over one `kata run` process, and `IKataPreviewer` gives `preview`. Built from `app/` in the Kata repository with `npm run build:lib`.
+
+## The change screens
+
+`KataChangesScreen` is the hoshin 3.x repository mode, laid out like a desktop agent app: a sidebar (what needs the person, the knowledge base of every repository's context folder and the system's `policies.md`, the changes, the agent manager), one tab row over the middle (the change's conversation, then intent, spec, plan, build and review, marked done, current or ahead), a composer that previews every run before it starts, and one tool pane (changed files, checks or runs) beside or below the middle that expands to the whole window. Mount it under `provideKataChanges({ backend, runner, host })`; `runner` is the `KataRunnerBackend` above, and `backend` is `KataChangesBackend`:
+
+| Method | What the host does |
+|---|---|
+| `ready(workdir)` | `kata changes ready` |
+| `repo(folder)` | `kata changes repo` |
+| `show(root, system, change)` | `kata changes show` |
+| `context(root)` | `kata changes context`: every system's knowledge base, by system |
+| `diff(root, system, change)` | `kata changes diff`: the branch's changed files against the default branch, with hunks and each task's files |
+| `set(root, system, change, action)` | `kata changes set` |
+| `check(root, system, change)` | `kata changes check` |
+| `runSpec(root, request)` | `kata changes runspec` |
+
+In .NET, `IKataChanges` gives a host each of these (`ContextAsync` and `DiffAsync` for the two reads above).

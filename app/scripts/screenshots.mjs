@@ -4,7 +4,7 @@
 // `tauri:dev` on 1420), drives the installed Chrome via playwright-core, and
 // captures the key views in browser/fixtures mode (outside Tauri the transport
 // is the mock one — deterministic, no live engine): the Workbench (compose, observe, library), then
-// the `sdlc-*` views of parity/capture.mjs (the mode choice).
+// the `sdlc-*` views of parity/capture.mjs (the mode choice), then the change screens (`changes-*`).
 //
 //   npm run screenshots                 # serve with ng serve, capture all views
 //   npm run screenshots -- --url URL    # capture against an already-running server
@@ -159,6 +159,50 @@ async function capture(base) {
     console.log(`captured ${v.name}`);
     await shot.close();
   }
+
+  // The change screens (hoshin 3.x): the README's AI-SDLC table.
+  const changePage = async (change) => {
+    const p = await browser.newPage({ viewport: VIEWPORT, deviceScaleFactor: SCALE });
+    await p.emulateMedia({ reducedMotion: "reduce" });
+    await p.goto(`${base}/changes?folder=/work/shop&change=shop/${change}`, { waitUntil: "networkidle" });
+    await p.waitForSelector(".kc-tabs", { state: "visible", timeout: 30_000 });
+    await p.evaluate(() => document.fonts.ready);
+    return p;
+  };
+  const changeShot = async (p, name) => {
+    await p.waitForTimeout(450);
+    const file = join(outDir, `${name}.png`);
+    await p.screenshot({ path: file, animations: "disabled", caret: "hide" });
+    written.push(file);
+    console.log(`captured ${name}`);
+  };
+  let cp = await changePage("greet-by-name");
+  await changeShot(cp, "changes-review");
+  await cp.getByRole("tab", { name: "Build" }).click();
+  await cp.locator('button[aria-label="Changed files of T1"]').click();
+  await cp.locator("[data-file]").first().click();
+  await changeShot(cp, "changes-files");
+  await cp.locator("[data-pane-move]").click();
+  await changeShot(cp, "changes-pane-bottom");
+  await cp.locator("[data-pane-move]").click();
+  await cp.locator("[data-pane-expand]").click();
+  await changeShot(cp, "changes-pane-expanded");
+  await cp.locator("[data-pane-close]").click();
+  await cp.locator("[data-context-file]").nth(1).click();
+  await changeShot(cp, "changes-context");
+  await cp.close();
+  cp = await changePage("keep-basket");
+  await changeShot(cp, "changes-intent");
+  await cp.locator('[data-action="acceptIntent"]').click();
+  await cp.locator('[data-action="writeSpec"]').click();
+  await cp.getByRole("dialog").waitFor();
+  await changeShot(cp, "changes-preview");
+  await cp.getByRole("button", { name: "Start run" }).click();
+  await cp.waitForSelector(".k-ask", { timeout: 30_000 });
+  await changeShot(cp, "changes-conversation");
+  await cp.locator("[data-agents]").click();
+  await changeShot(cp, "changes-agents");
+  await cp.close();
 
   await browser.close();
 

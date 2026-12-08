@@ -1,248 +1,640 @@
-<div class="wb-panes kr-screen">
-  <div class="wb-pane wb-pane--rail">
-    <div class="wb-rail__head">
-      <span class="kata-eyebrow">Repository</span>
+<div
+  class="kc kr-screen"
+  [class.kc--pane]="vm.pane() !== null"
+  [class.kc--bottom]="vm.pane() !== null && vm.paneAt() === 'bottom'"
+  [class.kc--full]="vm.pane() !== null && vm.paneFull()"
+>
+  <!-- The sidebar: needs you, the knowledge base, the changes, the agent manager. -->
+  <aside class="kc-side" aria-label="Repository">
+    <div class="kc-side__head">
+      <div class="kc-side__repo">
+        <span class="kc-side__name" [attr.title]="vm.root() ?? ''">{{ vm.repoName() ?? 'No repository' }}</span>
+        @if (vm.repo(); as repo) {
+          @if (repo.kind === 'ok' && repo.value.branch) {
+            <span class="kc-chip" data-branch><ng-icon name="lucideGitBranch" size="12" />{{ repo.value.branch }}</span>
+          }
+        }
+      </div>
       <div class="kr-head__actions">
+        @if (vm.canPick) {
+          <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Open a repository folder" data-pick-folder (click)="vm.pickFolder()">
+            <ng-icon name="lucideFolderOpen" size="14" />
+          </button>
+        }
         @if (vm.root() !== null) {
-          <button hlmBtn variant="ghost" size="sm" type="button" aria-label="Read the repository again" (click)="vm.reload()">
+          <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Read the repository again" (click)="vm.reload()">
             <ng-icon name="lucideRefreshCw" size="14" />
           </button>
         }
       </div>
     </div>
-    <div class="wb-pane__body">
+    @if (!vm.canPick) {
       <div class="kc-open">
-        @if (vm.canPick) {
-          <button hlmBtn variant="secondary" size="sm" type="button" data-pick-folder (click)="vm.pickFolder()">
-            <ng-icon name="lucideFolderOpen" size="14" />Open folder
-          </button>
-        } @else {
-          <input
-            hlmInput
-            variant="mono"
-            aria-label="Repository folder"
-            placeholder="Repository folder"
-            [value]="vm.folderDraft()"
-            (input)="vm.folderDraft.set(text($event))"
-            (keydown.enter)="vm.open(vm.folderDraft())"
-          />
-          <button hlmBtn variant="secondary" size="sm" type="button" data-open-folder (click)="vm.open(vm.folderDraft())">Open</button>
-        }
+        <input
+          hlmInput
+          variant="mono"
+          aria-label="Repository folder"
+          placeholder="Repository folder"
+          [value]="vm.folderDraft()"
+          (input)="vm.folderDraft.set(text($event))"
+          (keydown.enter)="vm.open(vm.folderDraft())"
+        />
+        <button hlmBtn variant="secondary" size="sm" type="button" data-open-folder (click)="vm.open(vm.folderDraft())">Open</button>
       </div>
-
-      @if (vm.readiness(); as ready) {
-        @if (ready.kind === 'error') {
-          <p class="kc-note kc-note--error">{{ ready.message }}</p>
-        } @else if (ready.kind === 'ok' && ready.value.kind === 'blocked') {
-          <p class="kc-note kc-note--error" data-blocked>{{ ready.value.message }}</p>
-        }
+    }
+    @if (vm.readiness(); as ready) {
+      @if (ready.kind === 'error') {
+        <p class="kc-note kc-note--error kc-side__note">{{ ready.message }}</p>
+      } @else if (ready.kind === 'ok' && ready.value.kind === 'blocked') {
+        <p class="kc-note kc-note--error kc-side__note" data-blocked>{{ ready.value.message }}</p>
       }
+    }
 
+    <nav class="kc-side__body" aria-label="Changes and context">
       @switch (vm.repo().kind) {
         @case ('none') {
-          <p class="wb-rail__empty">Open a repository to see its changes.</p>
+          <p class="kc-side__empty">Open a repository to see its changes and its knowledge base.</p>
         }
         @case ('loading') {
-          <p class="wb-rail__empty">Reading the repository…</p>
+          <p class="kc-side__empty">Reading the repository…</p>
         }
       }
       @if (vm.repo(); as repo) {
         @if (repo.kind === 'error') {
-          <p class="kc-note kc-note--error">{{ repo.message }}</p>
+          <p class="kc-note kc-note--error kc-side__note">{{ repo.message }}</p>
         }
-        @if (repo.kind === 'ok') {
-          <p class="kc-root" [attr.title]="repo.value.root">{{ repo.value.root }}@if (repo.value.branch) { · {{ repo.value.branch }}}</p>
-          @for (system of repo.value.systems; track system.name) {
-            <div class="wb-rail__section" data-system>
-              <div class="wb-rail__label">
-                {{ system.name }}
-                <span class="wb-rail__count">{{ system.changes.length }}</span>
-              </div>
-              @for (row of system.changes; track row.change) {
-                <div
-                  class="wb-hist"
-                  [class.wb-hist--active]="vm.selected()?.system === row.system && vm.selected()?.change === row.change"
-                  role="button"
-                  tabindex="0"
-                  [attr.aria-label]="'Open change ' + row.title"
-                  (click)="vm.select({ system: row.system, change: row.change })"
-                  (keydown.enter)="vm.select({ system: row.system, change: row.change })"
-                  data-change-row
+      }
+
+      @if (vm.needsYou().length > 0) {
+        <section class="kc-sec" data-needs-you>
+          <h2 class="kc-sec__head kc-sec__head--warn"><ng-icon name="lucideBellRing" size="14" />Needs you<span class="kc-count">{{ vm.needsYou().length }}</span></h2>
+          @for (run of vm.needsYou(); track run.id) {
+            <button hlmBtn variant="bare" size="bare" type="button" class="kc-item" (click)="vm.openRun(run)">
+              <span class="k-status k-status--warning"><span class="k-status__dot"></span>waiting</span>
+              <span class="kc-item__title">{{ vm.rowOf(run)?.title ?? run.name }}</span>
+            </button>
+          }
+        </section>
+      }
+
+      @for (system of vm.systems(); track system.name) {
+        <section class="kc-sec" data-knowledge>
+          <h2 class="kc-sec__head"><ng-icon name="lucideBookOpen" size="14" />Knowledge · {{ system.name }}</h2>
+          @for (k of vm.knowledgeList(); track k.system) {
+            @if (k.system === system.name) {
+              @if (k.policies; as policies) {
+                <button
+                  hlmBtn
+                  variant="bare"
+                  size="bare"
+                  type="button"
+                  class="kc-item"
+                  [class.kc-item--on]="vm.place() === 'context' && vm.contextPath() === policies.path"
+                  (click)="vm.openContext(policies.path)"
+                  data-policies
                 >
-                  <div class="wb-hist__body">
-                    <span class="kc-row-title">{{ row.title }}</span>
-                    <span class="wb-hist__when">{{ row.change }}@if (row.tasks.total > 0) { · {{ row.tasks.done }}/{{ row.tasks.total }} tasks}</span>
-                  </div>
-                  <span [class]="'k-badge k-badge--' + stageTone[row.stage]">{{ stageWord[row.stage] }}</span>
-                </div>
-              } @empty {
-                <p class="wb-rail__empty">No changes yet.</p>
+                  <ng-icon name="lucideScale" size="14" /><span class="kc-item__title kc-mono">policies.md</span>
+                </button>
               }
-              <div class="kc-rail-actions">
-                <button hlmBtn variant="secondary" size="sm" type="button" data-new-change [disabled]="vm.busy()" (click)="vm.beginNewChange(system.name)">
-                  <ng-icon name="lucidePlus" size="14" />New change
-                </button>
-                <button hlmBtn variant="ghost" size="sm" type="button" data-context [disabled]="vm.busy()" (click)="vm.refreshContext(system.name)">
-                  Refresh context
-                </button>
-              </div>
-              @for (context of system.contexts; track context.path) {
-                <p class="kc-context" [attr.title]="context.path">
-                  <span class="kc-mono">{{ context.repository }}</span>
-                  @switch (context.freshness.kind) {
+              @for (folder of k.repositories; track folder.context.repository) {
+                <button
+                  hlmBtn
+                  variant="bare"
+                  size="bare"
+                  type="button"
+                  class="kc-item"
+                  [attr.aria-expanded]="!vm.folded().has(k.system + '/' + folder.context.repository)"
+                  (click)="vm.toggleFold(k.system + '/' + folder.context.repository)"
+                  data-context-repo
+                >
+                  <ng-icon [name]="vm.folded().has(k.system + '/' + folder.context.repository) ? 'lucideChevronRight' : 'lucideChevronDown'" size="14" />
+                  <span class="kc-item__title kc-mono">{{ folder.context.repository }}/</span>
+                  @switch (folder.context.freshness.kind) {
                     @case ('fresh') {
                       <span class="k-status k-status--success"><span class="k-status__dot"></span>fresh</span>
                     }
                     @case ('stale') {
-                      <span class="k-status k-status--warning"><span class="k-status__dot"></span>{{ $any(context.freshness).commits }} commits behind</span>
+                      <span class="k-status k-status--warning"><span class="k-status__dot"></span>{{ $any(folder.context.freshness).commits }} behind</span>
                     }
                     @default {
                       <span class="k-status k-status--idle"><span class="k-status__dot"></span>unknown</span>
                     }
                   }
-                </p>
+                </button>
+                @if (!vm.folded().has(k.system + '/' + folder.context.repository)) {
+                  @for (file of folder.files; track file.path) {
+                    <button
+                      hlmBtn
+                      variant="bare"
+                      size="bare"
+                      type="button"
+                      class="kc-item kc-item--file"
+                      [class.kc-item--on]="vm.place() === 'context' && vm.contextPath() === file.path"
+                      [attr.title]="file.path"
+                      (click)="vm.openContext(file.path)"
+                      data-context-file
+                    >
+                      <ng-icon [name]="file.kind === 'image' ? 'lucideImage' : 'lucideFileText'" size="14" />
+                      <span class="kc-item__title kc-mono">{{ file.name }}</span>
+                    </button>
+                  }
+                }
+              } @empty {
+                <p class="kc-side__empty">No context yet. Refresh context writes it.</p>
               }
-            </div>
-          } @empty {
-            <p class="wb-rail__empty">No systems under intent/ yet. Refresh context to write the first context.</p>
+            }
           }
+          <button hlmBtn variant="ghost" size="sm" type="button" class="kc-side__act" data-context [disabled]="vm.busy()" (click)="vm.refreshContext(system.name)">
+            <ng-icon name="lucideRefreshCw" size="14" />Refresh context
+          </button>
+        </section>
+
+        <section class="kc-sec" data-system>
+          <h2 class="kc-sec__head">
+            <ng-icon name="lucideGitPullRequest" size="14" />Changes · {{ system.name }}<span class="kc-count">{{ system.changes.length }}</span>
+            <button hlmBtn variant="ghost" size="icon-sm" type="button" class="kc-sec__add" [attr.aria-label]="'New change in ' + system.name" data-new-change [disabled]="vm.busy()" (click)="vm.beginNewChange(system.name)">
+              <ng-icon name="lucidePlus" size="14" />
+            </button>
+          </h2>
+          @for (row of system.changes; track row.change) {
+            <button
+              hlmBtn
+              variant="bare"
+              size="bare"
+              type="button"
+              class="kc-item kc-item--change"
+              [class.kc-item--on]="vm.place() === 'change' && vm.selected()?.system === row.system && vm.selected()?.change === row.change"
+              [attr.aria-label]="'Open change ' + row.title"
+              (click)="vm.select({ system: row.system, change: row.change })"
+              data-change-row
+            >
+              <span class="kc-item__title">{{ row.title }}</span>
+              <span [class]="'k-badge k-badge--' + stageTone[row.stage]">{{ stageWord[row.stage] }}</span>
+              <span class="kc-item__sub">{{ row.change }}@if (row.tasks.total > 0) { · {{ row.tasks.done }}/{{ row.tasks.total }} tasks}@if (row.openFindings > 0) { · {{ row.openFindings }} open}</span>
+            </button>
+          } @empty {
+            <p class="kc-side__empty">No changes yet.</p>
+          }
+        </section>
+      } @empty {
+        @if (vm.repo().kind === 'ok') {
+          <p class="kc-side__empty">No systems under intent/ yet.</p>
         }
       }
-    </div>
-  </div>
+    </nav>
 
-  <div class="wb-pane wb-pane--compose">
-    @if (vm.newChange(); as draft) {
-      <div class="wb-pane__head">
-        <span class="kata-eyebrow">New change · {{ draft.system }}</span>
+    <div class="kc-side__foot">
+      <button hlmBtn variant="bare" size="bare" type="button" class="kc-item" [class.kc-item--on]="vm.place() === 'agents'" data-agents (click)="vm.showAgents()">
+        <ng-icon name="lucideBot" size="14" /><span class="kc-item__title">Agent manager</span>
+        @if (vm.working() > 0) {
+          <span class="kc-count">{{ vm.working() }} working</span>
+        }
+      </button>
+    </div>
+  </aside>
+
+  <!-- The middle: one change, one knowledge file, every run, or a new change. -->
+  <main class="kc-main" [class.kc-main--tabs]="vm.place() === 'change' && vm.view() !== null">
+    @switch (vm.place()) {
+      @case ('new') {
+        @if (vm.newChange(); as draft) {
+          <div class="kc-head">
+            <h1 class="kc-head__title">New change · {{ draft.system }}</h1>
+            <div class="kr-head__actions">
+              <button hlmBtn variant="ghost" size="sm" type="button" (click)="vm.cancelNewChange()"><ng-icon name="lucideX" size="14" />Close</button>
+            </div>
+          </div>
+          <div class="kc-scroll">
+            <div class="kc-doc">
+              <p class="kc-note">Describe what the change is for and who asked for it. The intent skill writes its intent.md and asks you what it cannot tell.</p>
+            </div>
+          </div>
+          <div class="kc-composer">
+            <textarea
+              hlmTextarea
+              rows="4"
+              aria-label="What the change is for"
+              placeholder="Describe the change: what it is for and who asked for it"
+              [value]="draft.description"
+              (input)="vm.setNewChangeText(text($event))"
+            ></textarea>
+            <div class="kc-composer__row">
+              @if (vm.error(); as error) {
+                <p class="kc-note kc-note--error" data-error>{{ error }}</p>
+              }
+              <div class="kr-head__actions">
+                <button hlmBtn variant="primary" size="sm" type="button" data-start-new-change [disabled]="vm.busy() || draft.description.trim() === ''" (click)="vm.startNewChange()">
+                  <ng-icon name="lucidePlay" size="14" />Write intent
+                </button>
+              </div>
+            </div>
+          </div>
+        }
+      }
+
+      @case ('context') {
+        @if (vm.contextFile(); as file) {
+          <div class="kc-head">
+            <h1 class="kc-head__title">{{ file.title }}</h1>
+            <span class="kc-chip kc-mono">{{ file.path }}</span>
+            @if (vm.contextOf(); as context) {
+              @switch (context.freshness.kind) {
+                @case ('fresh') {
+                  <span class="k-status k-status--success" data-freshness><span class="k-status__dot"></span>fresh</span>
+                }
+                @case ('stale') {
+                  <span class="k-status k-status--warning" data-freshness><span class="k-status__dot"></span>{{ $any(context.freshness).commits }} commits behind</span>
+                }
+                @default {
+                  <span class="k-status k-status--idle" data-freshness><span class="k-status__dot"></span>{{ $any(context.freshness).reason }}</span>
+                }
+              }
+            }
+          </div>
+          <div class="kc-scroll">
+            <div class="kc-doc kc-doc--aside">
+              <article class="kc-doc__body">
+                @if (file.markdown !== null) {
+                  <app-markdown-body [md]="file.markdown" />
+                } @else if (file.image) {
+                  <p class="kc-note">A screenshot of the knowledge base. Open <span class="kc-mono">{{ file.path }}</span> in the repository to see it.</p>
+                } @else {
+                  <p class="kc-note">This file is not Markdown, so it is not shown here.</p>
+                }
+              </article>
+              <aside class="kc-doc__aside" aria-label="About this file">
+                @if (vm.contextOf(); as context) {
+                  <h2 class="kc-label">Source</h2>
+                  <p class="kc-mono">{{ context.sourceCommit ?? 'no source_commit' }}@if (context.date) { · {{ context.date }}}</p>
+                }
+                <h2 class="kc-label">Used by</h2>
+                @for (row of vm.contextUsedBy(); track row.change) {
+                  <button hlmBtn variant="bare" size="bare" type="button" class="kc-item" (click)="vm.select({ system: row.system, change: row.change })">
+                    <span class="kc-item__title">{{ row.title }}</span>
+                    <span [class]="'k-badge k-badge--' + stageTone[row.stage]">{{ stageWord[row.stage] }}</span>
+                  </button>
+                } @empty {
+                  <p class="kc-note">No change names this repository.</p>
+                }
+              </aside>
+            </div>
+          </div>
+          <div class="kc-composer">
+            <div class="kc-composer__row">
+              <p class="kc-note">The context skill reads the repository again and rewrites its context folder.</p>
+              @if (vm.error(); as error) {
+                <p class="kc-note kc-note--error" data-error>{{ error }}</p>
+              }
+              <div class="kr-head__actions">
+                <button hlmBtn variant="primary" size="sm" type="button" [disabled]="vm.busy()" (click)="vm.refreshContext(file.system)">
+                  <ng-icon name="lucideRefreshCw" size="14" />Refresh context
+                </button>
+              </div>
+            </div>
+          </div>
+        } @else {
+          <p class="kr-empty">Pick a file of the knowledge base.</p>
+        }
+      }
+
+      @case ('agents') {
+        <div class="kc-head">
+          <h1 class="kc-head__title">Agent manager</h1>
+          <span class="kc-count">{{ vm.working() }} working</span>
+        </div>
+        <div class="kc-scroll">
+          <div class="kc-doc" data-agent-list>
+            @for (run of vm.runs(); track run.id) {
+              <button hlmBtn variant="bare" size="bare" type="button" class="kc-run" [disabled]="vm.rowOf(run) === null" (click)="vm.openRun(run)">
+                <span [class]="'k-status k-status--' + run.state"><span class="k-status__dot"></span>{{ runWord[run.state] }}</span>
+                <span class="kc-run__name">{{ vm.rowOf(run)?.title ?? run.name }}</span>
+                <span class="kc-mono">{{ run.name }}</span>
+                <span class="kc-mono">{{ run.startedAt }}</span>
+              </button>
+            } @empty {
+              <p class="kc-note">No runs yet. Runs started from a change show here, working or ended.</p>
+            }
+          </div>
+        </div>
+      }
+
+      @default {
+        @if (vm.view(); as change) {
+          <div class="kc-head">
+            <h1 class="kc-head__title" [attr.title]="change.folder">{{ change.row.title }}</h1>
+            <span [class]="'k-badge k-badge--' + stageTone[change.row.stage]" data-stage>{{ stageWord[change.row.stage] }}</span>
+            <div class="kr-head__actions">
+              <button hlmBtn [variant]="vm.pane() === 'files' ? 'secondary' : 'ghost'" size="sm" type="button" [attr.aria-pressed]="vm.pane() === 'files'" data-pane-files (click)="vm.showPane('files')">
+                <ng-icon name="lucideFileDiff" size="14" />Changed files
+              </button>
+              <button hlmBtn [variant]="vm.pane() === 'checks' ? 'secondary' : 'ghost'" size="sm" type="button" [attr.aria-pressed]="vm.pane() === 'checks'" data-pane-checks (click)="vm.showPane('checks')">
+                <ng-icon name="lucideListChecks" size="14" />Checks
+              </button>
+              <button hlmBtn [variant]="vm.pane() === 'runs' ? 'secondary' : 'ghost'" size="sm" type="button" [attr.aria-pressed]="vm.pane() === 'runs'" data-pane-runs (click)="vm.showPane('runs')">
+                <ng-icon name="lucideHistory" size="14" />Runs
+                @if (vm.changeRuns().length > 0) {
+                  <span class="kc-count">{{ vm.changeRuns().length }}</span>
+                }
+              </button>
+            </div>
+          </div>
+
+          <div class="kc-tabs" role="tablist" aria-label="Change documents">
+            <button
+              hlmBtn
+              variant="bare"
+              size="bare"
+              type="button"
+              role="tab"
+              class="kc-tab"
+              [attr.aria-selected]="vm.tab() === 'conversation'"
+              (click)="vm.tab.set('conversation')"
+            >
+              <ng-icon name="lucideMessagesSquare" size="14" />Conversation
+              @if (vm.live()) {
+                <span class="k-status k-status--warning"><span class="k-status__dot"></span>working</span>
+              }
+            </button>
+            <span class="kc-tabs__sep" aria-hidden="true"></span>
+            @for (step of change.steps; track step.name; let last = $last) {
+              <button
+                hlmBtn
+                variant="bare"
+                size="bare"
+                type="button"
+                role="tab"
+                [class]="'kc-tab kc-tab--' + step.state"
+                [attr.aria-selected]="vm.tab() === step.name"
+                (click)="vm.tab.set(step.name)"
+              >
+                @if (step.state === 'done') {
+                  <ng-icon name="lucideCheck" size="12" />
+                } @else {
+                  <span class="kc-tab__dot" aria-hidden="true"></span>
+                }
+                {{ stepWord[step.name] }}
+              </button>
+              @if (!last) {
+                <ng-icon class="kc-tabs__arrow" name="lucideChevronRight" size="12" aria-hidden="true" />
+              }
+            }
+          </div>
+
+          <div class="kc-scroll" data-tab-body>
+            @switch (vm.tab()) {
+              @case ('conversation') {
+                @if (vm.runId() === null) {
+                  <p class="kr-empty">No run of this change yet. Pick an action below to start one; it shows here as it works.</p>
+                } @else {
+                  <div class="kc-convo">
+                    @if (vm.changeRuns().length > 1) {
+                      <div class="kc-convo__runs" aria-label="Runs of this change">
+                        @for (run of vm.changeRuns(); track run.id) {
+                          <button hlmBtn variant="bare" size="bare" type="button" class="kc-chip" [class.kc-chip--on]="run.id === vm.runId()" (click)="vm.pickRun(run.id)">
+                            {{ run.name.slice(change.runPrefix.length) }} · {{ runWord[run.state] }}
+                          </button>
+                        }
+                      </div>
+                    }
+                    <app-observe-pane
+                      [state]="vm.run().state"
+                      [events]="vm.run().events"
+                      [spec]="vm.runInfo()?.spec ?? null"
+                      [summary]="vm.run().summary"
+                      [asks]="vm.run().asks"
+                      [permissions]="vm.run().permissions"
+                      [given]="vm.run().given"
+                      [messages]="vm.run().messages"
+                      [refusal]="vm.run().refusal"
+                      [draft]="vm.draft()"
+                      (draftChange)="vm.draft.set($event)"
+                      (answer)="vm.answer($event)"
+                      (decide)="vm.decide($event)"
+                      (say)="vm.say($event)"
+                    />
+                  </div>
+                }
+              }
+              @case ('intent') {
+                <div class="kc-doc"><app-markdown-body [md]="change.intentDocument.markdown" /></div>
+              }
+              @case ('spec') {
+                <div class="kc-doc">
+                  @if (change.specDocument; as spec) {
+                    <app-markdown-body [md]="spec.markdown" />
+                  } @else {
+                    <p class="kc-note">No spec yet.</p>
+                  }
+                </div>
+              }
+              @case ('plan') {
+                <div class="kc-doc">
+                  @if (change.planDocument; as plan) {
+                    <app-markdown-body [md]="plan.markdown" />
+                  } @else {
+                    <p class="kc-note">No plan yet.</p>
+                  }
+                </div>
+              }
+              @case ('build') {
+                <div class="kc-doc" data-tasks>
+                  @for (task of change.tasks; track task.id) {
+                    <div class="kc-task" data-task>
+                      <span [class]="'k-badge k-badge--' + taskTone[task.status]">{{ taskWord[task.status] }}</span>
+                      <div class="kc-task__body">
+                        <span class="kc-task__title"><span class="kc-mono">{{ task.id }}</span> {{ task.title }}</span>
+                        @if (task.comment) {
+                          <span class="kc-note">{{ task.comment }}</span>
+                        }
+                        <span class="kc-mono">{{ task.scenarios.join(', ') }}@if (task.commit) { · {{ task.commit }}}</span>
+                      </div>
+                      @if (task.commit) {
+                        <button hlmBtn variant="ghost" size="sm" type="button" [attr.aria-label]="'Changed files of ' + task.id" (click)="vm.showTaskFiles(task.id)">
+                          Changed files<ng-icon name="lucideChevronRight" size="14" />
+                        </button>
+                      }
+                    </div>
+                  } @empty {
+                    <p class="kc-note">No tasks logged yet. The build logs the accepted plan's tasks, and they appear here as it works through them.</p>
+                  }
+                  @if (change.unplanned.length > 0) {
+                    <p class="kc-note kc-note--warning">Scenarios no task covers yet: <span class="kc-mono">{{ change.unplanned.join(', ') }}</span></p>
+                  }
+                  @if (change.unreadLogLines.length > 0) {
+                    <p class="kc-note kc-note--error">{{ change.unreadLogLines.length }} line(s) of the build log could not be read.</p>
+                  }
+                </div>
+              }
+              @case ('review') {
+                <div class="kc-doc">
+                  @if (change.review; as r) {
+                    <p class="kc-note">{{ r.open }} open finding(s) over {{ r.rounds.length }} round(s).</p>
+                    @for (round of r.rounds; track round.number) {
+                      @for (finding of round.findings; track finding.id) {
+                        <div class="kc-task" data-finding>
+                          <span [class]="'k-badge k-badge--' + (finding.open ? 'warning' : 'success')">{{ finding.open ? 'open' : 'fixed' }}</span>
+                          <div class="kc-task__body">
+                            <span class="kc-task__title"><span class="kc-mono">{{ finding.id }}</span> {{ finding.title }}</span>
+                            <span class="kc-mono">{{ finding.severity }} · {{ finding.concern }} · round {{ round.number }}</span>
+                          </div>
+                          @if (finding.where) {
+                            <button hlmBtn variant="ghost" size="sm" type="button" class="kc-mono" [attr.aria-label]="'Show ' + finding.where" (click)="vm.showFinding(finding.where)">
+                              {{ finding.where }}<ng-icon name="lucideChevronRight" size="14" />
+                            </button>
+                          }
+                        </div>
+                      }
+                    }
+                  }
+                  @if (change.reviewDocument; as review) {
+                    <app-markdown-body [md]="review.markdown" />
+                  } @else {
+                    <p class="kc-note">Not reviewed yet.</p>
+                  }
+                </div>
+              }
+            }
+          </div>
+
+          <div class="kc-composer" data-actions>
+            @if (vm.live()) {
+              <div class="kc-composer__row">
+                <p class="kc-note">A run of this change is working. Answer it and message it in the conversation; its actions come back when it ends.</p>
+                <div class="kr-head__actions">
+                  <button hlmBtn variant="danger" size="sm" type="button" data-cancel-run (click)="vm.cancel()">
+                    <ng-icon name="lucideSquare" size="14" />Cancel run
+                  </button>
+                </div>
+              </div>
+            } @else if (vm.offers().length > 0) {
+              @if (vm.takesNote()) {
+                <textarea
+                  hlmTextarea
+                  rows="2"
+                  aria-label="Note for the next action"
+                  placeholder="Feedback for a revision, or instructions for the run"
+                  [value]="vm.note()"
+                  (input)="vm.note.set(text($event))"
+                ></textarea>
+              }
+              <div class="kc-composer__row">
+                @if (vm.error(); as error) {
+                  <p class="kc-note kc-note--error" data-error>{{ error }}</p>
+                }
+                <div class="kr-head__actions">
+                  @for (offer of vm.offers(); track offer.action; let first = $first) {
+                    <button
+                      hlmBtn
+                      size="sm"
+                      type="button"
+                      [variant]="first ? 'primary' : 'secondary'"
+                      [attr.data-action]="offer.action"
+                      [disabled]="vm.busy() || (offer.note === 'required' && vm.note().trim() === '')"
+                      (click)="vm.act(offer)"
+                    >
+                      @if (offer.run) {
+                        <ng-icon name="lucidePlay" size="14" />
+                      }
+                      {{ actionWord[offer.action] }}
+                    </button>
+                  }
+                </div>
+              </div>
+            } @else if (vm.error(); as error) {
+              <p class="kc-note kc-note--error" data-error>{{ error }}</p>
+            }
+          </div>
+        } @else if (vm.change().kind === 'error') {
+          <p class="kr-empty kc-note--error">{{ $any(vm.change()).message }}</p>
+        } @else {
+          <p class="kr-empty">Pick a change, a file of the knowledge base, or start a new change.</p>
+        }
+      }
+    }
+  </main>
+
+  <!-- The one pane: one tool at a time, right or below, expandable to the whole window beside the sidebar. -->
+  @if (vm.pane(); as item) {
+    <section class="kc-pane" [attr.aria-label]="paneWord[item]" data-pane>
+      <div class="kc-pane__head">
+        <h2 class="kc-pane__title">{{ paneWord[item] }}</h2>
         <div class="kr-head__actions">
-          <button hlmBtn variant="ghost" size="sm" type="button" (click)="vm.cancelNewChange()"><ng-icon name="lucideX" size="14" />Close</button>
-          <button hlmBtn size="sm" type="button" data-start-new-change [disabled]="vm.busy()" (click)="vm.startNewChange()">
-            <ng-icon name="lucidePlay" size="14" />Write intent
+          <button hlmBtn variant="ghost" size="icon-sm" type="button" [attr.aria-label]="vm.paneAt() === 'right' ? 'Move ' + paneWord[item] + ' below' : 'Move ' + paneWord[item] + ' to the right'" data-pane-move (click)="vm.movePane()">
+            <ng-icon [name]="vm.paneAt() === 'right' ? 'lucidePanelBottom' : 'lucidePanelRight'" size="14" />
+          </button>
+          <button hlmBtn variant="ghost" size="icon-sm" type="button" [attr.aria-label]="(vm.paneFull() ? 'Restore ' : 'Expand ') + paneWord[item]" [attr.aria-pressed]="vm.paneFull()" data-pane-expand (click)="vm.expandPane()">
+            <ng-icon [name]="vm.paneFull() ? 'lucideMinimize2' : 'lucideMaximize2'" size="14" />
+          </button>
+          <button hlmBtn variant="ghost" size="icon-sm" type="button" [attr.aria-label]="'Close ' + paneWord[item]" data-pane-close (click)="vm.closePane()">
+            <ng-icon name="lucideX" size="14" />
           </button>
         </div>
       </div>
-      <div class="wb-pane__body kc-body">
-        <textarea
-          hlmTextarea
-          rows="6"
-          aria-label="What the change is for"
-          placeholder="Describe the change: what it is for and who asked for it"
-          [value]="draft.description"
-          (input)="vm.setNewChangeText(text($event))"
-        ></textarea>
-        @if (vm.error(); as error) {
-          <p class="kc-note kc-note--error">{{ error }}</p>
-        }
-      </div>
-    } @else if (vm.view(); as change) {
-      <div class="wb-pane__head">
-        <span class="kr-head__name" [attr.title]="change.folder">{{ change.row.title }}</span>
-        <span [class]="'k-badge k-badge--' + stageTone[change.row.stage]" data-stage>{{ stageWord[change.row.stage] }}</span>
-      </div>
-      <div class="kc-actions" data-actions>
-        @if (vm.offers().length > 0) {
-          @if (vm.offers()[0].note !== 'none' || vm.offers().length > 1) {
-            <textarea
-              hlmTextarea
-              rows="2"
-              aria-label="Note for the next action"
-              placeholder="Feedback for a revision, or instructions for the run"
-              [value]="vm.note()"
-              (input)="vm.note.set(text($event))"
-            ></textarea>
-          }
-          <div class="kc-action-row">
-            @for (offer of vm.offers(); track offer.action; let first = $first) {
-              <button
-                hlmBtn
-                size="sm"
-                type="button"
-                [variant]="first ? 'primary' : 'secondary'"
-                [attr.data-action]="offer.action"
-                [disabled]="vm.busy() || (offer.note === 'required' && vm.note().trim() === '')"
-                (click)="vm.act(offer)"
-              >
-                {{ actionWord[offer.action] }}
-              </button>
-            }
-          </div>
-        } @else if (vm.live()) {
-          <p class="kc-note">A run of this change is working. Its actions come back when it ends.</p>
-        }
-        @if (vm.error(); as error) {
-          <p class="kc-note kc-note--error" data-error>{{ error }}</p>
-        }
-      </div>
-      <div class="kc-tabs">
-        <app-segmented [options]="tabs" [value]="vm.tab()" (valueChange)="vm.tab.set($event)" ariaLabel="Change documents" />
-      </div>
-      <div class="wb-pane__body kc-body">
-        @switch (vm.tab()) {
-          @case ('intent') {
-            <app-markdown-body [md]="change.intentDocument.markdown" />
-          }
-          @case ('spec') {
-            @if (change.specDocument; as spec) {
-              <app-markdown-body [md]="spec.markdown" />
-            } @else {
-              <p class="kc-note">No spec yet.</p>
-            }
-          }
-          @case ('plan') {
-            @if (change.planDocument; as plan) {
-              <app-markdown-body [md]="plan.markdown" />
-            } @else {
-              <p class="kc-note">No plan yet.</p>
-            }
-          }
-          @case ('build') {
-            @if (change.tasks.length > 0) {
-              <table hlmTable data-tasks>
-                <thead hlmTHead>
-                  <tr hlmTr><th hlmTh>Task</th><th hlmTh>Status</th><th hlmTh>Scenarios</th><th hlmTh>Commit</th></tr>
-                </thead>
-                <tbody hlmTBody>
-                  @for (task of change.tasks; track task.id) {
-                    <tr hlmTr data-task>
-                      <td hlmTd>
-                        <span class="kc-mono">{{ task.id }}</span> {{ task.title }}
-                        @if (task.comment) {
-                          <span class="kc-comment">{{ task.comment }}</span>
-                        }
-                      </td>
-                      <td hlmTd><span [class]="'k-badge k-badge--' + taskTone[task.status]">{{ taskWord[task.status] }}</span></td>
-                      <td hlmTd class="kc-mono">{{ task.scenarios.join(', ') }}</td>
-                      <td hlmTd class="kc-mono">{{ task.commit ?? '' }}</td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            } @else {
-              <p class="kc-note">No tasks logged yet. The build logs the accepted plan's tasks, and they appear here as it works through them.</p>
-            }
-            @if (change.unplanned.length > 0) {
-              <p class="kc-note kc-note--warning">Scenarios no task covers yet: <span class="kc-mono">{{ change.unplanned.join(', ') }}</span></p>
-            }
-            @if (change.unreadLogLines.length > 0) {
-              <p class="kc-note kc-note--error">{{ change.unreadLogLines.length }} line(s) of the build log could not be read.</p>
-            }
-          }
-          @case ('review') {
-            @if (change.reviewDocument; as review) {
-              @if (change.review; as r) {
-                <p class="kc-note">{{ r.open }} open finding(s) over {{ r.rounds.length }} round(s).</p>
+      <div class="kc-pane__body">
+        @switch (item) {
+          @case ('files') {
+            @switch (vm.diff().kind) {
+              @case ('loading') {
+                <p class="kc-note">Reading the branch's changes…</p>
               }
-              <app-markdown-body [md]="review.markdown" />
-            } @else {
-              <p class="kc-note">Not reviewed yet.</p>
+              @case ('error') {
+                <p class="kc-note kc-note--error">{{ $any(vm.diff()).message }}</p>
+              }
+            }
+            @if (vm.diff(); as d) {
+              @if (d.kind === 'ok') {
+                <p class="kc-mono" data-diff-base>{{ d.value.branch ?? 'HEAD' }}@if (d.value.baseBranch) { against {{ d.value.baseBranch }}} · +{{ d.value.insertions }} −{{ d.value.deletions }}</p>
+                <div class="kc-pane__tools">
+                  <app-segmented [options]="scopes" [value]="vm.fileScope()" (valueChange)="vm.fileScope.set($event)" ariaLabel="Which changes" />
+                  @if (vm.fileTask(); as task) {
+                    <button hlmBtn variant="secondary" size="sm" type="button" [attr.aria-label]="'Show every file, not only ' + task" (click)="vm.fileTask.set(null)">
+                      {{ task }}<ng-icon name="lucideX" size="14" />
+                    </button>
+                  }
+                </div>
+                @if (vm.openedFile(); as file) {
+                  <div class="kc-pane__tools">
+                    <button hlmBtn variant="ghost" size="sm" type="button" (click)="vm.pickFile(null)"><ng-icon name="lucideChevronLeft" size="14" />All files</button>
+                  </div>
+                  <p class="kc-file">
+                    <span [class]="'k-badge k-badge--' + fileTone[file.status]">{{ fileWord[file.status] }}</span>
+                    <span class="kc-mono">{{ file.path }}</span>
+                    <span class="kc-mono">+{{ file.insertions }} −{{ file.deletions }}</span>
+                  </p>
+                  <app-change-diff [file]="file" [line]="vm.openLine()" />
+                } @else {
+                  @if (vm.openFile() !== null) {
+                    <p class="kc-note">The branch did not change <span class="kc-mono">{{ vm.openFile() }}</span>.</p>
+                  }
+                  @for (file of vm.files(); track file.path) {
+                    <button hlmBtn variant="bare" size="bare" type="button" class="kc-item kc-item--file" [attr.title]="file.path" (click)="vm.pickFile(file.path)" data-file>
+                      <span [class]="'k-badge k-badge--' + fileTone[file.status]">{{ fileWord[file.status] }}</span>
+                      <span class="kc-item__title kc-mono">{{ file.path }}</span>
+                      <span class="kc-mono">+{{ file.insertions }} −{{ file.deletions }}</span>
+                    </button>
+                  } @empty {
+                    <p class="kc-note">No file changed here.</p>
+                  }
+                  @if (vm.taskFiles().length > 0 && vm.fileTask() === null) {
+                    <h3 class="kc-label">By task</h3>
+                    @for (t of vm.taskFiles(); track t.task) {
+                      <button hlmBtn variant="bare" size="bare" type="button" class="kc-item" (click)="vm.showTaskFiles(t.task)">
+                        <span class="kc-mono">{{ t.task }}</span><span class="kc-item__title kc-mono">{{ t.commit }}</span><span class="kc-count">{{ t.files.length }}</span>
+                      </button>
+                    }
+                  }
+                }
+              }
             }
           }
           @case ('checks') {
-            <div class="kc-action-row">
+            <div class="kc-pane__tools">
               <button hlmBtn variant="secondary" size="sm" type="button" data-run-checks (click)="vm.runChecks()">Run checks</button>
             </div>
             @if (vm.checks(); as checks) {
+              @if (checks.kind === 'none') {
+                <p class="kc-note">The plugin's checks for where the change stands: the intent, the spec, the plan, the build log and the review.</p>
+              }
               @if (checks.kind === 'loading') {
                 <p class="kc-note">Running the plugin's checks…</p>
               }
@@ -272,51 +664,33 @@
               }
             }
           }
+          @case ('runs') {
+            @for (run of vm.changeRuns(); track run.id) {
+              <button hlmBtn variant="bare" size="bare" type="button" class="kc-run" [class.kc-run--on]="run.id === vm.runId()" (click)="vm.pickRun(run.id)" data-run>
+                <span [class]="'k-status k-status--' + run.state"><span class="k-status__dot"></span>{{ runWord[run.state] }}</span>
+                <span class="kc-run__name kc-mono">{{ run.name }}</span>
+                <span class="kc-mono">{{ run.startedAt }}</span>
+              </button>
+            } @empty {
+              <p class="kc-note">No run of this change yet.</p>
+            }
+          }
         }
       </div>
-    } @else {
-      <p class="kr-empty">Pick a change, or start a new one.</p>
-    }
-  </div>
-
-  <div class="wb-pane wb-pane--observe">
-    <div class="wb-pane__head">
-      <span class="kata-eyebrow">Observe · the run</span>
-      @if (vm.runInfo(); as run) {
-        <span class="kr-head__name" [attr.title]="run.name">{{ run.name }}</span>
-      }
-      <div class="kr-head__actions">
-        @for (run of vm.changeRuns().slice(1, 4); track run.id) {
-          <button hlmBtn variant="ghost" size="sm" type="button" [attr.aria-label]="'Open earlier run ' + run.name" (click)="vm.pickRun(run.id)">
-            {{ runWord[run.state] }}
-          </button>
-        }
-        @if (vm.live()) {
-          <button hlmBtn variant="danger" size="sm" type="button" data-cancel-run (click)="vm.cancel()">
-            <ng-icon name="lucideSquare" size="14" />Cancel
-          </button>
-        }
-      </div>
-    </div>
-    @if (vm.runId() === null) {
-      <p class="kr-empty">No run of this change yet.</p>
-    } @else {
-      <app-observe-pane
-        [state]="vm.run().state"
-        [events]="vm.run().events"
-        [spec]="vm.runInfo()?.spec ?? null"
-        [summary]="vm.run().summary"
-        [asks]="vm.run().asks"
-        [permissions]="vm.run().permissions"
-        [given]="vm.run().given"
-        [messages]="vm.run().messages"
-        [refusal]="vm.run().refusal"
-        [draft]="vm.draft()"
-        (draftChange)="vm.draft.set($event)"
-        (answer)="vm.answer($event)"
-        (decide)="vm.decide($event)"
-        (say)="vm.say($event)"
-      />
-    }
-  </div>
+    </section>
+  }
 </div>
+
+<app-run-preview-dialog
+  [open]="vm.previewOpen()"
+  [title]="vm.previewTitle()"
+  [settings]="vm.previewSettings()"
+  [env]="vm.previewEnv()"
+  [groups]="vm.previewGroups()"
+  [warnings]="vm.previewWarnings()"
+  [emptyRoom]="vm.previewEmptyRoom()"
+  [busy]="vm.previewBusy()"
+  (toggle)="vm.togglePreview($event)"
+  (start)="vm.confirmPreview()"
+  (cancel)="vm.cancelPreview()"
+/>

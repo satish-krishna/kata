@@ -1,0 +1,25 @@
+@if (file().binary) {
+  <p class="kc-note">A binary file; its content is not shown.</p>
+} @else if (file().hunks.length === 0) {
+  <p class="kc-note">No line changed (a rename or a mode change).</p>
+} @else {
+  <div class="kc-diff" role="table" [attr.aria-label]="'Changes in ' + file().path">
+    @for (hunk of file().hunks; track $index) {
+      <div class="kc-diff__hunk" role="row"><span role="cell">{{ hunk.header }}</span></div>
+      @for (l of hunk.lines; track $index) {
+        <div
+          role="row"
+          [class]="'kc-diff__line kc-diff__line--' + l.kind"
+          [class.kc-diff__line--hit]="line() !== null && l.new === line()"
+        >
+          <span class="kc-diff__no" role="cell">{{ l.old ?? '' }}</span>
+          <span class="kc-diff__no" role="cell">{{ l.new ?? '' }}</span>
+          <span class="kc-diff__text" role="cell"><span class="kc-diff__mark">{{ mark(l.kind) }}</span>{{ l.text }}</span>
+        </div>
+      }
+    }
+  </div>
+  @if (file().truncated) {
+    <p class="kc-note">The rest of this file's changes are not shown.</p>
+  }
+}

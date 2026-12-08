@@ -4,7 +4,7 @@ use super::build_log::{HoshinBuildLog, HoshinTask, HoshinTaskStatus};
 use super::context::{self, HoshinContext};
 use super::docs::{HoshinIntent, HoshinPlan, HoshinSpec};
 use super::review::HoshinReview;
-use super::stage::{Facts, HoshinAction, HoshinOffer, HoshinStage};
+use super::stage::{Facts, HoshinAction, HoshinOffer, HoshinStage, HoshinStep};
 use super::{is_folder_name, CONTEXT_DIR, INTENT_DIR};
 use crate::git::Repo;
 use serde::Serialize;
@@ -72,6 +72,8 @@ pub struct HoshinChangeRow {
     pub tasks: HoshinTaskCounts,
     /// Findings still open in the review; 0 without one.
     pub open_findings: u32,
+    /// The run-spec name every run of this change starts with, so a host can tell its runs from others.
+    pub run_prefix: String,
 }
 
 /// How many of a change's tasks stand where.
@@ -123,6 +125,8 @@ pub struct HoshinChangeView {
     pub actions: Vec<HoshinAction>,
     /// The same actions as a screen offers them, in the same order.
     pub offers: Vec<HoshinOffer>,
+    /// The pipeline (intent, spec, plan, build, review) and where the change stands in it.
+    pub steps: Vec<HoshinStep>,
     /// The run-spec name every run of this change starts with, so a host can tell its runs from others.
     pub run_prefix: String,
 }
@@ -149,7 +153,7 @@ fn dunce(path: PathBuf) -> PathBuf {
 }
 
 /// Folder names directly under `dir`, sorted, without hidden ones.
-fn folders(dir: &Path) -> Vec<String> {
+pub(crate) fn folders(dir: &Path) -> Vec<String> {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return Vec::new();
     };
@@ -248,6 +252,7 @@ fn read_change(root: &Path, system: &str, change: &str) -> Option<HoshinChangeVi
             blocked: log.count(HoshinTaskStatus::Blocked),
         },
         open_findings: review.as_ref().map_or(0, |r| r.open),
+        run_prefix: super::runspec::run_prefix(system, change),
     };
     let unplanned = spec
         .as_ref()
@@ -261,6 +266,7 @@ fn read_change(root: &Path, system: &str, change: &str) -> Option<HoshinChangeVi
             .map(HoshinAction::offer)
             .collect(),
         actions: stage.actions(),
+        steps: stage.steps(),
         run_prefix: super::runspec::run_prefix(system, change),
         intent_document: document(INTENT_FILE, intent_text),
         intent,

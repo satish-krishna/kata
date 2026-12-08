@@ -1,6 +1,8 @@
 import type { HoshinAction } from '@bindings/HoshinAction';
 import type { HoshinCheckKind } from '@bindings/HoshinCheckKind';
+import type { HoshinFileStatus } from '@bindings/HoshinFileStatus';
 import type { HoshinStage } from '@bindings/HoshinStage';
+import type { HoshinStepName } from '@bindings/HoshinStepName';
 import type { HoshinTaskStatus } from '@bindings/HoshinTaskStatus';
 
 /* The words the change screens show for the library's values. Wording only: what each value means is decided in
@@ -78,4 +80,26 @@ export const CHECK_WORD: Record<HoshinCheckKind, string> = {
   plan: 'Plan',
   build: 'Build',
   review: 'Review',
+};
+
+export const STEP_WORD: Record<HoshinStepName, string> = {
+  intent: 'Intent',
+  spec: 'Spec',
+  plan: 'Plan',
+  build: 'Build',
+  review: 'Review',
+};
+
+export const FILE_STATUS_WORD: Record<HoshinFileStatus, string> = {
+  added: 'A',
+  modified: 'M',
+  deleted: 'D',
+  renamed: 'R',
+};
+
+export const FILE_STATUS_TONE: Record<HoshinFileStatus, 'neutral' | 'warning' | 'error' | 'success'> = {
+  added: 'success',
+  modified: 'warning',
+  deleted: 'error',
+  renamed: 'neutral',
 };

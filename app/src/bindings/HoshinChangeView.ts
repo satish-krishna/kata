@@ -7,6 +7,7 @@ import type { HoshinOffer } from "./HoshinOffer";
 import type { HoshinPlan } from "./HoshinPlan";
 import type { HoshinReview } from "./HoshinReview";
 import type { HoshinSpec } from "./HoshinSpec";
+import type { HoshinStep } from "./HoshinStep";
 import type { HoshinTask } from "./HoshinTask";
 
 /**
@@ -37,6 +38,10 @@ actions: Array<HoshinAction>,
  * The same actions as a screen offers them, in the same order.
  */
 offers: Array<HoshinOffer>, 
+/**
+ * The pipeline (intent, spec, plan, build, review) and where the change stands in it.
+ */
+steps: Array<HoshinStep>, 
 /**
  * The run-spec name every run of this change starts with, so a host can tell its runs from others.
  */
