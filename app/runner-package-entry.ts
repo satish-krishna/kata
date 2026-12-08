@@ -35,6 +35,8 @@ export {
 export type { HoshinAction } from './src/bindings/HoshinAction';
 export type { HoshinChangeView } from './src/bindings/HoshinChangeView';
 export type { HoshinCheck } from './src/bindings/HoshinCheck';
+export type { HoshinDiff } from './src/bindings/HoshinDiff';
+export type { HoshinKnowledge } from './src/bindings/HoshinKnowledge';
 export type { HoshinReadiness } from './src/bindings/HoshinReadiness';
 export type { HoshinRepoView } from './src/bindings/HoshinRepoView';
 export type { HoshinRunRequest } from './src/bindings/HoshinRunRequest';
