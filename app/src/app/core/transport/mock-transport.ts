@@ -170,13 +170,13 @@ export class MockTransport extends KataTransport {
   }
 
   changesReady(_workdir: string | null): Promise<HoshinReadiness> { return Promise.resolve(this.changes.ready()); }
-  changesRepo(_folder: string): Promise<HoshinRepoView> { return Promise.resolve(this.changes.repo()); }
+  changesRepo(folder: string): Promise<HoshinRepoView> { return Promise.resolve(this.changes.repo(folder)); }
   changesShow(_folder: string, _system: string, change: string): Promise<HoshinChangeView> { return settled(() => this.changes.show(change)); }
-  changesContext(_folder: string): Promise<HoshinKnowledge[]> { return settled(() => this.changes.context()); }
+  changesContext(folder: string): Promise<HoshinKnowledge[]> { return settled(() => this.changes.context(folder)); }
   changesDiff(_folder: string, _system: string, change: string): Promise<HoshinDiff> { return settled(() => this.changes.diff(change)); }
   changesSet(_folder: string, _system: string, change: string, action: HoshinAction): Promise<HoshinChangeView> {
     return settled(() => this.changes.set(change, action));
   }
   changesCheck(_folder: string, _system: string, change: string): Promise<HoshinCheck[]> { return settled(() => this.changes.check(change)); }
-  changesRunSpec(_folder: string, request: HoshinRunRequest): Promise<RunSpec> { return Promise.resolve(this.changes.runSpec(request)); }
+  changesRunSpec(folder: string, request: HoshinRunRequest): Promise<RunSpec> { return Promise.resolve(this.changes.runSpec(request, folder)); }
 }

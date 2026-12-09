@@ -20,6 +20,7 @@ import { defaultSpec } from './spec';
  */
 
 export const MOCK_ROOT = '/work/shop';
+export const EMPTY_MOCK_ROOT = '/work/empty';
 
 /** The offers `kata_sdlc::repo::stage` makes, copied for the fixture. */
 const OFFERS: Record<HoshinAction, HoshinOffer> = {
@@ -326,7 +327,10 @@ export class ChangesMock {
     return { kind: 'ready', pluginDir: '/home/alex/.claude/plugins/hoshin', version: '2.0.0', runtime: { kind: 'node', version: '22.18.0' }, git: true, gh: true };
   }
 
-  repo(): HoshinRepoView {
+  repo(folder?: string): HoshinRepoView {
+    if (folder === EMPTY_MOCK_ROOT) {
+      return { root: EMPTY_MOCK_ROOT, branch: 'main', systems: [] };
+    }
     return {
       root: MOCK_ROOT,
       branch: 'main',
@@ -348,7 +352,8 @@ export class ChangesMock {
     throw new Error(`no change ${change} in shop`);
   }
 
-  context(): HoshinKnowledge[] {
+  context(folder?: string): HoshinKnowledge[] {
+    if (folder === EMPTY_MOCK_ROOT) return [];
     return [knowledge('shop')];
   }
 
@@ -375,9 +380,9 @@ export class ChangesMock {
     return checks;
   }
 
-  runSpec(request: HoshinRunRequest): RunSpec {
+  runSpec(request: HoshinRunRequest, folder?: string): RunSpec {
     const spec = defaultSpec();
-    spec.workdir = MOCK_ROOT;
+    spec.workdir = folder === EMPTY_MOCK_ROOT ? EMPTY_MOCK_ROOT : MOCK_ROOT;
     if (request.kind === 'context') spec.name = `hoshin/${request.system}/context`;
     else if (request.kind === 'newChange') spec.name = `hoshin/${request.system}/new-change`;
     else spec.name = `hoshin/${request.system}/${request.change}/${request.action}`;

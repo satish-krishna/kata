@@ -3,7 +3,7 @@ import { Subject, type Observable } from 'rxjs';
 import type { HoshinRunRequest } from '@bindings/HoshinRunRequest';
 import type { RunSpec } from '@bindings/RunSpec';
 import { render } from '../../testing/render';
-import { ChangesMock, MOCK_ROOT } from '../lib/changes-mock';
+import { ChangesMock, EMPTY_MOCK_ROOT, MOCK_ROOT } from '../lib/changes-mock';
 import type { KataEvent } from '../lib/events';
 import { previewFixture } from '../lib/mock';
 import { provideKataChanges, type KataChangeRef, type KataChangesBackend } from './changes-backend';
@@ -17,13 +17,13 @@ function fakeChanges() {
   const mock = new ChangesMock();
   return {
     ready: vi.fn(async () => mock.ready()),
-    repo: vi.fn(async () => mock.repo()),
+    repo: vi.fn(async (folder: string) => mock.repo(folder)),
     show: vi.fn(async (_root: string, _system: string, change: string) => mock.show(change)),
     set: vi.fn(async (_root: string, _system: string, change: string, action: Parameters<KataChangesBackend['set']>[3]) => mock.set(change, action)),
     check: vi.fn(async (_root: string, _system: string, change: string) => mock.check(change)),
-    context: vi.fn(async () => mock.context()),
+    context: vi.fn(async (folder: string) => mock.context(folder)),
     diff: vi.fn(async (_root: string, _system: string, change: string) => mock.diff(change)),
-    runSpec: vi.fn(async (_root: string, request: HoshinRunRequest) => mock.runSpec(request)),
+    runSpec: vi.fn(async (root: string, request: HoshinRunRequest) => mock.runSpec(request, root)),
   } satisfies KataChangesBackend;
 }
 
@@ -272,5 +272,73 @@ describe('KataChangesScreen', () => {
     await settle();
     expect(container.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toContain('Conversation');
     expect(container.querySelector('app-observe-pane')).not.toBeNull();
+  });
+
+  it('offers Build context for a new repository with no systems, runs it, and follows its events', async () => {
+    const { container, settle, backend, runner, events } = await renderScreen(null, EMPTY_MOCK_ROOT);
+    expect(container.querySelector('[data-no-systems]')).not.toBeNull();
+    expect(container.querySelector('[data-build-context]')?.textContent).toContain('Build context');
+    expect(container.querySelector('[data-build-context-primary]')?.textContent).toContain('Build context');
+
+    container.querySelector<HTMLButtonElement>('[data-build-context-primary]')!.click();
+    await settle();
+    const input = container.querySelector<HTMLInputElement>('input[aria-label="System name"]')!;
+    expect(input.value).toBe('empty');
+
+    input.value = 'payments';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await settle();
+    container.querySelector<HTMLButtonElement>('[data-start-build-context]')!.click();
+
+    await startFromPreview(runner, settle);
+    expect(backend.runSpec).toHaveBeenCalledWith(EMPTY_MOCK_ROOT, { kind: 'context', system: 'payments' });
+    expect(vi.mocked(runner.start).mock.calls[0][0].name).toBe('hoshin/payments/context');
+    await vi.waitFor(() => expect(runner.events).toHaveBeenCalledWith('r1'));
+    expect(container.querySelector('app-observe-pane')).not.toBeNull();
+    expect(container.querySelector('[data-cancel-run]')).not.toBeNull();
+
+    const repoReads = backend.repo.mock.calls.length;
+    events.next({ type: 'run.completed', exit_code: 0 } as unknown as KataEvent);
+    await vi.waitFor(() => expect(backend.repo.mock.calls.length).toBeGreaterThan(repoReads));
+
+    container.querySelector<HTMLButtonElement>('[data-agents]')!.click();
+    await settle();
+    const runBtn = container.querySelector<HTMLButtonElement>('[data-agent-list] button')!;
+    expect(runBtn.disabled).toBe(false);
+    expect(runBtn.textContent).toContain('hoshin/payments/context');
+    runBtn.click();
+    await settle();
+    expect(container.querySelector('app-observe-pane')).not.toBeNull();
+  });
+
+  it('labels the context action Build context when a system has no context yet', async () => {
+    const events = new Subject<KataEvent>();
+    const backend = fakeChanges();
+    backend.repo.mockResolvedValue({
+      root: MOCK_ROOT,
+      branch: 'main',
+      systems: [{ name: 'shop', contexts: [], changes: [] }],
+    });
+    backend.context.mockResolvedValue([{ system: 'shop', policies: null, repositories: [] }]);
+    const runner = fakeRunner(events);
+    const r = await render(KataChangesScreen, {}, [
+      provideKataChanges({ backend, runner, host: { folder: signal(MOCK_ROOT), selected: signal(null) } }),
+    ]);
+    for (let i = 0; i < 3; i++) {
+      await r.fixture.whenStable();
+      r.fixture.detectChanges();
+    }
+
+    const ctxBtn = r.container.querySelector<HTMLButtonElement>('[data-context]')!;
+    expect(ctxBtn.textContent).toContain('Build context');
+    ctxBtn.click();
+    await startFromPreview(runner, async () => {
+      for (let i = 0; i < 3; i++) {
+        await r.fixture.whenStable();
+        r.fixture.detectChanges();
+      }
+    });
+    expect(backend.runSpec).toHaveBeenCalledWith(MOCK_ROOT, { kind: 'context', system: 'shop' });
+    expect(r.container.querySelector('app-observe-pane')).not.toBeNull();
   });
 });

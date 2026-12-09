@@ -140,12 +140,12 @@
                   }
                 }
               } @empty {
-                <p class="kc-side__empty">No context yet. Refresh context writes it.</p>
+                <p class="kc-side__empty">No context yet. Build context writes it.</p>
               }
             }
           }
           <button hlmBtn variant="ghost" size="sm" type="button" class="kc-side__act" data-context [disabled]="vm.busy()" (click)="vm.refreshContext(system.name)">
-            <ng-icon name="lucideRefreshCw" size="14" />Refresh context
+            <ng-icon [name]="system.contexts.length === 0 ? 'lucidePlus' : 'lucideRefreshCw'" size="14" />{{ system.contexts.length === 0 ? 'Build context' : 'Refresh context' }}
           </button>
         </section>
 
@@ -178,7 +178,13 @@
         </section>
       } @empty {
         @if (vm.repo().kind === 'ok') {
-          <p class="kc-side__empty">No systems under intent/ yet.</p>
+          <section class="kc-sec" data-no-systems>
+            <h2 class="kc-sec__head"><ng-icon name="lucideBookOpen" size="14" />Knowledge</h2>
+            <p class="kc-side__empty">No context yet. Build context reads the repository and writes its knowledge base under intent/.</p>
+            <button hlmBtn variant="ghost" size="sm" type="button" class="kc-side__act" data-build-context [disabled]="vm.busy()" (click)="vm.beginBuildContext()">
+              <ng-icon name="lucidePlus" size="14" />Build context
+            </button>
+          </section>
         }
       }
     </nav>
@@ -297,6 +303,85 @@
         }
       }
 
+      @case ('buildContext') {
+        <div class="kc-head">
+          <h1 class="kc-head__title">Build context</h1>
+          <div class="kr-head__actions">
+            <button hlmBtn variant="ghost" size="sm" type="button" (click)="vm.cancelBuildContext()"><ng-icon name="lucideX" size="14" />Close</button>
+          </div>
+        </div>
+        <div class="kc-scroll">
+          <div class="kc-doc">
+            <p class="kc-note">Name the system this repository belongs to. The context skill reads the repository and writes its context folder under <span class="kc-mono">intent/@if (vm.buildContextSystem().trim(); as sys) {{{ sys }}} @else {&lt;system&gt;}/context/</span>.</p>
+          </div>
+        </div>
+        <div class="kc-composer">
+          <input
+            hlmInput
+            variant="mono"
+            aria-label="System name"
+            placeholder="System name"
+            [value]="vm.buildContextSystem()"
+            (input)="vm.buildContextSystem.set(text($event))"
+            (keydown.enter)="vm.startBuildContext()"
+          />
+          <div class="kc-composer__row">
+            @if (vm.error(); as error) {
+              <p class="kc-note kc-note--error" data-error>{{ error }}</p>
+            }
+            <div class="kr-head__actions">
+              <button hlmBtn variant="primary" size="sm" type="button" data-start-build-context [disabled]="vm.busy() || vm.buildContextSystem().trim() === ''" (click)="vm.startBuildContext()">
+                <ng-icon name="lucidePlay" size="14" />Build context
+              </button>
+            </div>
+          </div>
+        </div>
+      }
+
+      @case ('run') {
+        <div class="kc-head">
+          <h1 class="kc-head__title">{{ vm.runInfo()?.name ?? 'Run' }}</h1>
+          <span [class]="'k-status k-status--' + vm.run().state"><span class="k-status__dot"></span>{{ runWord[vm.run().state] }}</span>
+          <div class="kr-head__actions">
+            <button hlmBtn variant="ghost" size="sm" type="button" (click)="vm.showAgents()"><ng-icon name="lucideBot" size="14" />All runs</button>
+          </div>
+        </div>
+        <div class="kc-scroll">
+          <div class="kc-convo">
+            <app-observe-pane
+              [state]="vm.run().state"
+              [events]="vm.run().events"
+              [spec]="vm.runInfo()?.spec ?? null"
+              [summary]="vm.run().summary"
+              [asks]="vm.run().asks"
+              [permissions]="vm.run().permissions"
+              [given]="vm.run().given"
+              [messages]="vm.run().messages"
+              [refusal]="vm.run().refusal"
+              [draft]="vm.draft()"
+              (draftChange)="vm.draft.set($event)"
+              (answer)="vm.answer($event)"
+              (decide)="vm.decide($event)"
+              (say)="vm.say($event)"
+            />
+          </div>
+        </div>
+        <div class="kc-composer">
+          @if (vm.live()) {
+            <div class="kc-composer__row">
+              <p class="kc-note">This run is working. Answer its questions and message it above; the sidebar updates when it ends.</p>
+              <div class="kr-head__actions">
+                <button hlmBtn variant="danger" size="sm" type="button" data-cancel-run (click)="vm.cancel()">
+                  <ng-icon name="lucideSquare" size="14" />Cancel run
+                </button>
+              </div>
+            </div>
+          } @else if (vm.error(); as error) {
+            <p class="kc-note kc-note--error" data-error>{{ error }}</p>
+          }
+        </div>
+      }
+
       @case ('agents') {
         <div class="kc-head">
           <h1 class="kc-head__title">Agent manager</h1>
@@ -305,14 +390,14 @@
         <div class="kc-scroll">
           <div class="kc-doc" data-agent-list>
             @for (run of vm.runs(); track run.id) {
-              <button hlmBtn variant="bare" size="bare" type="button" class="kc-run" [disabled]="vm.rowOf(run) === null" (click)="vm.openRun(run)">
+              <button hlmBtn variant="bare" size="bare" type="button" class="kc-run" (click)="vm.openRun(run)">
                 <span [class]="'k-status k-status--' + run.state"><span class="k-status__dot"></span>{{ runWord[run.state] }}</span>
                 <span class="kc-run__name">{{ vm.rowOf(run)?.title ?? run.name }}</span>
                 <span class="kc-mono">{{ run.name }}</span>
                 <span class="kc-mono">{{ run.startedAt }}</span>
               </button>
             } @empty {
-              <p class="kc-note">No runs yet. Runs started from a change show here, working or ended.</p>
+              <p class="kc-note">No runs yet. Runs started from this repository show here, working or ended.</p>
             }
           </div>
         </div>
@@ -546,6 +631,13 @@
           </div>
         } @else if (vm.change().kind === 'error') {
           <p class="kr-empty kc-note--error">{{ $any(vm.change()).message }}</p>
+        } @else if (vm.repo().kind === 'ok' && vm.systems().length === 0) {
+          <div class="kc-empty">
+            <p class="kc-note">This repository has no context yet. Build context reads the repository and writes its knowledge base under <span class="kc-mono">intent/</span>.</p>
+            <button hlmBtn variant="primary" size="sm" type="button" data-build-context-primary [disabled]="vm.busy()" (click)="vm.beginBuildContext()">
+              <ng-icon name="lucidePlay" size="14" />Build context
+            </button>
+          </div>
         } @else {
           <p class="kr-empty">Pick a change, a file of the knowledge base, or start a new change.</p>
         }

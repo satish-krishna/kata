@@ -15,6 +15,7 @@ const BREAKPOINTS = [1280, 1600];
 const ROUTES = [
   { route: '', anchorSelector: 'app-workbench' },
   { route: 'library', anchorSelector: 'app-library' },
+  { route: 'changes?folder=/work/empty', anchorSelector: 'kata-changes-screen' },
   { route: 'changes?folder=/work/shop&change=shop/greet-by-name', anchorSelector: 'kata-changes-screen' },
 ];
 
