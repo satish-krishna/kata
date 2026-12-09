@@ -98,8 +98,7 @@ pub fn diff_at(dir: &Path) -> Result<DiffSummary, ChangesetError> {
             continue;
         };
         let path = path.to_string_lossy().replace('\\', "/");
-        // A rename's line counts stay zero (known oddity, issue #7).
-        let counts = crate::git::file_counts(&diff, idx, false).unwrap_or_default();
+        let counts = crate::git::file_counts(&diff, idx, true).unwrap_or_default();
         let (ins, del) = (counts.added, counts.removed);
         insertions += ins;
         deletions += del;
@@ -273,5 +272,45 @@ mod tests {
         let sum_del: u32 = d.by_type.iter().map(|t| t.deletions).sum();
         assert_eq!(sum_ins, d.insertions);
         assert_eq!(sum_del, d.deletions);
+    }
+
+    #[test]
+    fn diff_at_counts_lines_on_renamed_file_with_edits() {
+        let repo = init_repo();
+        let git = |args: &[&str]| {
+            let ok = Command::new("git")
+                .arg("-C")
+                .arg(repo.path())
+                .args(args)
+                .status()
+                .unwrap()
+                .success();
+            assert!(ok, "git {args:?} failed");
+        };
+        let body: String = (0..20).map(|i| format!("line {i}\n")).collect();
+        std::fs::write(repo.path().join("old.txt"), &body).unwrap();
+        git(&["add", "old.txt"]);
+        git(&["commit", "-q", "-m", "add old"]);
+
+        git(&["mv", "old.txt", "renamed.txt"]);
+        // Remove line 0 (-1) and append two new lines (+2).
+        let edited: String = (1..20)
+            .map(|i| format!("line {i}\n"))
+            .chain(["extra 1\n".to_string(), "extra 2\n".to_string()])
+            .collect();
+        std::fs::write(repo.path().join("renamed.txt"), edited).unwrap();
+
+        let d = diff_at(repo.path()).unwrap();
+        assert!(
+            d.files
+                .iter()
+                .any(|f| f.status == "R" && f.path == "renamed.txt"),
+            "files: {:?}",
+            d.files
+        );
+        assert_eq!(d.insertions, 2);
+        assert_eq!(d.deletions, 1);
+        let txt = d.by_type.iter().find(|s| s.file_type == "txt").unwrap();
+        assert_eq!((txt.files, txt.insertions, txt.deletions), (1, 2, 1));
     }
 }

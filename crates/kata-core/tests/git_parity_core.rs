@@ -50,15 +50,27 @@ fn lines(n: usize) -> String {
     (0..n).map(|i| format!("line {i}\n")).collect()
 }
 
-/// The old computation: `git diff HEAD --numstat` and `--name-status`, then untracked files
-/// counted by reading them, in that order.
+/// The reference computation: `git diff HEAD --numstat -z` and `--name-status`, then untracked
+/// files counted by reading them, in that order.
 fn reference(dir: &Path) -> (Vec<(String, String)>, u32, u32) {
     let mut counts: HashMap<String, (u32, u32)> = HashMap::new();
-    for line in git(dir, &["diff", "HEAD", "--numstat"]).lines() {
-        let mut it = line.split('\t');
+    let numstat = git(dir, &["diff", "HEAD", "--numstat", "-z"]);
+    let mut records = numstat.split('\0');
+    while let Some(rec) = records.next() {
+        if rec.is_empty() {
+            continue;
+        }
+        let mut it = rec.splitn(3, '\t');
         let ins = it.next().unwrap_or("0").parse::<u32>().unwrap_or(0);
         let del = it.next().unwrap_or("0").parse::<u32>().unwrap_or(0);
-        let path = it.next_back().unwrap_or("").to_string();
+        let path_part = it.next().unwrap_or("");
+        let path = if path_part.is_empty() {
+            // For renames/copies under `-z`, numstat emits `ins\tdel\t\0old\0new\0`.
+            let _old = records.next();
+            records.next().unwrap_or("").to_string()
+        } else {
+            path_part.to_string()
+        };
         if !path.is_empty() {
             counts.insert(path, (ins, del));
         }
@@ -134,7 +146,8 @@ fn diff_matches_the_cli_for_a_staged_rename_with_an_edit() {
         .files
         .iter()
         .any(|f| f.status == "R" && f.path == "renamed.txt"));
-    assert_eq!(got.insertions, 0, "rename line counts stay zero (issue #7)");
+    assert_eq!(got.insertions, 1, "renamed file edit counts added lines");
+    assert_eq!(got.deletions, 0);
 }
 
 #[test]

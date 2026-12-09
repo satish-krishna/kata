@@ -35,7 +35,7 @@ The self-contained core. Headless and CI-usable today; Shokunin can integrate ag
 - [x] Correlate `tool.result` back to its `tool.use` via `tool_use_id` so `ToolResult.name` is populated (`event::StreamParser`; test `pump_labels_tool_results_across_lines`).
 - [ ] Harden `catalog::dirs_home` (it silently falls back to `.` when `HOME`/`USERPROFILE` are both unset).
 - [ ] Dedup catalog entries when the same skill/plugin name exists in both user and project scopes.
-- [ ] Fix rename line-counts in the changeset (`changeset.rs`, which `worktree` isolation and every run's `run.diff` share): best-effort `0/0` today; the `--numstat` `old => new` path form doesn't correlate with `--name-status`. See [#7](https://github.com/satish-krishna/kata/issues/7).
+- [x] Fix rename line-counts in the changeset (`changeset.rs`, which `worktree` isolation and every run's `run.diff` share): `changeset::diff_at` now passes `renames_count_lines: true` to `git::file_counts` so renamed files report accurate insertions/deletions. See [#7](https://github.com/satish-krishna/kata/issues/7).
 
 ---
 
