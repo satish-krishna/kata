@@ -53,6 +53,8 @@ The change screens are laid out like a desktop agent app, and nothing shows twic
 | ![A change whose intent is a draft, with accept, revise and reject](docs/images/changes-intent.png) | ![The run preview before the spec run starts](docs/images/changes-preview.png) |
 | **The run in the conversation, asking a question** | **Every run, in the agent manager** |
 | ![The spec run paused on a question in the conversation](docs/images/changes-conversation.png) | ![The agent manager listing the working run](docs/images/changes-agents.png) |
+| **A new repository with no context yet** | **Building context for a new system** |
+| ![A new repository offering Build context](docs/images/changes-empty.png) | ![The Build context form naming the system](docs/images/changes-build-context.png) |
 
 The same screens ship in `@satish-krishna/kata-runner` for web hosts (Dojo hosts them over `kata changes` through `Kata.Workflows`), branded through the `--kr-color-*` tokens.
 

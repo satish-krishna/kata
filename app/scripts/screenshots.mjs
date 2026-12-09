@@ -204,6 +204,17 @@ async function capture(base) {
   await changeShot(cp, "changes-agents");
   await cp.close();
 
+  const empty = await browser.newPage({ viewport: VIEWPORT, deviceScaleFactor: SCALE });
+  await empty.emulateMedia({ reducedMotion: "reduce" });
+  await empty.goto(`${base}/changes?folder=/work/empty`, { waitUntil: "networkidle" });
+  await empty.waitForSelector("[data-build-context-primary]", { state: "visible", timeout: 30_000 });
+  await empty.evaluate(() => document.fonts.ready);
+  await changeShot(empty, "changes-empty");
+  await empty.locator("[data-build-context-primary]").click();
+  await empty.waitForSelector("[data-start-build-context]", { state: "visible", timeout: 30_000 });
+  await changeShot(empty, "changes-build-context");
+  await empty.close();
+
   await browser.close();
 
   console.log(`\n${written.length} screenshot(s) written to ${outDir}`);
