@@ -33,7 +33,11 @@ pub const CONTEXT_DIR: &str = "context";
 /// Whether `name` is safe to join under `intent/` as one folder: a single normal path part, so a name from a
 /// host can never reach outside the repository.
 pub fn is_folder_name(name: &str) -> bool {
-    if name.is_empty() || name.starts_with('.') || name.contains(['/', '\\', ':']) {
+    if name.is_empty()
+        || name.trim() != name
+        || name.starts_with('.')
+        || name.contains(['/', '\\', ':'])
+    {
         return false;
     }
     let mut parts = Path::new(name).components();
@@ -51,7 +55,9 @@ mod tests {
     fn folder_names_stay_inside_intent() {
         assert!(is_folder_name("greet-by-name"));
         assert!(is_folder_name("2026-12-06-photos"));
-        for bad in ["", ".", "..", ".hidden", "a/b", "a\\b", "/abs", "C:"] {
+        for bad in [
+            "", " ", " a", "a ", ".", "..", ".hidden", "a/b", "a\\b", "/abs", "C:",
+        ] {
             assert!(!is_folder_name(bad), "{bad:?} must be refused");
         }
     }

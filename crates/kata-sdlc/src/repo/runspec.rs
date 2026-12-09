@@ -111,8 +111,9 @@ pub fn spec(root: &Path, request: &HoshinRunRequest) -> Result<RunSpec, RunSpecE
     let workdir = slashes(root);
     let (name, task, place) = match request {
         HoshinRunRequest::Context { system } => {
+            let system = system.trim();
             if !is_folder_name(system) {
-                return Err(OpenError::BadName(system.clone()).into());
+                return Err(OpenError::BadName(system.to_string()).into());
             }
             (
                 format!("{HOSHIN}/{system}/context"),
@@ -519,6 +520,39 @@ mod tests {
             ),
             Err(RunSpecError::NoDescription)
         ));
+    }
+
+    #[test]
+    fn context_run_works_in_a_repo_without_intent_and_refuses_bad_system_names() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = crate::testutil::repo(dir.path(), "plain");
+        assert!(view::repo(&root).unwrap().systems.is_empty());
+
+        let context = spec(
+            &root,
+            &HoshinRunRequest::Context {
+                system: "  plain  ".into(),
+            },
+        )
+        .unwrap();
+        assert_eq!(context.name, "hoshin/plain/context");
+        assert!(context.task.contains("/hoshin:context"));
+        assert!(context.task.contains("intent/plain/context/"));
+        assert!(
+            kata_core::spec::validate(&context).is_ok(),
+            "{:?}",
+            kata_core::spec::validate(&context)
+        );
+
+        for bad in ["", "   ", "../escape", ".hidden"] {
+            assert!(
+                matches!(
+                    spec(&root, &HoshinRunRequest::Context { system: bad.into() }),
+                    Err(RunSpecError::Open(OpenError::BadName(_)))
+                ),
+                "{bad:?} must be refused"
+            );
+        }
     }
 
     #[test]

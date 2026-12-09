@@ -28,8 +28,8 @@ export type Loaded<T> =
 /** The tabs over the middle: the change's conversation (its runs), then one per document. The only place a document opens. */
 export type ChangeTab = 'conversation' | HoshinStepName;
 
-/** What the middle shows: a change, a file of the knowledge base, every run (the agent manager), or a new change. */
-export type Place = 'change' | 'context' | 'agents' | 'new';
+/** What the middle shows: a change, a file of the knowledge base, every run (the agent manager), a new change, a new context build, or a repository-level run. */
+export type Place = 'change' | 'context' | 'agents' | 'new' | 'buildContext' | 'run';
 
 /** The one pane beside the middle holds one tool at a time; documents never open there. */
 export type PaneItem = 'files' | 'checks' | 'runs';
@@ -227,10 +227,11 @@ export class KataChangesScreenViewModel {
     const prefix = this.view()?.runPrefix;
     return prefix ? this.runs().filter((r) => r.name.startsWith(prefix)) : [];
   });
-  /** The run the person picked or started last; it stays on screen while it is one of the change's runs. */
+  /** The run the person picked or started last; it stays on screen while it is one of the change's runs, or any picked run in the standalone run view. */
   private readonly picked = signal<string | null>(null);
   readonly runId = computed(() => {
     const picked = this.picked();
+    if (this.place() === 'run') return picked;
     const runs = this.changeRuns();
     return picked !== null && runs.some((r) => r.id === picked) ? picked : (runs[0]?.id ?? null);
   });
@@ -321,6 +322,8 @@ export class KataChangesScreenViewModel {
   readonly checks = signal<Loaded<readonly HoshinCheck[]>>(NONE);
   /** The description of a new change, and the system it goes in. */
   readonly newChange = signal<{ system: string; description: string } | null>(null);
+  /** The system name entered when building context for a repository that has no systems yet. */
+  readonly buildContextSystem = signal('');
   readonly draft = signal('');
 
   /** The run preview between an offer and its start: open once the run-spec is read. */
@@ -346,6 +349,9 @@ export class KataChangesScreenViewModel {
     if (trimmed === '') return;
     this.folder.set(trimmed);
     this.select(null);
+    this.newChange.set(null);
+    this.buildContextSystem.set('');
+    this.error.set(null);
     this.host.onFolderOpened?.(trimmed);
   }
 
@@ -385,13 +391,17 @@ export class KataChangesScreenViewModel {
     this.place.set('agents');
   }
 
-  /** Opens a run from the agent manager or the needs-you list: its change, on the conversation, with the run on screen. */
+  /** Opens a run from the agent manager or the needs-you list: its change on the conversation, or the standalone run view for repository-level runs. */
   openRun(run: KataRunInfo): void {
     const row = this.rowOf(run);
-    if (row === null) return;
-    this.select({ system: row.system, change: row.change });
+    if (row !== null) {
+      this.select({ system: row.system, change: row.change });
+      this.picked.set(run.id);
+      this.tab.set('conversation');
+      return;
+    }
     this.picked.set(run.id);
-    this.tab.set('conversation');
+    this.place.set('run');
   }
 
   showPane(item: PaneItem): void {
@@ -460,7 +470,31 @@ export class KataChangesScreenViewModel {
   async refreshContext(system: string): Promise<void> {
     const root = this.root();
     if (root === null || this.busy()) return;
-    await this.preview(root, { kind: 'context', system }, () => undefined);
+    await this.preview(root, { kind: 'context', system }, () => {
+      this.place.set('run');
+    });
+  }
+
+  beginBuildContext(): void {
+    this.buildContextSystem.set(this.repoName() ?? '');
+    this.error.set(null);
+    this.place.set('buildContext');
+  }
+
+  cancelBuildContext(): void {
+    this.buildContextSystem.set('');
+    this.error.set(null);
+    this.place.set('change');
+  }
+
+  async startBuildContext(): Promise<void> {
+    const root = this.root();
+    const system = this.buildContextSystem().trim();
+    if (root === null || system === '' || this.busy()) return;
+    await this.preview(root, { kind: 'context', system }, () => {
+      this.buildContextSystem.set('');
+      this.place.set('run');
+    });
   }
 
   beginNewChange(system: string): void {
@@ -483,7 +517,7 @@ export class KataChangesScreenViewModel {
     if (root === null || draft === null || this.busy()) return;
     await this.preview(root, { kind: 'newChange', system: draft.system, description: draft.description }, () => {
       this.newChange.set(null);
-      this.place.set('agents');
+      this.place.set('run');
     });
   }
 

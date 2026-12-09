@@ -363,6 +363,8 @@
 .kc-main { grid-area: main; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; min-width: 0; }
 .kc-main--tabs { grid-template-rows: auto auto minmax(0, 1fr) auto; }
 .kc-main > .kr-empty { grid-row: 1 / -1; }
+.kc-main > .kc-empty { grid-row: 1 / -1; display: grid; place-content: center; justify-items: center; gap: var(--space-3); padding: var(--space-8); text-align: center; }
+.kc-main > .kc-empty > .kc-note { max-width: var(--content-max); }
 .kc-head { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-5); border-bottom: 1px solid var(--border-subtle); min-width: 0; }
 .kc-head__title { font: var(--weight-semibold) var(--text-md)/1.3 var(--font-sans); color: var(--text-primary); overflow-wrap: anywhere; min-width: 0; }
 .kc-chip { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 22px; padding: 0 var(--space-2); border: 1px solid var(--border-default); border-radius: var(--radius-sm); background: var(--surface-inset); font: var(--weight-medium) var(--text-xs)/1 var(--font-mono); color: var(--text-secondary); overflow-wrap: anywhere; max-width: 100%; justify-self: start; }
