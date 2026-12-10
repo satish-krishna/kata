@@ -290,7 +290,7 @@
   </aside>
 
   <!-- The middle: one change, one knowledge file, every run, or a new change. -->
-  <main class="kc-main" [class.kc-main--tabs]="vm.place() === 'change' && vm.view() !== null">
+  <main class="kc-main" [class.kc-main--tabs]="vm.place() === 'change' && vm.view() !== null" [class.kc-main--moves]="vm.place() === 'change' && vm.view() !== null && vm.moves().kind !== 'none'">
     @switch (vm.place()) {
       @case ('new') {
         @if (vm.newChange(); as draft) {
@@ -573,7 +573,7 @@
           </div>
 
           @if (vm.moves().kind !== 'none') {
-            <div class="kc-composer__row" role="group" [attr.aria-label]="'Move ' + (vm.ticketKey() ?? '')" data-moves>
+            <div class="kc-composer__row kc-moves" role="group" [attr.aria-label]="'Move ' + (vm.ticketKey() ?? '')" data-moves>
               @switch (vm.moves().kind) {
                 @case ('loading') {
                   <p class="kc-note">Reading the moves Jira offers…</p>

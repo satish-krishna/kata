@@ -204,6 +204,24 @@ async function capture(base) {
   await changeShot(cp, "changes-agents");
   await cp.close();
 
+  // The optional Jira integration: the README's Jira table.
+  cp = await changePage("greet-by-name");
+  await cp.locator("[data-ticket]").waitFor();
+  await changeShot(cp, "jira-ticket");
+  await cp.locator("[data-move-ticket]").click();
+  await cp.locator("[data-moves] [data-move]").first().waitFor();
+  await changeShot(cp, "jira-move");
+  await cp.locator("[data-new-change]").first().click();
+  await cp.getByLabel("Jira ticket").fill("SHOP-7");
+  await cp.locator("[data-look-up-ticket]").click();
+  await cp.locator("[data-ticket-preview]").waitFor();
+  await cp.getByLabel("What the change is for").fill("Only orders from the last 90 days for now.");
+  await changeShot(cp, "jira-new-change");
+  await cp.locator("[data-jira-settings]").click();
+  await cp.getByRole("dialog").waitFor();
+  await changeShot(cp, "jira-settings");
+  await cp.close();
+
   const empty = await browser.newPage({ viewport: VIEWPORT, deviceScaleFactor: SCALE });
   await empty.emulateMedia({ reducedMotion: "reduce" });
   await empty.goto(`${base}/changes?folder=/work/empty`, { waitUntil: "networkidle" });

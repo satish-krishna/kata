@@ -29,14 +29,14 @@ const JIRA_MOVES: JiraTransition[] = [
   { id: '21', name: 'Start review', to: 'In Review' },
   { id: '31', name: 'Done', to: 'Done' },
 ];
-const ticket = (key: string, summary: string, status: string, description: string): JiraTicket => ({
+const ticket = (key: string, summary: string, status: string, description: string, criteria: string): JiraTicket => ({
   key,
   summary,
   description,
   issueType: 'Story',
   status,
   url: `${JIRA_HOST}/browse/${key}`,
-  fields: [{ heading: 'Acceptance criteria', text: '- A returning visitor sees their name.' }],
+  fields: [{ heading: 'Acceptance criteria', text: criteria }],
 });
 export const EMPTY_MOCK_ROOT = '/work/empty';
 
@@ -371,8 +371,8 @@ function diff(change: string): HoshinDiff {
 
 export class ChangesMock {
   private readonly tickets = new Map<string, JiraTicket>([
-    ['SHOP-12', ticket('SHOP-12', 'Greet visitors by name', 'In Progress', 'Visitors who signed in should see their name in the header.')],
-    ['SHOP-7', ticket('SHOP-7', 'Export orders to CSV', 'To Do', 'Admins need the order table as a file.')],
+    ['SHOP-12', ticket('SHOP-12', 'Greet visitors by name', 'In Progress', 'Visitors who signed in should see their name in the header.', '- A returning visitor sees their name.')],
+    ['SHOP-7', ticket('SHOP-7', 'Export orders to CSV', 'To Do', 'Admins need the order table as a file.', '- The export holds every column of the order table.\n- Dates are in ISO 8601.')],
   ]);
   private basket: 'draft' | 'accepted' | 'rejected' = 'draft';
   private readonly deleted = new Set<string>();

@@ -58,6 +58,35 @@ The change screens are laid out like a desktop agent app, and nothing shows twic
 
 The same screens ship in `@satish-krishna/kata-runner` for web hosts (Dojo hosts them over `kata changes` through `Kata.Workflows`), branded through the `--kr-color-*` tokens.
 
+### Optional: Jira tickets
+
+Switched off until you turn it on. With it on, a change can start from a Jira ticket and the ticket moves on when you say so. Kata talks to Jira's REST API itself, Jira Cloud and Data Center both, and finds out which one from the site.
+
+- **Per repository:** `intent/<system>/jira.json` names the site, the project and the ticket fields to read, custom fields included. Each field has an `as` heading for the intent run, a `default` for when the ticket moves, or both:
+
+  ```json
+  {
+    "host": "https://shop.atlassian.net",
+    "project": "SHOP",
+    "fields": [
+      { "field": "Acceptance criteria", "as": "Acceptance criteria" },
+      { "field": "labels", "default": ["ai-sdlc"] }
+    ]
+  }
+  ```
+
+- **Per machine:** the switch and your Atlassian email (Cloud) are in the Jira settings (the gear beside the repository). The API token (Cloud) or personal access token (Data Center) is kept in the OS credential store under service `kata`, account `jira:<host>`, and never in a file, a run-spec, an event or a log. `KATA_JIRA_TOKEN` overrides the stored token.
+- **New change:** type the ticket key, press **Look up** to read it, and add your own notes if you want. The intent run gets the ticket as quoted material and records `ticket: <KEY>` in the intent.
+- **Move ticket:** the change page shows the ticket's status and a link to it. **Move ticket** lists the moves Jira offers right now. The one you pick fills the `jira.json` defaults the move accepts, and never overwrites a value the ticket already has. A ticket moves only when you click.
+
+Other hosts get the same features through `kata changes ticket` (`status`, `show`, `transitions`, `move`, `whoami`, and `login`, which reads the token from standard input) and the `Ticket*Async` calls of `Kata.Workflows`. Creating tickets is not in this version.
+
+| Start a change from a ticket | The ticket on its change |
+| --- | --- |
+| ![A new change with ticket SHOP-7 looked up and the engineer's notes](docs/images/jira-new-change.png) | ![A change showing ticket SHOP-12, its status and a link](docs/images/jira-ticket.png) |
+| **Move ticket** | **Jira settings** |
+| ![The moves Jira offers SHOP-12](docs/images/jira-move.png) | ![The Jira settings dialog with the switch, email and a token per site](docs/images/jira-settings.png) |
+
 ### Building a change
 
 The mode needs, beyond an authenticated `claude` on your `PATH` (Kata brings its own hoshin, so there is nothing to install), Node.js 22.18 or later (or Bun) for the plugin's checks, and `git` and `gh` on your `PATH`, signed in to GitHub, because the skills start them for commits, the push and the pull request. Kata stores no token. The Workbench mode needs none of these.
