@@ -582,10 +582,10 @@
                   <p class="kc-note kc-note--error">{{ $any(vm.moves()).message }}</p>
                 }
                 @case ('ok') {
-                  <p class="kc-note">Move {{ vm.ticketKey() }} to:</p>
+                  <p class="kc-note">Move {{ vm.ticketKey() }}@if (vm.ticket().kind === 'ok') { from {{ $any(vm.ticket()).value.status }}} to:</p>
                   <div class="kr-head__actions">
                     @for (move of $any(vm.moves()).value; track move.id) {
-                      <button hlmBtn variant="secondary" size="sm" type="button" data-move [disabled]="vm.busy()" (click)="vm.moveTicket(move)">{{ move.name }} → {{ move.to }}</button>
+                      <button hlmBtn variant="secondary" size="sm" type="button" data-move [disabled]="vm.busy()" [attr.aria-label]="move.name === move.to ? 'Move to ' + move.to : 'Move to ' + move.to + ' (' + move.name + ')'" (click)="vm.moveTicket(move)">{{ move.to }}@if (move.name !== move.to) {<span class="kc-move__via">{{ move.name }}</span>}</button>
                     } @empty {
                       <span class="kc-note">Jira offers no move for this ticket now.</span>
                     }

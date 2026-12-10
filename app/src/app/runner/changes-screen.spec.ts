@@ -467,9 +467,9 @@ describe('KataChangesScreen with Jira', () => {
     container.querySelector<HTMLButtonElement>('[data-move-ticket]')!.click();
     await vi.waitFor(() => expect(container.querySelectorAll('[data-move]').length).toBe(2));
     await settle();
-    const moves = [...container.querySelectorAll('[data-move]')].map((b) => (b.textContent ?? '').trim());
-    expect(moves).toEqual(['Start review → In Review', 'Done → Done']);
-    button(container, 'Start review → In Review').click();
+    const moves = [...container.querySelectorAll('[data-move]')].map((b) => b.getAttribute('aria-label'));
+    expect(moves).toEqual(['Move to In Review (Start review)', 'Move to Done']);
+    container.querySelector<HTMLButtonElement>('[aria-label="Move to In Review (Start review)"]')!.click();
     await vi.waitFor(() => expect(jira.move).toHaveBeenCalledWith(MOCK_ROOT, 'shop', 'SHOP-12', '21'));
     await vi.waitFor(() => expect(container.querySelector('[data-ticket-status]')?.textContent).toContain('In Review'));
     expect(container.querySelector('[data-moves]')).toBeNull();

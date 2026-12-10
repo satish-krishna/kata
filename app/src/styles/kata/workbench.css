@@ -378,6 +378,7 @@
 .kc-main--tabs { grid-template-rows: auto auto minmax(0, 1fr) auto; }
 .kc-main--moves { grid-template-rows: auto auto auto minmax(0, 1fr) auto; }
 .kc-moves { padding: var(--space-2) var(--space-5); border-bottom: 1px solid var(--border-subtle); }
+.kc-move__via { margin-left: var(--space-2); color: var(--text-muted); font-weight: var(--weight-regular); }
 .kc-main > .kr-empty { grid-row: 1 / -1; }
 .kc-main > .kc-empty { grid-row: 1 / -1; display: grid; place-content: center; justify-items: center; gap: var(--space-3); padding: var(--space-8); text-align: center; }
 .kc-main > .kc-empty > .kc-note { max-width: var(--content-max); }
