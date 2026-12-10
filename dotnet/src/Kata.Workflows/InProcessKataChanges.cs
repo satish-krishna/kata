@@ -70,6 +70,14 @@ public sealed class InProcessKataChanges : IKataChanges
         return RunAsync(["set", folder, system, change, EditWord(edit)], cancellationToken);
     }
 
+    public Task<KataChangesResult> DeleteAsync(string folder, string system, string change, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(folder);
+        ArgumentException.ThrowIfNullOrWhiteSpace(system);
+        ArgumentException.ThrowIfNullOrWhiteSpace(change);
+        return RunAsync(["delete", folder, system, change], cancellationToken);
+    }
+
     public Task<KataChangesResult> RunSpecAsync(string folder, JsonObject request, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(folder);

@@ -21,4 +21,12 @@ openFindings: number,
 /**
  * The run-spec name every run of this change starts with, so a host can tell its runs from others.
  */
-runPrefix: string, };
+runPrefix: string, 
+/**
+ * Reviewed with no finding left open: a list may hide it.
+ */
+completed: boolean, 
+/**
+ * The build has not started, so the change can be deleted (`kata changes delete`) without losing built work.
+ */
+deletable: boolean, };

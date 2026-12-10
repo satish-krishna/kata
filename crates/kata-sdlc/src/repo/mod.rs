@@ -13,6 +13,7 @@ pub mod accept;
 pub mod build_log;
 pub mod checks;
 pub mod context;
+pub mod delete;
 pub mod diff;
 pub mod docs;
 pub mod knowledge;

@@ -159,6 +159,43 @@ fn runspec_composes_an_offered_run_and_refuses_another() {
 }
 
 #[test]
+fn delete_removes_an_unbuilt_change_and_refuses_a_built_one() {
+    let (_dir, root) = repo();
+    let root_s = root.to_str().unwrap();
+    write(&root, "intent/demo/started/intent.md", INTENT);
+    write(
+        &root,
+        "intent/demo/started/build-log.jsonl",
+        r#"{"at":"2026-12-03T10:00:00Z","task":"T1","title":"t","status":"planned","scenarios":[]}"#,
+    );
+    let listed = json(&kata(&["repo", root_s]));
+    let rows = listed["systems"][0]["changes"].as_array().unwrap();
+    let row = |name: &str| rows.iter().find(|r| r["change"] == name).unwrap().clone();
+    assert_eq!(row("greet-by-name")["deletable"], true);
+    assert_eq!(row("started")["deletable"], false);
+    assert_eq!(row("started")["completed"], false);
+
+    let refused = kata(&["delete", root_s, "demo", "started"]);
+    assert_eq!(refused.status.code(), Some(1));
+    assert!(root.join("intent/demo/started").exists());
+
+    let after = json(&kata(&["delete", root_s, "demo", "greet-by-name"]));
+    assert!(!root.join("intent/demo/greet-by-name").exists());
+    let left: Vec<_> = after["systems"][0]["changes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r["change"].as_str().unwrap().to_string())
+        .collect();
+    assert_eq!(left, ["started"]);
+
+    assert_eq!(
+        kata(&["delete", root_s, "demo", "../demo"]).status.code(),
+        Some(2)
+    );
+}
+
+#[test]
 fn a_bad_name_or_folder_exits_two() {
     let (_dir, root) = repo();
     let out = kata(&["show", root.to_str().unwrap(), "demo", "../demo"]);

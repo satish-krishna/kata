@@ -71,6 +71,36 @@ function keep<T>(last: Loaded<T>, next: Loaded<T>): Loaded<T> {
   return next.kind === 'loading' && last.kind === 'ok' ? last : next;
 }
 
+/** Where the sidebar's folds and the hide-completed choice are kept between visits. */
+const SIDEBAR_KEY = 'kata.changes.sidebar';
+
+type SidebarPrefs = { folded: string[]; hideCompleted: boolean };
+
+function readSidebar(): SidebarPrefs {
+  try {
+    const raw = JSON.parse(localStorage.getItem(SIDEBAR_KEY) ?? 'null') as Partial<SidebarPrefs> | null;
+    return {
+      folded: Array.isArray(raw?.folded) ? raw.folded.filter((k): k is string => typeof k === 'string') : [],
+      hideCompleted: raw?.hideCompleted === true,
+    };
+  } catch {
+    return { folded: [], hideCompleted: false };
+  }
+}
+
+function writeSidebar(prefs: SidebarPrefs): void {
+  try {
+    localStorage.setItem(SIDEBAR_KEY, JSON.stringify(prefs));
+  } catch {
+    /* a host without storage keeps the sidebar as it is for this visit only */
+  }
+}
+
+/** The sidebar sections that fold, by key: needs you, and each system's knowledge and changes. */
+export const NEEDS_YOU_SECTION = 'section:needs-you';
+export const knowledgeSection = (system: string) => `section:knowledge/${system}`;
+export const changesSection = (system: string) => `section:changes/${system}`;
+
 const sameRef = (a: KataChangeRef | null, b: KataChangeRef | null) => a?.system === b?.system && a?.change === b?.change;
 
 /**
@@ -136,8 +166,27 @@ export class KataChangesScreenViewModel {
     const k = this.knowledge();
     return k.kind === 'ok' ? k.value : [];
   });
-  /** The repositories whose files the sidebar folds away, by `system/repository`. */
-  readonly folded = signal<ReadonlySet<string>>(new Set());
+  private readonly prefs = readSidebar();
+  /** What the sidebar folds away: its sections (`section:...`) and the repositories of the knowledge base (`system/repository`). */
+  readonly folded = signal<ReadonlySet<string>>(new Set(this.prefs.folded));
+  /** Whether the changes lists leave out the changes the library calls completed. */
+  readonly hideCompleted = signal(this.prefs.hideCompleted);
+  /** Each system's changes as the sidebar lists them, with how many completed ones it leaves out. */
+  readonly shownChanges = computed(() => {
+    const hide = this.hideCompleted();
+    return new Map(
+      this.systems().map((s) => {
+        const rows = hide ? s.changes.filter((c) => !c.completed) : s.changes;
+        return [s.name, { rows, hidden: s.changes.length - rows.length }] as const;
+      }),
+    );
+  });
+  /** Whether any system has a completed change, so the hide-completed toggle has something to do. */
+  readonly anyCompleted = computed(() => this.systems().some((s) => s.changes.some((c) => c.completed)));
+  /** Whether the host can delete a change (`KataChangesBackend.delete`). */
+  readonly canDelete = typeof this.backend.delete === 'function';
+  /** The change the person asked to delete, until they confirm or cancel. */
+  readonly deleting = signal<HoshinChangeRow | null>(null);
 
   /** What the middle shows. */
   readonly place = signal<Place>('change');
@@ -379,12 +428,74 @@ export class KataChangesScreenViewModel {
   }
 
   toggleFold(key: string): void {
-    this.folded.update((s) => {
-      const next = new Set(s);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
+    const next = new Set(this.folded());
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    this.setFolded(next);
+  }
+
+  /** Opens every section of the sidebar and every repository of the knowledge base. */
+  expandAll(): void {
+    this.setFolded(new Set());
+  }
+
+  /** Folds every section of the sidebar. */
+  collapseAll(): void {
+    const keys = [NEEDS_YOU_SECTION, ...this.systems().flatMap((s) => [knowledgeSection(s.name), changesSection(s.name)])];
+    this.setFolded(new Set([...this.folded(), ...keys]));
+  }
+
+  toggleCompleted(): void {
+    this.hideCompleted.update((hide) => !hide);
+    this.saveSidebar();
+  }
+
+  /**
+   * Whether the sidebar offers to delete a change: the library says its build has not started, the host can delete,
+   * and no run of the change is live (one folder holds one run at a time, a fact only the host knows).
+   */
+  deletable(row: HoshinChangeRow): boolean {
+    return (
+      this.canDelete &&
+      row.deletable &&
+      !this.runs().some((r) => r.name.startsWith(row.runPrefix) && (r.state === 'running' || r.state === 'awaiting'))
+    );
+  }
+
+  askDelete(row: HoshinChangeRow): void {
+    if (this.deletable(row)) this.deleting.set(row);
+  }
+
+  cancelDelete(): void {
+    this.deleting.set(null);
+  }
+
+  /** Deletes the change the person confirmed, and reads the repository again. */
+  async confirmDelete(): Promise<void> {
+    const row = this.deleting();
+    const root = this.root();
+    this.deleting.set(null);
+    if (row === null || root === null || this.backend.delete === undefined || this.busy()) return;
+    this.busy.set(true);
+    try {
+      await this.backend.delete(root, row.system, row.change);
+      if (sameRef(this.selected(), { system: row.system, change: row.change })) this.select(null);
+      this.host.notify?.({ title: `Deleted ${row.title}`, level: 'success' });
+    } catch (e) {
+      this.notifyError('Could not delete the change', e);
+    } finally {
+      this.busy.set(false);
+      this.repoReads.update((n) => n + 1);
+    }
+  }
+
+  private setFolded(next: ReadonlySet<string>): void {
+    this.folded.set(next);
+    this.saveSidebar();
+  }
+
+  private saveSidebar(): void {
+    writeSidebar({ folded: [...this.folded()], hideCompleted: this.hideCompleted() });
   }
 
   showAgents(): void {

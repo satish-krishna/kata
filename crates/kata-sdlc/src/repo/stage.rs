@@ -165,6 +165,11 @@ impl HoshinStage {
         }
     }
 
+    /// Whether the change is finished: reviewed, with no finding left open.
+    pub fn completed(self, open_findings: u32) -> bool {
+        self == HoshinStage::Reviewed && open_findings == 0
+    }
+
     /// The pipeline, in order: the steps before [`HoshinStage::step`] are done, the ones after it are ahead.
     pub fn steps(self) -> Vec<HoshinStep> {
         use HoshinStepName::*;
@@ -450,5 +455,13 @@ mod tests {
             HoshinStage::SpecRejected.steps()[1].name,
             HoshinStepName::Spec
         );
+    }
+
+    #[test]
+    fn a_change_is_completed_once_reviewed_with_nothing_open() {
+        assert!(HoshinStage::Reviewed.completed(0));
+        assert!(!HoshinStage::Reviewed.completed(1));
+        assert!(!HoshinStage::Built.completed(0));
+        assert!(!HoshinStage::IntentDraft.completed(0));
     }
 }

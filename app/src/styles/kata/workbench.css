@@ -345,6 +345,20 @@
 .kc-sec__head ng-icon { color: var(--accent); flex: none; }
 .kc-sec__head--warn ng-icon { color: var(--warning-text); }
 .kc-sec__add { margin-left: auto; }
+/* A section's head folds it: the button fills the head, the chevron leads in a muted ink so the accent stays on the icon. */
+.kc-sec__head:has(.kc-sec__fold) { padding-left: var(--space-2); }
+.kc-sec__fold { display: flex; align-items: center; gap: var(--space-2); flex: 1; min-width: 0; min-height: var(--control-h-sm); padding: 0; background: transparent; border: 0; border-radius: var(--radius-sm); font: inherit; letter-spacing: inherit; color: inherit; text-align: left; cursor: pointer; }
+.kc-sec__fold:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.kc-sec__head .kc-sec__chev { color: var(--text-muted); }
+.kc-sec__fold:hover .kc-sec__chev { color: var(--text-primary); }
+.kc-side__tools { display: flex; align-items: center; gap: var(--space-1); padding: 0 var(--space-2) var(--space-1); }
+.kc-side__toggle { margin-left: auto; }
+/* A change row with its delete, which shows at the end of the row's second line (a deletable change has logged no tasks, so that line is short) on hover or focus. */
+.kc-row { position: relative; display: grid; }
+.kc-row:hover { background: var(--surface-hover); }
+.kc-row__act { position: absolute; bottom: var(--space-1); right: var(--space-2); visibility: hidden; }
+.kc-row:hover .kc-row__act, .kc-row:focus-within .kc-row__act { visibility: visible; }
+.kc-item--more { color: var(--text-muted); font-size: var(--text-xs); }
 .kc-count { display: inline-flex; align-items: center; height: 18px; padding: 0 var(--space-2); border-radius: var(--radius-full); background: var(--surface-inset); font: var(--weight-medium) var(--text-2xs)/1 var(--font-mono); color: var(--text-muted); flex: none; }
 .kc-sec__head .kc-count { margin-left: var(--space-1); }
 .kc-item { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); width: 100%; min-height: var(--control-h-sm); padding: var(--space-1) var(--space-3) var(--space-1) var(--space-4); background: transparent; border: 0; border-radius: 0; text-align: left; font: var(--font-body); color: var(--text-secondary); cursor: pointer; }

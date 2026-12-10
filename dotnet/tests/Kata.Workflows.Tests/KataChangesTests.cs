@@ -60,6 +60,18 @@ public sealed class KataChangesTests : IDisposable
     }
 
     [Fact]
+    public async Task Delete_passes_the_folder_system_and_change()
+    {
+        var result = await Changes().DeleteAsync("/repo", "demo", "greet-by-name");
+
+        result.Ok.Should().BeTrue();
+        if (!OperatingSystem.IsWindows())
+        {
+            Args(result).Should().Equal("delete", "/repo", "demo", "greet-by-name");
+        }
+    }
+
+    [Fact]
     public async Task Check_and_ready_pass_the_configured_plugin()
     {
         var changes = Changes(plugin: "/plugins/hoshin");
