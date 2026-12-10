@@ -33,7 +33,7 @@ Before any run starts, Run opens a preview of what the run will start with: its 
 
 ## AI-SDLC mode
 
-The same app has a second mode for taking a change from an idea to a pull request in one git repository with the `hoshin` plugin (3.0.0 or later): the repository's `intent/` folder holds each system's knowledge base and every change's intent, spec, plan, build log and review. Kata reads those files itself, decides where each change stands and what it offers next, and starts the plugin's skills through the same `kata run` path. Pick the mode on first launch and switch any time from the toolbar.
+The same app has a second mode for taking a change from an idea to a pull request in one git repository with the `hoshin` plugin, which Kata ships and loads into every run: the repository's `intent/` folder holds each system's knowledge base and every change's intent, spec, plan, build log and review. Kata reads those files itself, decides where each change stands and what it offers next, and starts the plugin's skills through the same `kata run` path. Pick the mode on first launch and switch any time from the toolbar.
 
 The change screens are laid out like a desktop agent app, and nothing shows twice:
 
@@ -60,7 +60,7 @@ The same screens ship in `@satish-krishna/kata-runner` for web hosts (Dojo hosts
 
 ### Building a change
 
-The mode needs, beyond an authenticated `claude` on your `PATH`, the `hoshin` plugin at version 3.0.0 or later, Node.js 22.18 or later (or Bun) for the plugin's checks, and `git` and `gh` on your `PATH`, signed in to GitHub, because the skills start them for commits, the push and the pull request. Kata stores no token. The Workbench mode needs none of these.
+The mode needs, beyond an authenticated `claude` on your `PATH` (Kata brings its own hoshin, so there is nothing to install), Node.js 22.18 or later (or Bun) for the plugin's checks, and `git` and `gh` on your `PATH`, signed in to GitHub, because the skills start them for commits, the push and the pull request. Kata stores no token. The Workbench mode needs none of these.
 
 Every run of a change runs under `permissions.mode = "auto"` with deny rules Kata generates, whatever permission setting the rest of the app uses, because deny rules do not exist under the default bypass posture. The build runs from the accepted plan and may not edit it, and every run that can publish asks you before `git push` and `gh pr create`. One folder holds one run at a time. Closing the Workbench with runs live asks first, names every live run, and cancels them all if you confirm.
 

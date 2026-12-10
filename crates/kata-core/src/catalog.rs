@@ -127,37 +127,45 @@ pub fn discover(roots: &DiscoveryRoots) -> Vec<CatalogEntry> {
     // installed_plugins.json, never as a flat plugins/<name>/ dir. Read it last
     // so an explicit flat install of the same name wins.
     discover_installed_plugins(&roots.user_dir, &mut out);
-    // The engine ships its own workflow kit (the `kata` plugin) embedded in
-    // the binary, so `[plugins.kata]` resolves in any workdir. Offered last,
-    // as a `builtin` source, and only when nothing else claimed the name — an
-    // explicit user/project/marketplace install always wins.
+    // The engine ships its own plugins (the `kata` workflow kit and hoshin)
+    // embedded in the binary, so they resolve in any workdir, as `builtin`
+    // sources. The `kata` kit is offered last and only when nothing else
+    // claimed its name — an explicit user/project/marketplace install wins.
+    // Hoshin, which every run loads (`builtin::ALWAYS_ON`), is the other way
+    // round: Kata's copy replaces any installed one in the catalog.
     discover_builtin(&mut out);
     out
 }
 
 fn discover_builtin(out: &mut Vec<CatalogEntry>) {
-    let name = crate::builtin::BUILTIN_PLUGIN_NAME;
-    if out
-        .iter()
-        .any(|e| e.kind == EntryKind::Plugin && e.name == name)
-    {
-        return;
+    for name in crate::builtin::names() {
+        let claimed = |out: &[CatalogEntry]| {
+            out.iter()
+                .any(|e| e.kind == EntryKind::Plugin && e.name == name)
+        };
+        let pinned = crate::builtin::ALWAYS_ON.contains(&name);
+        if !pinned && claimed(out) {
+            continue;
+        }
+        let Some(root) = crate::builtin::ensure_materialized(name) else {
+            continue;
+        };
+        let Some(manifest) = plugin_manifest(&root) else {
+            continue;
+        };
+        if pinned {
+            out.retain(|e| !(e.kind == EntryKind::Plugin && e.name == name));
+        }
+        out.push(CatalogEntry {
+            kind: EntryKind::Plugin,
+            name: name.to_string(),
+            description: manifest_description(&manifest),
+            source: "builtin".to_string(),
+            provides: plugin_provides(&root),
+            mcp_servers: plugin_mcp_servers(&root),
+            path: root,
+        });
     }
-    let Some(root) = crate::builtin::ensure_materialized() else {
-        return;
-    };
-    let Some(manifest) = plugin_manifest(&root) else {
-        return;
-    };
-    out.push(CatalogEntry {
-        kind: EntryKind::Plugin,
-        name: name.to_string(),
-        description: manifest_description(&manifest),
-        source: "builtin".to_string(),
-        provides: plugin_provides(&root),
-        mcp_servers: plugin_mcp_servers(&root),
-        path: root,
-    });
 }
 
 pub(crate) fn discover_skills(claude_dir: &Path, source: &str, out: &mut Vec<CatalogEntry>) {
@@ -558,14 +566,14 @@ mod tests {
         let user = tempfile::tempdir().unwrap();
         let old = tempfile::tempdir().unwrap();
         let new = tempfile::tempdir().unwrap();
-        make_cached_plugin(old.path(), "hoshin", "old", false);
-        make_cached_plugin(new.path(), "hoshin", "new", false);
+        make_cached_plugin(old.path(), "helper", "old", false);
+        make_cached_plugin(new.path(), "helper", "new", false);
         let plugins = user.path().join("plugins");
         fs::create_dir_all(&plugins).unwrap();
         let installed = |first: &std::path::Path, second: &std::path::Path| {
             serde_json::json!({ "version": 2, "plugins": {
-                "hoshin@a": [{ "scope": "user", "installPath": first.to_string_lossy() }],
-                "hoshin@b": [{ "scope": "user", "installPath": second.to_string_lossy() }],
+                "helper@a": [{ "scope": "user", "installPath": first.to_string_lossy() }],
+                "helper@b": [{ "scope": "user", "installPath": second.to_string_lossy() }],
             }})
         };
         fs::write(
@@ -580,7 +588,7 @@ mod tests {
         let listed = |roots: &DiscoveryRoots| {
             let found: Vec<_> = discover(roots)
                 .into_iter()
-                .filter(|e| e.name == "hoshin")
+                .filter(|e| e.name == "helper")
                 .collect();
             assert_eq!(found.len(), 1);
             found[0].description.clone()
@@ -590,7 +598,7 @@ mod tests {
         // The engineer's settings disable the first and enable the second: the enabled one wins.
         fs::write(
             user.path().join("settings.json"),
-            r#"{"enabledPlugins":{"hoshin@a":false,"hoshin@b":true}}"#,
+            r#"{"enabledPlugins":{"helper@a":false,"helper@b":true}}"#,
         )
         .unwrap();
         assert_eq!(listed(&roots), "new");
@@ -685,6 +693,50 @@ mod tests {
             );
         }
         assert!(p.path.join("skills").join("prd").join("SKILL.md").is_file());
+    }
+
+    #[test]
+    #[serial]
+    fn builtin_hoshin_plugin_is_offered_everywhere() {
+        // Kata ships hoshin: it resolves with no install anywhere.
+        let _h = with_home();
+        let roots = DiscoveryRoots {
+            user_dir: "/nonexistent/x".into(),
+            project_dir: "/nonexistent/y".into(),
+        };
+        let entries = discover(&roots);
+        let p = entries
+            .iter()
+            .find(|e| e.kind == EntryKind::Plugin && e.name == "hoshin")
+            .expect("builtin hoshin plugin offered");
+        assert_eq!(p.source, "builtin");
+        for skill in ["context", "intent", "spec", "plan", "build", "review"] {
+            assert!(
+                p.provides.iter().any(|s| s == &format!("skill:{skill}")),
+                "provides skill:{skill}"
+            );
+        }
+    }
+
+    #[test]
+    #[serial]
+    fn the_builtin_hoshin_replaces_an_installed_one() {
+        let _h = with_home();
+        let user = tempfile::tempdir().unwrap();
+        make_plugin(user.path(), "hoshin", "my own hoshin", false);
+        let roots = DiscoveryRoots {
+            user_dir: user.path().to_path_buf(),
+            project_dir: "/nonexistent".into(),
+        };
+        let hoshin: Vec<_> = discover(&roots)
+            .into_iter()
+            .filter(|e| e.kind == EntryKind::Plugin && e.name == "hoshin")
+            .collect();
+        assert_eq!(hoshin.len(), 1, "exactly one entry for the name");
+        assert_eq!(
+            hoshin[0].source, "builtin",
+            "Kata's own copy is the one offered"
+        );
     }
 
     #[test]

@@ -22,6 +22,8 @@ The TOML/JSON run-spec (`crates/kata-core/src/spec.rs`). Machine mirror: `schema
 
 **Frozen:** the field names, types, defaults, and semantics of every `RunSpec` field and sub-type (`identity`, `plugins`, `model`, `leash`, `auth`, `interactive`, `permissions`, `env`, `env_remove`, …); the `schema = 1` format version; TOML and JSON loading; the structural rules `validate` enforces (required `name`/`task`/`workdir`; `leash.max_turns >= 1`; `leash.max_budget_usd > 0`; `env`/`env_remove` well-formedness and disjointness; the `permissions` coherence rules — `allow`/`deny`/`ask` rules only under `mode = "prompt"` or `"auto"` (a `bypass` spec that sets any is rejected), `unmatched = "ask"` and any `ask` rule only with `interactive.enabled`, `unmatched = "deny"` or `"allow"` rejected under `mode = "auto"`, well-formed rule syntax).
 
+**Every run loads hoshin.** A run's kit is the spec's `plugins` plus the hoshin plugin Kata ships, added when the spec does not name it. The spec keeps its meaning (what it names is loaded as written); the run is given one more plugin, listed in `run.given` as `run-spec:plugin:hoshin` with its skills, and switched off like any kit plugin with `[given] plugins = ["run-spec:plugin:hoshin"]`.
+
 **Breaking (major):** renaming or removing a field; changing a field's type or its default's meaning; tightening `validate` to reject a spec that was previously valid; requiring a `schema` value other than 1.
 
 **Additive (minor):** a new **optional** field with a default that preserves current behavior when absent; loosening validation to accept more specs.

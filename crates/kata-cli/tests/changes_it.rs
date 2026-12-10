@@ -39,7 +39,7 @@ fn write(root: &Path, rel: &str, text: &str) {
 }
 
 fn plugin() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../kata-sdlc/tests/hoshin-plugin")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../vendor/hoshin")
 }
 
 const INTENT: &str = "---
@@ -193,7 +193,7 @@ fn ready_reads_the_plugin_version() {
     let plugin = plugin();
     let out = json(&kata(&["ready", "--plugin", plugin.to_str().unwrap()]));
     assert_eq!(out["kind"], "ready", "{out}");
-    assert_eq!(out["version"], "3.0.0");
+    assert_eq!(out["version"], "3.0.2");
 }
 
 #[test]

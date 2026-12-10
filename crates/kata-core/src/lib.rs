@@ -123,7 +123,7 @@ pub mod permission;
 
 // ---- engine-internal plumbing: NOT public API ----
 pub(crate) mod assemble;
-pub(crate) mod builtin;
+pub mod builtin;
 pub(crate) mod command;
 pub(crate) mod fsutil;
 pub use fsutil::pid_alive;

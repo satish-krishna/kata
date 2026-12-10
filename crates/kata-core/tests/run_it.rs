@@ -2784,17 +2784,30 @@ fn the_engines_record_locks_the_required_plugin_like_the_preview() {
     spec.given = given_with(|g| g.required_plugins.push("hoshin".into()));
     let events = rig.run_events(&spec, "ok", |_| {});
     let given = given_events(&events);
-    let item = given
-        .last()
-        .expect("a run.given")
-        .0
-        .iter()
-        .find(|i| i.kind == ItemKind::Plugin && i.name == "hoshin")
-        .expect("the hoshin plugin is listed");
+    let items = &given.last().expect("a run.given").0;
+    let hoshin = |source: Source| {
+        items
+            .iter()
+            .find(|i| {
+                i.kind == ItemKind::Plugin
+                    && i.name.starts_with("hoshin")
+                    && i.source == Some(source)
+            })
+            .unwrap_or_else(|| panic!("the {source:?} hoshin plugin is listed: {items:?}"))
+    };
+    // Every run's kit brings hoshin, so the run uses the kit's copy: it is the
+    // one locked on as required, and the installed one is replaced by it.
+    let kit = hoshin(Source::RunSpec);
     assert!(
-        matches!(item.lock, Some(LockReason::Required { .. })),
+        matches!(kit.lock, Some(LockReason::Required { .. })),
         "{:?}",
-        item.lock
+        kit.lock
+    );
+    let installed = hoshin(Source::Personal);
+    assert!(
+        matches!(installed.lock, Some(LockReason::Replaced { .. })),
+        "{:?}",
+        installed.lock
     );
 }
 

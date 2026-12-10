@@ -137,11 +137,7 @@ fn cmd_preview(path: &std::path::Path) -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    let resolved = kata_core::given::resolve(
-        &spec,
-        &kata_core::given::ResolveRoots::for_spec(&spec),
-        &kata_core::given::ResolveOptions::from_spec(&spec),
-    );
+    let resolved = kata_core::given::preview(&spec);
     match serde_json::to_string_pretty(&resolved) {
         Ok(json) => {
             println!("{json}");

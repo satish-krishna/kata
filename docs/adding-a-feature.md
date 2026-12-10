@@ -97,7 +97,7 @@ Work test-first. TDD is the workflow, not a suggestion.
    cargo test -p kata-sdlc --features ts export_bindings
    ```
 
-3. **Follow the type into the frontend**, then do shape D for any new command, mock fixture or route. `kata-sdlc` never touches the run-spec or the event protocol, so `CONTRACTS.md` does not apply. The hoshin plugin's checks run from a vendored copy in tests (`crates/kata-sdlc/tests/hoshin-plugin/`); refresh it with `node scripts/vendor-hoshin-plugin.mjs` after the plugin's checks change.
+3. **Follow the type into the frontend**, then do shape D for any new command, mock fixture or route. `kata-sdlc` never touches the run-spec or the event protocol, so `CONTRACTS.md` does not apply. The hoshin plugin Kata ships, and whose checks the tests run, is the vendored copy in `vendor/hoshin/`; refresh it with `node scripts/vendor-hoshin-plugin.mjs` when the plugin changes, then regenerate the CLI's golden event streams (`UPDATE_GOLDEN=1 cargo test -p kata-cli --test cli_it golden`).
 
 ---
 

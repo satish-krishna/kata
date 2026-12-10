@@ -10,11 +10,11 @@ use std::path::Path;
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "ts", ts(export, export_to = "../../../app/src/bindings/"))]
 pub enum Hoshin {
-    /// The plugin is installed and its version was read.
+    /// The plugin was found and its version was read.
     Found { version: String },
-    /// The plugin is not installed.
+    /// The plugin was not found (Kata was built without its copy).
     NotFound,
-    /// The plugin is installed but its version could not be read.
+    /// The plugin was found but its version could not be read.
     Unknown,
 }
 
@@ -52,8 +52,9 @@ pub fn versions(package: &str, debug: bool, hoshin: Hoshin) -> Versions {
     }
 }
 
-/// The hoshin 2.x plugin the catalog finds for `folder` (the engineer's own scope alone when none), and the
-/// version it declares. It reads files only and starts no process.
+/// The hoshin plugin the catalog finds for `folder` (the engineer's own scope alone when none), and the version it
+/// declares: the copy Kata ships, which every run loads, even where hoshin is installed. It reads files only and
+/// starts no process.
 pub fn find_hoshin(folder: Option<&Path>) -> Hoshin {
     let Some(plugin) = machine::find_plugin(folder) else {
         return Hoshin::NotFound;
@@ -115,59 +116,44 @@ mod tests {
         std::fs::write(plugin.join(".claude-plugin").join("plugin.json"), manifest).unwrap();
     }
 
-    fn found(version: &str) -> Hoshin {
+    /// The version of the hoshin Kata ships (`vendor/hoshin/`).
+    fn shipped() -> Hoshin {
+        let vendored = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../vendor/hoshin");
         Hoshin::Found {
-            version: version.into(),
+            version: machine::version(&vendored).expect("the vendored copy has a version"),
         }
     }
 
     #[test]
-    fn finds_the_installed_version_not_the_minimum() {
+    fn reports_the_shipped_hoshin_even_where_one_is_installed() {
         let root = tempfile::tempdir().unwrap();
         let workspace = root.path().join("ws");
         install(&workspace.join(".claude"), r#"{"version":"2.0.0"}"#);
-        let _home = Home::at(&root.path().join("home"));
-        assert_eq!(find_hoshin(Some(&workspace)), found("2.0.0"));
-    }
-
-    #[test]
-    fn outside_a_workspace_reads_the_engineers_own_scope() {
-        let root = tempfile::tempdir().unwrap();
         let home = root.path().join("home");
         install(&home.join(".claude"), r#"{"version":"2.0.0"}"#);
         let _home = Home::at(&home);
-        assert_eq!(find_hoshin(None), found("2.0.0"));
+        assert_eq!(find_hoshin(Some(&workspace)), shipped());
+        assert_eq!(find_hoshin(None), shipped());
     }
 
     #[test]
-    fn a_plugin_without_a_readable_plugin_json_is_unknown() {
-        for manifest in ["not json at all", r#"{"name":"hoshin"}"#] {
-            let root = tempfile::tempdir().unwrap();
-            let home = root.path().join("home");
-            install(&home.join(".claude"), manifest);
-            let _home = Home::at(&home);
-            assert_eq!(find_hoshin(None), Hoshin::Unknown, "{manifest}");
-        }
-    }
-
-    #[test]
-    fn no_plugin_is_not_found() {
+    fn with_nothing_installed_the_shipped_hoshin_is_found() {
         let root = tempfile::tempdir().unwrap();
         let home = root.path().join("home");
         std::fs::create_dir_all(&home).unwrap();
         let _home = Home::at(&home);
-        assert_eq!(find_hoshin(None), Hoshin::NotFound);
+        assert_eq!(find_hoshin(None), shipped());
     }
 
     #[test]
     fn reading_the_versions_starts_no_program() {
         let root = tempfile::tempdir().unwrap();
         let home = root.path().join("home");
-        install(&home.join(".claude"), r#"{"version":"2.0.0"}"#);
+        std::fs::create_dir_all(&home).unwrap();
         let _home = Home::at(&home);
         let log = kata_core::proc::SpawnLog::open();
         let result = find_hoshin(None);
-        assert_eq!(result, found("2.0.0"));
+        assert_eq!(result, shipped());
         assert!(log.programs().is_empty(), "{:?}", log.programs());
     }
 

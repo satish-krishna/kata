@@ -23,5 +23,5 @@
 *.icns binary
 
 # Generated files: collapsed in GitHub diffs and left out of language stats.
-# The vendored hoshin program is refreshed by scripts/vendor-hoshin-tools.mjs.
-crates/kata-sdlc/tests/hoshin-tools/vendor/** linguist-generated=true
+# The bundled hoshin plugin is refreshed by scripts/vendor-hoshin-plugin.mjs.
+vendor/hoshin/tools/vendor/** linguist-generated=true
