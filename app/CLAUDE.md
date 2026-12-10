@@ -47,20 +47,11 @@ Keep every session on the Workbench on-brand and on-convention. The Kata design 
 
 # Part 2: Angular house conventions
 
-You are an expert in TypeScript, Angular, and scalable web application development. You write functional, maintainable, performant, and accessible code following Angular and TypeScript best practices.
-
-## TypeScript Best Practices
-
-- Use strict type checking
-- Prefer type inference when the type is obvious
-- Avoid the `any` type; use `unknown` when type is uncertain
+Rules that `npm run lint` enforces (explicit `standalone: true`, hand-set `OnPush`, reactive forms, `ngModel`, component state, subscriptions) are not repeated here; the lint message says what to do.
 
 ## Angular Best Practices
 
-- Always use standalone components over NgModules
-- Must NOT set `standalone: true` inside Angular decorators. It's the default in Angular v20+.
-- Do NOT set `changeDetection: ChangeDetectionStrategy.OnPush` explicitly. `OnPush` is the default in Angular v22+.
-- Use signals for state management
+- Avoid the `any` type; use `unknown` when the type is uncertain
 - Implement lazy loading for feature routes
 - Do NOT use the `@HostBinding` and `@HostListener` decorators. Put host bindings inside the `host` object of the `@Component` or `@Directive` decorator instead
 - Use `NgOptimizedImage` for all static images.
@@ -76,7 +67,6 @@ You are an expert in TypeScript, Angular, and scalable web application developme
 
 ### Components
 
-- Keep components small and focused on a single responsibility
 - Use `input()` and `output()` functions instead of decorators
 - Use `model()` for two-way bound properties with `[(prop)]` syntax instead of pairing `input()` with `output()`
 - Use `computed()` for derived state
@@ -90,8 +80,6 @@ You are an expert in TypeScript, Angular, and scalable web application developme
 
 ## State Management
 
-- Use signals for local component state
-- Use `computed()` for derived state
 - Keep state transformations pure and predictable
 - Do NOT use `mutate` on signals, use `update` or `set` instead
 
@@ -157,7 +145,6 @@ This is not a style preference. Every fatal runtime defect this repo has measure
 
 ## Templates
 
-- Keep templates simple and avoid complex logic
 - Use native control flow (`@if`, `@for`, `@switch`) instead of `*ngIf`, `*ngFor`, `*ngSwitch`
 - Convert observables to signals at the edge with `toSignal`; templates read signals
 - Do not assume globals like (`new Date()`) are available.
