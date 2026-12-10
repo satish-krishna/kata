@@ -153,7 +153,7 @@ $ kata run triage.kata.toml
 {"type":"run.completed","exit_code":0, ...}
 ```
 
-The CLI has five more verbs: `kata init` (scaffold a starter spec, above), `kata validate <spec>` (pure validation), `kata preview <spec>` (what a run of the spec would start with, as JSON: the Workbench's run preview), `kata catalog` (discover installed skills/plugins as JSON), and `kata bundle <spec>` (vendor a portable bundle — see below). `kata run --full-payloads` adds the raw tool input and output to `tool.use` and `tool.result` events, each capped at 256 KB; it is off by default to keep CI logs lean.
+The CLI has six more verbs: `kata init` (scaffold a starter spec, above), `kata validate <spec>` (pure validation), `kata preview <spec>` (what a run of the spec would start with, as JSON: the Workbench's run preview), `kata catalog` (discover installed skills/plugins as JSON), `kata bundle <spec>` (vendor a portable bundle — see below), and `kata changes` (the AI-SDLC mode's repository reads and actions as JSON, for other hosts, including `kata changes ticket` for Jira). `kata run --full-payloads` adds the raw tool input and output to `tool.use` and `tool.result` events, each capped at 256 KB; it is off by default to keep CI logs lean.
 
 Two optional tables shape the child's environment. `[auth]` holds `bare` (the empty room, default `true`) and `token_env`, the name of a host environment variable whose value is forwarded to claude as `ANTHROPIC_API_KEY` under a bare run; the secret itself never enters the spec. `env` sets variables on the claude child (name to literal value) and `env_remove` unsets names, applied last so removal wins; neither touches the host process.
 
@@ -214,7 +214,7 @@ $ kata run triage-bundle
 {"type":"run.completed","exit_code":0, ...}
 ```
 
-`kata run` sees the `kata-bundle.toml` marker and runs **hermetically**: it discovers the kit *only* from the bundle's own `.claude`, never the host's `~/.claude` or the target repo's `.claude`. The run depends solely on what the bundle carries, so it behaves identically wherever it lands — which is the whole point of a kata. (Re-bundle with `--force` to overwrite an existing output folder.)
+`kata run` sees the `kata-bundle.toml` marker and runs **hermetically**: it discovers the kit *only* from the bundle's own `.claude`, never the host's `~/.claude` or the target repo's `.claude`. The one addition is the `hoshin` plugin copy embedded in the running `kata` binary, which every run loads and a bundle does not vendor. Otherwise the run depends solely on what the bundle carries, so it behaves identically wherever it lands — which is the whole point of a kata. (Re-bundle with `--force` to overwrite an existing output folder.)
 
 ## Permissions
 

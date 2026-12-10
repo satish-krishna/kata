@@ -76,7 +76,7 @@ The tokens are already vendored at `app/src/styles/kata/` and imported once by `
 
 **Layout:** A flex **column** filling `100vh`: fixed `48px` toolbar → optional validation banner → flexible two-pane row → fixed `32px` status bar. The pane row is `display:flex`; the **compose** pane is `flex:1.05` with a `1px` right border, the **observe** pane is `flex:1` on `--surface-panel`. Each pane has a `38px` header (a `.kata-eyebrow`) and an independently scrolling body. `min-width:380px` per pane. On ultrawide (`min-width:1920px`) the compose form caps at `820px`; the observe pane keeps the slack.
 
-**Components & exact styling** (all class names live in `design_system/components/components.css`):
+**Components & exact styling** (the `k-*` class names live in `design_system/components/components.css`, the `wb-*` shell classes in `prototype/workbench.css`, vendored as `app/src/styles/kata/workbench.css`):
 
 - **Toolbar** (`.wb-toolbar`, height 48, `--surface-chrome`, bottom `1px --border-default`): left to right — the **seal** (`.wb-seal`: 26px azure `--radius-xs` square, kanji `型` in `#fbeee6`, mincho serif 16px), a vertical `1px` separator, an **editable spec-name** input (transparent until hover/focus, Plex Sans 600 14px, 240px wide), a **dirty pill** (`● unsaved` in `--warning-text` when dirty / `saved` in `--text-faint`), a flex spacer, an icon-button group (New / Open / Save / Export bundle), a separator, then the primary **Run** button (`.k-btn--primary` + a `⌘↵` `.k-kbd`). When running, Run is replaced by a `.k-btn--danger` **Cancel** with a stop-square icon.
 - **Validation banner** (`.wb-banner--error`, only when invalid): `--error-subtle` bg, `--error-text`, an `alert-triangle` icon, then the error strings inline (mono 12px). Mirrors `kata-core::spec::validate`.
@@ -128,31 +128,26 @@ The tokens are already vendored at `app/src/styles/kata/` and imported once by `
 
 ### 4 — AI-SDLC mode (added after this handoff)
 
-A second mode of the same app: take a change from an idea to open pull requests inside a workspace of git repos. It has no spec in this handoff; the only pixel reference is `prototype/build-page.html`, and everything else was built from the tokens and component classes above. This is an index of where each part lives, under `app/src/app/`.
+A second mode of the same app: take a change from an idea to open pull requests inside a git repository, from its `intent/` folder. It has no spec in this handoff; the only pixel reference is `prototype/build-page.html`, and everything else was built from the tokens and component classes above. This is an index of where each part lives, under `app/src/app/`.
 
 Routed screens:
 
-- `sdlc/mode/mode-screen` — pick the Workbench or the AI-SDLC mode.
-- `sdlc/home/sdlc-home` — the workspace home: workspaces and each system's changes.
-- `sdlc/change/change-page` — one change: the toolbar with stage pills and the document tabs (intent, spec, plan, Build).
-- `sdlc/changes/changes-view` — the Changes view, with `ui/changes-table`, `ui/diff-body`, `ui/diff-bar` and `ui/diff-editor/` (the Monaco diff).
-- `sdlc/build/build-page` — the build page, with `sdlc/build/build-layout.view-model.ts` and `lib/build-layout*.ts` for the four-area arrangement (tasks, activity, changed files, findings) you can rearrange; `prototype/build-page.html` is its reference.
+- `mode/mode-screen` — pick the Workbench or the AI-SDLC mode; the AI-SDLC mode opens `/changes`.
+- `changes/changes-page` — the `/changes` route, a thin host for `KataChangesScreen`, with `changes/changes-page.view-model.ts` and `changes/workbench-changes.ts` (the Workbench's backend for it).
+- `runner/changes-screen` — `KataChangesScreen`, the whole AI-SDLC mode screen: a repository's systems and changes, a change's documents, its runs, build and review findings, and the Jira settings. Its ViewModel is `runner/changes-screen.view-model.ts`, and it is also published in the `@satish-krishna/kata-runner` package.
 
-Dialogs and panels in `ui/`:
+Components in `ui/` that it uses:
 
-- `sdlc-toolbar` — the toolbar shared by the three SDLC screens.
-- `new-change-dialog`, `add-workspace-dialog`, `sdlc-settings-dialog` — start a change, add a workspace, AI-SDLC settings.
-- `build-dialog`, `findings-list`, `check-results`, `done-dialog`, `pr-list-dialog` — start a build, review findings, failed checks, declare done, the pull requests that opened.
-- `feedback-dialog`, `confirm-dialog`, `leftover-dialog` — feedback before a revisit, confirmation, what a stopped run left behind.
-- `sdlc-session`, `lock-overlay`, `lock-panel`, `permission-panel` — the agent run that takes the page, the lock while Kata's own checks run, and a permission check that pauses a run.
-- `requirements-view`, `tasks-view`, `repos-table`, `doc-layout` — the spec tab's Requirements view, the plan's tasks, the repositories table, and the document layout of the intent, spec and plan tabs.
-- `workspace-switcher`, `stage-pills`, `waiting-notice`, `build-refusal-dialog` — the toolbar's workspace switcher and stage pills, the notice shown while an agent waits on you, and the dialog that says why a build cannot start.
+- `change-diff`, `diff-body` — what a change's branch changed.
+- `markdown-body` — a change's documents.
+- `observe-pane` with `permission-panel` — the agent run that takes the page, and a permission check that pauses a run.
+- `confirm-dialog` — confirmation.
 - `run-preview-dialog` with `core/given/run-preview.view-model.ts`, and `given-view`, `given-list` — run settings: what a run will start with before Run, and what it was given afterwards.
 
 ## Interactions & behavior
 
 - **Run** (button or **Ctrl+Enter** — this is a Windows desktop app; all shortcuts are Ctrl-based, shown as `Ctrl+Enter` / `Ctrl+S` / `Ctrl+N`): clears the pane, sets state `running` (dot pulses, Cancel shows), then streams the normalized `KataEvent`s. In the real app this is the Tauri bridge: the backend **spawns the `kata` binary**, relays its JSON-lines events to the webview; the frontend stays presentational (per the spec's testing strategy). The prototype fakes this with a scripted timeline (`prototype/data.js`).
-- **HITL checkpoint**: on an `ask.requested` event, set state `awaiting`, render the **AskPanel** at the bottom of the stream, and block until the operator submits. On submit, emit `ask.answered` (the answer becomes the tool result), set the panel to its answered state, and return to `running`. Cancel is still available while awaiting. See `prototype/hitl.js`.
+- **HITL checkpoint**: on an `ask.requested` event, set state `awaiting`, render the **AskPanel** at the bottom of the stream, and block until the operator submits. On submit, emit `ask.answered` (the answer becomes the tool result), set the panel to its answered state, and return to `running`. Cancel is still available while awaiting. See `prototype/hitl.jsx`.
 - **Cancel**: kills the run; the engine traps it, cleans up the plugin-dir + worktree, emits `run.cancelled`; UI goes to `warning`.
 - **On `run.completed`**: render the Summary block; state → `success` (exit 0) or `error` (non-zero).
 - **Live validation**: the form restates no engine rule. Validation goes through the engine's `validate_spec` under Tauri (`app/src/app/core/transport/tauri-transport.ts`) and `validateLocal` in browser mode, and the result fills the banner and status bar. `name`, `task`, `workdir` required; `schema === 1`; `leash.max_turns >= 1`. Run is blocked while invalid. Messages are lowercase and terse ("task is required").
@@ -162,7 +157,7 @@ Dialogs and panels in `ui/`:
 
 ## State management (Angular)
 
-- `RunStore` (`app/src/app/core/run/run.store.ts`) folds every relayed `KataEvent` into run state (`idle | running | awaiting | success | warning | error`), for every live run whatever is on screen; `LockStore` (`core/lock/lock.store.ts`) reads it to lock the AI-SDLC screens while an agent works.
+- `RunStore` (`app/src/app/core/run/run.store.ts`) folds every relayed `KataEvent` into run state (`idle | running | awaiting | success | warning | error`), for every live run whatever is on screen.
 - Each routed screen is a thin component over a component-scoped ViewModel that holds its signals: the `RunSpec`, the last-saved snapshot for the dirty flag, the catalog, and on the Library the saved katas, history and selected ids. The shape of the spec is `app/src/bindings/` (generated from `kata-core` via ts-rs).
 - Backend calls go through the abstract `KataTransport` (`core/transport/`); a plain browser gets the Mock transport and its fixtures.
 
@@ -179,7 +174,7 @@ Dialogs and panels in `ui/`:
   - `index.html` + `app.jsx` + `panes.jsx` — the Workbench (Layout A).
   - `library.html` + `library.jsx` — the Library (Layout C).
   - `hitl.html` + `hitl.jsx` — the human-in-the-loop run console (the pause → answer → resume flow; uses the `AskPanel`).
-  - `build-page.html` — the AI-SDLC build page: a docked, resizable layout whose four areas are arranged by mode (vanilla JS, opens from disk; the Angular build page is in the AI-SDLC section above).
+  - `build-page.html` — the AI-SDLC build page: a docked, resizable layout whose four areas are arranged by mode (vanilla JS, opens from disk).
   - `data.js`, `library-data.js` — fixtures (default spec, catalog, scripted streams, saved katas, history).
   - `icons.js` — the Lucide subset.
   - `workbench.css` — **shell layout** (toolbar, panes, sections, rail, detail, HITL recap). Pair this with `components/components.css`. You can lift it almost verbatim into the app's global stylesheet (already vendored as `app/src/styles/kata/workbench.css`).

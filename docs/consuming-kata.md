@@ -290,20 +290,23 @@ serde_json = "1"
 
 ### The public surface
 
-The crate root re-exports the intended API. Engine plumbing (`assemble`, `builtin`, `command`, `fsutil`) is `pub(crate)`; `ask` is public only so the `kata` binary can serve `mcp-ask`, and is hidden from the docs. Other public modules exist but are not the consumer API.
+The crate root re-exports the intended API. Engine plumbing (`assemble`, `command`, `fsutil`) is `pub(crate)`; `ask` is public only so the `kata` binary can serve `mcp-ask`, and is hidden from the docs. Other public modules exist but are not the consumer API.
 
 - `RunSpec`, `validate`, and the `spec` module — the run-spec contract (load/save/validate).
 - `KataEvent`, `Question`, `QuestionKind`, `QuestionOption`, and the `event` module — the event protocol.
-- `run`, `answer_channel`, `Answer`, `AnswerRx`, `decision_channel`, `Decision`, `DecisionRx`, `CancelToken`, `RunOutcome`, `RunError` — driving a run.
+- `run`, `answer_channel`, `Answer`, `AnswerRx`, `decision_channel`, `Decision`, `DecisionRx`, `message_channel`, `Message`, `MessageRx`, `CancelToken`, `RunOutcome`, `RunError` — driving a run.
 - The `given` module (`ItemKind`, `Source`) — item identities and the preview of what a run starts with — and the `permission` and `changeset` modules.
 - The `catalog`, `bundle`, `worktree`, `history`, `katas`, `presets` modules — the pure operations the GUI and CLI also build on.
 
 ### Driving a run
 
-`run()` takes the spec, the discovered catalog, a cancel token, an answer inbox, a permission-decision inbox, and an `FnMut(KataEvent)` sink. It blocks until the run ends and returns the outcome. This block is the crate-root doctest verbatim — CI compiles it, so it cannot silently rot:
+`run()` takes the spec, the discovered catalog, a cancel token, an answer inbox, a permission-decision inbox, a message inbox, and an `FnMut(KataEvent)` sink. It blocks until the run ends and returns the outcome. This block is the crate-root doctest verbatim — CI compiles it, so it cannot silently rot:
 
 ```rust
-use kata_core::{answer_channel, decision_channel, run, Answer, CancelToken, Decision, KataEvent};
+use kata_core::{
+    answer_channel, decision_channel, message_channel, run, Answer, CancelToken, Decision,
+    KataEvent,
+};
 
 let spec = kata_core::spec::load("triage.toml".as_ref())?;
 let catalog = kata_core::catalog::discover(
@@ -316,8 +319,11 @@ let cancel = CancelToken::new();
 // answer: a pause on it ends the run with exit 123.
 let (answer_tx, answers) = answer_channel();
 let (decision_tx, decisions) = decision_channel();
+// Send a `Message` on `message_tx` to steer the live run. A default inbox is
+// closed, which is fine: nobody sends.
+let (message_tx, messages) = message_channel();
 
-let outcome = run(&spec, &catalog, &cancel, &answers, &decisions, |event| match event {
+let outcome = run(&spec, &catalog, &cancel, &answers, &decisions, &messages, |event| match event {
     // Interactive fork: reply with one Vec<String> per question
     // (chosen option labels, [typed text], or [] to skip an optional one).
     KataEvent::AskRequested { id, questions } => {
@@ -395,7 +401,7 @@ Saved run-specs live in `~/.kata/katas` (or `$KATA_HOME/katas` when `KATA_HOME` 
 
 ### Bundles and the catalog
 
-`kata catalog` prints the skills and plugins discoverable from the workdir as JSON. `kata bundle <spec> [-o dir] [--force]` vendors the resolved kit into a folder with a `kata-bundle.toml` marker; `kata run <dir>` on that folder runs hermetically, discovering the kit only from the bundle. `kata run --full-payloads` adds the raw tool input and output (each capped at 256 KB) to `tool.use` and `tool.result`.
+`kata catalog` prints the skills and plugins discoverable from the workdir as JSON. `kata bundle <spec> [-o dir] [--force]` vendors the resolved kit into a folder with a `kata-bundle.toml` marker; `kata run <dir>` on that folder runs hermetically, discovering the kit only from the bundle (plus the `hoshin` copy embedded in the running `kata` binary, which every run loads and a bundle does not vendor). `kata run --full-payloads` adds the raw tool input and output (each capped at 256 KB) to `tool.use` and `tool.result`.
 
 ### Environment resolution order
 

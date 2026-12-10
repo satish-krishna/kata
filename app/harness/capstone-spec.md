@@ -26,7 +26,7 @@ Against these, the native-pattern controls the same build carries (`@if` over `*
 
 The single-variable discipline is replaced by a stated pair of conditions.
 
-- **gate-off** (the honest baseline): no enforcement hooks. The agent still has the complete documented constitution in context: both MCP servers, the spartan skill, the house-style skill including the sealed vocabulary, the icon rule, the MVVM section and the responsive section, Angular's generated `CLAUDE.md`, and `prototype/capstone-build-spec.md` as the conformance target. This is what a capable agent ships from good docs alone, which has been the series' baseline since Part 1.
+- **gate-off** (the honest baseline): no enforcement hooks. The agent still has the complete documented constitution in context: both MCP servers, the spartan skill, the house-style skill including the sealed vocabulary, the icon rule, the MVVM section and the responsive section, Angular's generated `CLAUDE.md`, and `prototype/capstone-build-spec.md` (not in this repository) as the conformance target. This is what a capable agent ships from good docs alone, which has been the series' baseline since Part 1.
 - **gate-on**: every edit-time hook registered at once (sealing, layout, component shape, freeloader), which by construction includes the capstone's widened vocabulary, the `raw-icon` rule and the four MVVM rules, because those ride inside the existing hooks. Plus the soft responsive gate, as a fixed instruction appended to the final stage.
 
 `strictTemplates` is on in **both** conditions. It is a tsconfig property of the substrate the agent inherits, not a hook we register, and holding it constant keeps both conditions answerable to the same compiler. Part 4 already measured it as a variable in isolation; re-moving it here would confound the aggregate for no gain.
@@ -39,7 +39,7 @@ Parts 1 through 5 drove each trial with one headless agent call, because each me
 
 So the capstone build is decomposed into six stages, each its own headless `claude --model haiku` process: shell, domain, dashboard, roster, detail, integrate. Each stage is a slice a real team would hand to one person, not an arbitrary token-budget split. Stage 6 exists because the first five run in separate processes with no memory of each other, so something must reconcile them, and how much reconciliation the result needs is itself a measurement.
 
-**The decomposition is identical across conditions.** The stage list, the prompt files and their order live in `harness/driver/capstone-stages.mjs` and are read by both conditions from that one place. The only things that differ are the settings file and the responsive suffix appended to stage 6 in gate-on, which is held in that same file rather than in a duplicate set of prompts, so the two conditions demonstrably read the same bytes everywhere else. If the decomposition could differ by condition, the drift difference between them would be unattributable and the run would be noise.
+**The decomposition is identical across conditions.** The stage list, the prompt files and their order lived in `harness/driver/capstone-stages.mjs` (the capstone drivers, `capstone-stages.mjs` and `run-capstone.mjs`, are not in this repository) and were read by both conditions from that one place. The only things that differ are the settings file and the responsive suffix appended to stage 6 in gate-on, which is held in that same file rather than in a duplicate set of prompts, so the two conditions demonstrably read the same bytes everywhere else. If the decomposition could differ by condition, the drift difference between them would be unattributable and the run would be noise.
 
 ## The model policy: Haiku is the subject, never the instrument
 
@@ -99,7 +99,7 @@ Prevention plus detection, because detection alone is a smoke alarm and preventi
 
 ## The evidence
 
-Per-run evidence lands in `../experiments/capstone/{gate-off,gate-on}/<runId>/`, three trials per condition, each with:
+Per-run evidence landed in `../experiments/capstone/{gate-off,gate-on}/<runId>/` (the experiments folder is not in this repository), three trials per condition, each with:
 
 - `cost.json`, the per-subagent ledger and the run total;
 - `meta.json`, the run record including every stage's result;

@@ -22,6 +22,7 @@ Primitive attribute directives:
 `hlmTabs`, `hlmTabsContent`, `hlmTabsContentLazy`, `hlmTabsList`, `hlmTabsTrigger`,
 `hlmAvatarBadge`, `hlmAvatarFallback`, `hlmAvatarGroup`, `hlmAvatarGroupCount`, `hlmAvatarImage`,
 `hlmSwitchThumb`,
+`hlmResizableGroup`, `hlmResizablePanel`, `hlmToggleGroup`, `hlmToggleGroupItem`,
 `hlmSidebarContent`, `hlmSidebarFooter`, `hlmSidebarGroup`, `hlmSidebarGroupAction`, `hlmSidebarGroupContent`, `hlmSidebarGroupLabel`, `hlmSidebarHeader`, `hlmSidebarInput`, `hlmSidebarInset`, `hlmSidebarMenu`, `hlmSidebarMenuAction`, `hlmSidebarMenuBadge`, `hlmSidebarMenuButton`, `hlmSidebarMenuItem`, `hlmSidebarMenuSkeleton`, `hlmSidebarMenuSub`, `hlmSidebarMenuSubButton`, `hlmSidebarMenuSubItem`, `hlmSidebarRail`, `hlmSidebarSeparator`, `hlmSidebarTrigger`, `hlmSidebarWrapper`,
 `hlmQuestionnaire`, `hlmQuestionnaireActions`, `hlmQuestionnaireChoice`, `hlmQuestionnaireChoiceDescription`, `hlmQuestionnaireChoices`, `hlmQuestionnaireDescription`, `hlmQuestionnaireError`, `hlmQuestionnaireInput`, `hlmQuestionnaireItem`, `hlmQuestionnaireNext`, `hlmQuestionnairePrevious`, `hlmQuestionnaireProgress`, `hlmQuestionnaireSkip`, `hlmQuestionnaireSubmit`, `hlmQuestionnaireTitle`,
 `hlmTrace`, `hlmTraceCollapsible`, `hlmTraceCollapsibleTrigger`, `hlmTraceDescription`, `hlmTraceIcon`, `hlmTraceLine`, `hlmTraceTitle`, `hlmCodeBlock`, `hlmCodeBlockActions`, `hlmCodeBlockContent`, `hlmCodeBlockCopyButton`, `hlmCodeBlockFooter`, `hlmCodeBlockHeader`, `hlmCodeBlockLine`, `hlmCodeBlockTitle`, `hlmAlertDialogAction`, `hlmAlertDialogCancel`, `hlmAlertDialogContent`, `hlmAlertDialogDescription`, `hlmAlertDialogFooter`, `hlmAlertDialogHeader`, `hlmAlertDialogMedia`, `hlmAlertDialogOverlay`, `hlmAlertDialogPortal`, `hlmAlertDialogTitle`, `hlmAlertDialogTrigger`, `hlmAlertDialogTriggerFor`, `hlmAlert`, `hlmAlertAction`, `hlmAlertDescription`, `hlmAlertTitle`, `hlmEmpty`, `hlmEmptyContent`, `hlmEmptyDescription`, `hlmEmptyHeader`, `hlmEmptyMedia`, `hlmEmptyTitle`, `hlmMessageScroller`, `hlmMessageScrollerButton`, `hlmMessageScrollerContent`, `hlmMessageScrollerItem`, `hlmMessageScrollerProvider`, `hlmMessageScrollerViewport`, `hlmMarker`, `hlmMarkerContent`, `hlmMarkerIcon`,
@@ -39,6 +40,7 @@ Primitive element names:
 `hlm-sheet`, `hlm-sheet-content`, `hlm-sheet-footer`, `hlm-sheet-header`, `hlm-sheet-overlay`,
 `hlm-tabs`, `hlm-tabs-list`, `hlm-paginated-tabs-list`,
 `hlm-switch`,
+`hlm-checkbox`, `hlm-resizable-group`, `hlm-resizable-handle`, `hlm-resizable-panel`, `hlm-toggle-group`,
 `hlm-sidebar`, `hlm-sidebar-content`, `hlm-sidebar-footer`, `hlm-sidebar-group`, `hlm-sidebar-header`, `hlm-sidebar-menu-badge`, `hlm-sidebar-menu-skeleton`, `hlm-sidebar-separator`, `hlm-sidebar-wrapper`,
 `hlm-questionnaire-actions`,
 `hlm-trace`, `hlm-trace-collapsible`, `hlm-trace-collapsible-content`, `hlm-trace-description`, `hlm-trace-icon`, `hlm-trace-line`, `hlm-trace-title`, `hlm-code-block`, `hlm-code-block-actions`, `hlm-code-block-footer`, `hlm-code-block-header`, `hlm-code-block-title`, `hlm-alert-dialog`, `hlm-alert-dialog-content`, `hlm-alert-dialog-footer`, `hlm-alert-dialog-header`, `hlm-alert-dialog-media`, `hlm-alert-dialog-overlay`, `hlm-alert`, `hlm-empty`, `hlm-empty-content`, `hlm-empty-header`, `hlm-empty-media`, `hlm-toaster`, `hlm-message-scroller`, `hlm-message-scroller-content`, `hlm-message-scroller-item`, `hlm-message-scroller-viewport`, `hlm-marker`, `hlm-marker-content`, `hlm-marker-icon`,
@@ -91,7 +93,7 @@ Because Helm code is copied into the project, the documented way to customize a 
 
 ## What each engine parses
 
-- The gate loads angular-eslint's template parser and runs six custom rules over the template AST, on `.html` templates and inline `template:` strings.
+- The gate loads angular-eslint's template parser and runs seven custom rules over the template AST (the six counted kinds plus `no-unportalled-overlay`), on `.html` templates and inline `template:` strings.
 - The counter loads `@angular/compiler`'s `parseTemplate` and walks the AST, reading `.html` files and extracting inline `template:` strings from `.ts` with the TypeScript compiler API. It shares no rule code, no parser, and no AST types with the gate.
 
 One parser fact both engines need, stated here rather than discovered twice: both the angular-eslint template parser and `@angular/compiler` namespace SVG element nodes, so an inline `<svg>` arrives with the node name `:svg:svg`, not `svg`. This is a fact about the parsers, identical on both sides, not a shared implementation.

@@ -74,10 +74,14 @@ Configuration (`appsettings.json` or environment variables), all optional:
 {
   "Kata": {
     "BinaryPath": "/optional/path/to/kata",
-    "Workdir": "/optional/default/base/dir"
+    "Workdir": "/optional/default/base/dir",
+    "RunSpecFileName": "optional-run-spec-file-name.json",
+    "HoshinPluginPath": "/optional/path/to/hoshin"
   }
 }
 ```
+
+`RunSpecFileName` names the run-spec file written into the workdir instead of the generated `.kata-run-spec.<runId>.json`. `HoshinPluginPath` is the hoshin plugin folder (2.0.0 or later) that `IKataChanges` checks run with; empty, `kata changes` finds the plugin the catalog finds.
 
 The package ships the `kata` binary for `linux-x64`, `linux-arm64`, `osx-x64`, `osx-arm64` and `win-x64` (`runtimes/<rid>/native/kata[.exe]`, built from the same tag as the package). With `BinaryPath` empty, runs, validations and previews use the one for the machine (`KataBinary.Resolve`); set `BinaryPath` to use another build. The Linux binaries are built on Ubuntu 22.04, so they need glibc 2.35 or later; OpenSSL is linked into every binary except the Windows one, which needs none.
 
@@ -148,3 +152,9 @@ var outcome = await run.Completion; // the same KataOutcome kata.done carries
 - `AnswerAsync`, `DecideAsync`, `SayAsync` and `CancelAsync` write the stdin control lines `answer`, `decide`, `say` and `cancel`. `CancelAsync` kills the process tree if the engine has not exited after the grace period (10 seconds by default).
 - `KataRunRequest.Interactive` is `true` by default. Set it to `false` to close stdin at start: a question then ends the run with exit 123, and the control calls throw.
 - `StartAsync` throws `KataRunStartException` when `Kata:BinaryPath` is not set and no bundled binary fits the machine, or the binary cannot start.
+
+## Repository changes and Jira (`IKataChanges`)
+
+`IKataChanges` wraps `kata changes <verb>` for a hoshin repository (the AI-SDLC mode): `ReadyAsync`, `RepoAsync`, `ShowAsync`, `ContextAsync`, `DiffAsync`, `SetAsync` (accept or reject an intent, spec or plan), `DeleteAsync` (a change whose build has not started), `RunSpecAsync` (the run-spec of a hoshin skill run, which you then start with `IKataRunner`) and `CheckAsync`. `AddKataWorkflows()` registers it as `InProcessKataChanges`. Each call returns a `KataChangesResult` with `Ok`, the engine's JSON `Answer` as printed, the `ExitCode` and the `Errors`; a host can pass the answers to the `@satish-krishna/kata-runner` change screens unchanged.
+
+The Jira calls (`TicketStatusAsync`, `TicketShowAsync`, `TicketTransitionsAsync`, `TicketMoveAsync`, `TicketWhoamiAsync`, `TicketSiteAsync`, and the `RunSpecAsync` overload) take a `KataJiraAccess(Enabled, Email)`. It reaches `kata` as the environment variables `KATA_JIRA_ENABLED` (`1` or `0`) and `KATA_JIRA_EMAIL` (Jira Cloud only). The token is never part of it: `kata` reads it from the OS credential store or from `KATA_JIRA_TOKEN`, and `TicketLoginAsync(host, token)` hands a token to the binary on standard input.
