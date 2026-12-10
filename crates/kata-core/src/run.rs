@@ -325,6 +325,9 @@ pub fn run_with<F: FnMut(KataEvent)>(
     opts: RunOptions,
     mut emit: F,
 ) -> Result<RunOutcome, RunError> {
+    // Every run loads the plugins Kata ships to all of them (hoshin), added to
+    // the kit here, before anything reads the spec.
+    let spec = &*crate::builtin::with_bundled(spec, catalog);
     validate(spec).map_err(RunError::Invalid)?;
     // What the run is given is resolved once, here, and applied once; nothing
     // re-reads the setup after this point.

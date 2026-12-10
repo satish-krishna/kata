@@ -2,7 +2,8 @@
 // with `--message-format libtest-json` (experimental: it needs NEXTEST_EXPERIMENTAL_LIBTEST_JSON=1), and libtest
 // itself writes them on nightly with `-Z unstable-options --format json`. A Rust test's name is a path of
 // identifiers, which cannot hold `greet-by-name/R1.1`, so a test names a scenario in snake case instead,
-// `greet_by_name__r1_1`, and this adds the scenario ID to the name: `tests::greet_by_name__r1_1 [greet-by-name/R1.1]`.
+// `greet_by_name_r1_1`, and this adds the scenario ID to the name: `tests::greet_by_name_r1_1 [greet-by-name/R1.1]`.
+// The earlier form with two underscores, `greet_by_name__r1_1`, is read too; rustc's non_snake_case lint warns on it.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { CouldNotRun, EXIT } from '../common/types.ts';
 
@@ -11,10 +12,10 @@ export type CtrfTest = { name: string; status: Status; duration: number };
 
 const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** The name with `[<change>/R<n>.<m>]` added for each `<change in snake case>__r<n>_<m>` in it. */
+/** The name with `[<change>/R<n>.<m>]` added for each `<change in snake case>_r<n>_<m>` (or `__r`) in it. */
 export function withScenarioIds(name: string, change: string): string {
   const snake = escape(change.replace(/-/g, '_'));
-  const re = new RegExp(`(?:^|(?<=[^A-Za-z0-9_]|__))${snake}__r(\\d+)(?:_(\\d+))?(?![0-9])`, 'gi');
+  const re = new RegExp(`(?:^|(?<=[^A-Za-z0-9_]|__))${snake}__?r(\\d+)(?:_(\\d+))?(?![0-9])`, 'gi');
   const ids = [...new Set([...name.matchAll(re)].map((m) => `${change}/R${m[1]}${m[2] === undefined ? '' : `.${m[2]}`}`))];
   return ids.length === 0 ? name : `${name} ${ids.map((id) => `[${id}]`).join(' ')}`;
 }

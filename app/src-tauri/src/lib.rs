@@ -6,7 +6,7 @@ mod versions;
 mod zoom;
 
 use kata_core::catalog::{self, CatalogEntry};
-use kata_core::given::{self, ResolveOptions, ResolveRoots, Resolved};
+use kata_core::given::{self, Resolved};
 use kata_core::spec::{self, RunSpec};
 use kata_sdlc as sdlc;
 use runs::{LiveRun, RunTable};
@@ -46,11 +46,7 @@ fn catalog(workdir: Option<String>) -> Vec<CatalogEntry> {
 /// names only, never an environment value.
 #[tauri::command]
 fn preview_run(spec: RunSpec) -> Resolved {
-    given::resolve(
-        &spec,
-        &ResolveRoots::for_spec(&spec),
-        &ResolveOptions::from_spec(&spec),
-    )
+    given::preview(&spec)
 }
 
 #[tauri::command]

@@ -327,6 +327,20 @@ fn empty_room_facts(facts: Vec<ItemFacts>) -> Vec<ItemFacts> {
         .collect()
 }
 
+/// The run preview: what a run of `spec` would be given, resolved against the
+/// spec's own workdir, with the plugins Kata adds to every run in its kit
+/// (`builtin::with_bundled`), exactly as `run` resolves it. `kata preview` and
+/// the Workbench's `preview_run` are this call.
+pub fn preview(spec: &RunSpec) -> Resolved {
+    let roots = ResolveRoots::for_spec(spec);
+    let catalog = crate::catalog::discover(&crate::catalog::DiscoveryRoots {
+        user_dir: roots.home.join(".claude"),
+        project_dir: roots.workdir.join(".claude"),
+    });
+    let spec = crate::builtin::with_bundled(spec, &catalog);
+    resolve(&spec, &roots, &ResolveOptions::from_spec(&spec))
+}
+
 /// What the run will be given. Reads files under `roots`; never reads an
 /// environment value and never copies one into the result.
 pub fn resolve(spec: &RunSpec, roots: &ResolveRoots, opts: &ResolveOptions) -> Resolved {

@@ -1,5 +1,5 @@
-//! What the repository mode needs on this machine: the hoshin plugin at 3.0.0 or later, whose checks run on
-//! Node.js 22.18 or later, or on Bun. `git` and `gh` are the skills' business, not Kata's: the build skill starts
+//! What the repository mode needs on this machine: the hoshin plugin at 3.0.0 or later (the copy Kata ships, see
+//! `kata_core::builtin`), whose checks run on Node.js 22.18 or later, or on Bun. `git` and `gh` are the skills' business, not Kata's: the build skill starts
 //! them for the branch and the pull request, so their absence is shown but blocks nothing.
 
 use serde::Serialize;

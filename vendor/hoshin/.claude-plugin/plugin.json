@@ -1,0 +1,18 @@
+{
+  "name": "hoshin",
+  "version": "3.0.2",
+  "description": "Takes a change from a product owner's intent to an accepted spec, then plans it and builds it test first, a subagent per task, held to the spec by readable checks that run as Stop hooks and in CI.",
+  "author": {
+    "name": "SatishKrishna Pilla",
+    "email": "psatishkrishna@gmail.com"
+  },
+  "keywords": [
+    "intent",
+    "prd",
+    "spec",
+    "gherkin",
+    "tdd",
+    "product-owner",
+    "review"
+  ]
+}

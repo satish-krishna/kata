@@ -186,9 +186,7 @@ mod tests {
     use std::path::PathBuf;
 
     fn plugin() -> PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("tests")
-            .join("hoshin-plugin")
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../vendor/hoshin")
     }
 
     fn node() -> HoshinRuntime {

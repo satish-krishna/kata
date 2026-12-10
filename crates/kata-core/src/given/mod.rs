@@ -15,7 +15,7 @@ pub mod resolve;
 pub mod status;
 pub use lock::{lock_for, LockReason};
 pub use resolve::{
-    resolve, EnvName, ResolveOptions, Resolved, ResolvedItem, RunSetting, RunSettings,
+    preview, resolve, EnvName, ResolveOptions, Resolved, ResolvedItem, RunSetting, RunSettings,
     SettingSource,
 };
 pub use status::{
