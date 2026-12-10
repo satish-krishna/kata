@@ -40,7 +40,7 @@ describe('the Workbench footer and the version line', () => {
 
   it('the shell draws no line on the Workbench route, so the page footer is the only one', async () => {
     const transport = new MockTransport();
-    vi.spyOn(transport, 'sdlcSettings').mockResolvedValue({ mode: 'workbench', remember: false });
+    vi.spyOn(transport, 'sdlcSettings').mockResolvedValue({ mode: 'workbench', remember: false, jira: { enabled: false, email: null } });
     const { fixture, container } = await render(App, {}, [provideRouter(routes), { provide: KataTransport, useValue: transport }]);
     await TestBed.inject(Router).navigateByUrl('/');
     await vi.waitFor(() => {

@@ -26,6 +26,11 @@
             <ng-icon name="lucideRefreshCw" size="14" />
           </button>
         }
+        @if (vm.canSetUpJira && vm.root() !== null) {
+          <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Jira settings" data-jira-settings (click)="vm.openJiraSettings()">
+            <ng-icon name="lucideSettings" size="14" />
+          </button>
+        }
       </div>
     </div>
     @if (!vm.canPick) {
@@ -297,15 +302,48 @@
           </div>
           <div class="kc-scroll">
             <div class="kc-doc">
-              <p class="kc-note">Describe what the change is for and who asked for it. The intent skill writes its intent.md and asks you what it cannot tell.</p>
+              @if (vm.jiraOf(draft.system); as site) {
+                <p class="kc-note">Give the change's Jira ticket, describe the change, or both. The intent skill starts from the ticket's text, writes its intent.md with the ticket's key, and asks you what it cannot tell.</p>
+                @switch (vm.newTicket().kind) {
+                  @case ('loading') {
+                    <p class="kc-note" data-ticket-loading>Reading {{ draft.ticket.trim().toUpperCase() }} from {{ site.host }}…</p>
+                  }
+                  @case ('error') {
+                    <p class="kc-note kc-note--error" data-ticket-error>{{ $any(vm.newTicket()).message }}</p>
+                  }
+                  @case ('ok') {
+                    @if (vm.newTicket().kind === 'ok') {
+                      <article class="kc-doc__body" data-ticket-preview>
+                        <app-markdown-body [md]="ticketMarkdown($any(vm.newTicket()).value)" />
+                      </article>
+                    }
+                  }
+                }
+              } @else {
+                <p class="kc-note">Describe what the change is for and who asked for it. The intent skill writes its intent.md and asks you what it cannot tell.</p>
+              }
             </div>
           </div>
           <div class="kc-composer">
+            @if (vm.jiraOf(draft.system); as site) {
+              <div class="kc-open" data-new-ticket>
+                <input
+                  hlmInput
+                  variant="mono"
+                  aria-label="Jira ticket"
+                  [placeholder]="'Jira ticket, such as ' + (site.project ?? 'KEY') + '-123'"
+                  [value]="draft.ticket"
+                  (input)="vm.setNewChangeTicket(text($event))"
+                  (keydown.enter)="vm.lookUpTicket()"
+                />
+                <button hlmBtn variant="secondary" size="sm" type="button" data-look-up-ticket [disabled]="draft.ticket.trim() === '' || vm.newTicket().kind === 'loading'" (click)="vm.lookUpTicket()">Look up</button>
+              </div>
+            }
             <textarea
               hlmTextarea
               rows="4"
               aria-label="What the change is for"
-              placeholder="Describe the change: what it is for and who asked for it"
+              [placeholder]="vm.jiraOf(draft.system) ? 'Your own notes for the intent (optional with a ticket)' : 'Describe the change: what it is for and who asked for it'"
               [value]="draft.description"
               (input)="vm.setNewChangeText(text($event))"
             ></textarea>
@@ -314,7 +352,7 @@
                 <p class="kc-note kc-note--error" data-error>{{ error }}</p>
               }
               <div class="kr-head__actions">
-                <button hlmBtn variant="primary" size="sm" type="button" data-start-new-change [disabled]="vm.busy() || draft.description.trim() === ''" (click)="vm.startNewChange()">
+                <button hlmBtn variant="primary" size="sm" type="button" data-start-new-change [disabled]="vm.busy() || !vm.newChangeReady()" (click)="vm.startNewChange()">
                   <ng-icon name="lucidePlay" size="14" />Write intent
                 </button>
               </div>
@@ -493,6 +531,31 @@
           <div class="kc-head">
             <h1 class="kc-head__title" [attr.title]="change.folder">{{ change.row.title }}</h1>
             <span [class]="'k-badge k-badge--' + stageTone[change.row.stage]" data-stage>{{ stageWord[change.row.stage] }}</span>
+            @if (vm.ticketKey(); as key) {
+              <span class="kc-chip kc-mono" data-ticket>{{ key }}</span>
+              @switch (vm.ticket().kind) {
+                @case ('ok') {
+                  @if (vm.ticket().kind === 'ok') {
+                    <span class="k-status k-status--idle" data-ticket-status><span class="k-status__dot"></span>{{ $any(vm.ticket()).value.status ?? 'no status' }}</span>
+                    @if (vm.opensUrls) {
+                      <button hlmBtn variant="ghost" size="icon-sm" type="button" [attr.aria-label]="'Open ' + key + ' in Jira'" data-open-ticket (click)="vm.openTicket($any(vm.ticket()).value.url)">
+                        <ng-icon name="lucideExternalLink" size="14" />
+                      </button>
+                    } @else {
+                      <a class="kc-chip" [href]="$any(vm.ticket()).value.url" target="_blank" rel="noopener noreferrer" data-open-ticket>
+                        <ng-icon name="lucideExternalLink" size="12" />Jira
+                      </a>
+                    }
+                  }
+                }
+                @case ('error') {
+                  <span class="k-status k-status--error" data-ticket-status [attr.title]="$any(vm.ticket()).message"><span class="k-status__dot"></span>unreadable</span>
+                }
+              }
+              <button hlmBtn variant="ghost" size="sm" type="button" data-move-ticket [disabled]="vm.busy() || vm.moves().kind === 'loading'" (click)="vm.listMoves()">
+                <ng-icon name="lucideArrowRightLeft" size="14" />Move ticket
+              </button>
+            }
             <div class="kr-head__actions">
               <button hlmBtn [variant]="vm.pane() === 'files' ? 'secondary' : 'ghost'" size="sm" type="button" [attr.aria-pressed]="vm.pane() === 'files'" data-pane-files (click)="vm.showPane('files')">
                 <ng-icon name="lucideFileDiff" size="14" />Changed files
@@ -508,6 +571,30 @@
               </button>
             </div>
           </div>
+
+          @if (vm.moves().kind !== 'none') {
+            <div class="kc-composer__row" role="group" [attr.aria-label]="'Move ' + (vm.ticketKey() ?? '')" data-moves>
+              @switch (vm.moves().kind) {
+                @case ('loading') {
+                  <p class="kc-note">Reading the moves Jira offers…</p>
+                }
+                @case ('error') {
+                  <p class="kc-note kc-note--error">{{ $any(vm.moves()).message }}</p>
+                }
+                @case ('ok') {
+                  <p class="kc-note">Move {{ vm.ticketKey() }} to:</p>
+                  <div class="kr-head__actions">
+                    @for (move of $any(vm.moves()).value; track move.id) {
+                      <button hlmBtn variant="secondary" size="sm" type="button" data-move [disabled]="vm.busy()" (click)="vm.moveTicket(move)">{{ move.name }} → {{ move.to }}</button>
+                    } @empty {
+                      <span class="kc-note">Jira offers no move for this ticket now.</span>
+                    }
+                  </div>
+                }
+              }
+              <button hlmBtn variant="ghost" size="sm" type="button" (click)="vm.closeMoves()"><ng-icon name="lucideX" size="14" />Close</button>
+            </div>
+          }
 
           <div class="kc-tabs" role="tablist" aria-label="Change documents">
             <button
@@ -857,6 +944,54 @@
     </section>
   }
 </div>
+
+<hlm-dialog [state]="vm.jiraSettingsOpen() ? 'open' : 'closed'" (stateChanged)="onJiraSettingsState($event)">
+  <hlm-dialog-content *hlmDialogPortal="let ctx" data-jira-dialog>
+    <div hlmDialogTitle>Jira</div>
+    <p hlmDialogDescription>
+      Start changes from Jira tickets and move the tickets on. Each system names its site in intent/&lt;system&gt;/jira.json; your email and token stay on this machine, the token in its credential store.
+    </p>
+    <label hlmLabel class="kc-open">
+      <hlm-switch size="sm" [checked]="vm.jiraDraft().enabled" aria-label="Use Jira" data-jira-enabled (checkedChange)="vm.setJiraEnabled($event)" />
+      <span>Use Jira</span>
+    </label>
+    <input
+      hlmInput
+      aria-label="Atlassian email"
+      placeholder="Atlassian email (Jira Cloud only)"
+      [value]="vm.jiraDraft().email ?? ''"
+      (input)="vm.setJiraEmail(text($event))"
+    />
+    @for (site of vm.jiraSites(); track site.host) {
+      <div class="kc-open" data-jira-site>
+        <input
+          hlmInput
+          variant="mono"
+          type="password"
+          autocomplete="off"
+          [attr.aria-label]="'Token for ' + site.host"
+          [placeholder]="(site.hasToken ? 'Token saved for ' : 'Token for ') + site.host"
+          [value]="vm.tokenDrafts()[site.host] ?? ''"
+          (input)="vm.setTokenDraft(site.host, text($event))"
+        />
+        @if (vm.canTestJira && site.hasToken) {
+          <button hlmBtn variant="ghost" size="sm" type="button" (click)="vm.testJira(site.system)">Test</button>
+        }
+      </div>
+    } @empty {
+      @if (vm.jiraDraft().enabled) {
+        <p class="kc-note">No system of this repository has a jira.json yet. Save, then add one to see its site here.</p>
+      }
+    }
+    @for (problem of vm.jiraProblems(); track problem) {
+      <p class="kc-note kc-note--error">{{ problem }}</p>
+    }
+    <hlm-dialog-footer>
+      <button hlmBtn variant="ghost" size="sm" type="button" (click)="vm.closeJiraSettings()">Cancel</button>
+      <button hlmBtn variant="primary" size="sm" type="button" data-jira-save (click)="vm.saveJiraSettings()">Save</button>
+    </hlm-dialog-footer>
+  </hlm-dialog-content>
+</hlm-dialog>
 
 <app-confirm-dialog
   [open]="vm.deleting() !== null"

@@ -20,7 +20,7 @@ function setup(initial: Settings) {
   return { store: TestBed.inject(ModeStore), saved, navigate, transport };
 }
 
-const base: Settings = { mode: null, remember: true };
+const base: Settings = { mode: null, remember: true, jira: { enabled: false, email: null } };
 
 describe('ModeStore', () => {
   it('loads settings once and exposes them', async () => {
@@ -35,7 +35,7 @@ describe('ModeStore', () => {
   it('choose persists the mode when remembered and navigates to it', async () => {
     const { store, saved, navigate } = setup(base);
     await store.choose('sdlc', true);
-    expect(saved).toEqual([{ mode: 'sdlc', remember: true }]);
+    expect(saved).toEqual([{ mode: 'sdlc', remember: true, jira: { enabled: false, email: null } }]);
     expect(navigate).toHaveBeenCalledWith(['/changes']);
     expect(store.settings()?.mode).toBe('sdlc');
   });
@@ -43,19 +43,19 @@ describe('ModeStore', () => {
   it('choose without remember saves no mode, so the next launch asks again', async () => {
     const { store, saved, navigate } = setup({ ...base, mode: 'sdlc' });
     await store.choose('workbench', false);
-    expect(saved).toEqual([{ mode: null, remember: false }]);
+    expect(saved).toEqual([{ mode: null, remember: false, jira: { enabled: false, email: null } }]);
     expect(navigate).toHaveBeenCalledWith(['/']);
   });
 
   it('switchTo navigates and persists while remember is on', async () => {
-    const on = setup({ mode: 'workbench', remember: true });
+    const on = setup({ mode: 'workbench', remember: true, jira: { enabled: false, email: null } });
     await on.store.switchTo('sdlc');
     expect(on.saved.map((s) => s.mode)).toEqual(['sdlc']);
     expect(on.navigate).toHaveBeenCalledWith(['/changes']);
   });
 
   it('switchTo does not persist when remember is off', async () => {
-    const off = setup({ mode: null, remember: false });
+    const off = setup({ mode: null, remember: false, jira: { enabled: false, email: null } });
     await off.store.switchTo('workbench');
     expect(off.saved).toEqual([]);
     expect(off.navigate).toHaveBeenCalledWith(['/']);
