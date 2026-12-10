@@ -13,7 +13,7 @@ Keep every session on the Workbench on-brand and on-convention. The Kata design 
 
 - **Theme:** dark only — warm sumi-ink surfaces (`--surface-app/-panel/-card/-inset`), washi-paper text (`--text-primary/-secondary/-muted/-faint`). Never pure black/white, never a light theme.
 - **Accent:** one — **Hanada azure** `--accent` (#1e92d8). Run button, focus rings, links, active segments, the seal, selection. One primary action per view.
-- **Status:** the andon set — `--success` jade / `--warning` amber / `--error` crimson. Never reuse the accent for status; always pair a status colour with a dot **and** a label.
+- **Status:** the andon set — `--success` jade / `--warning` amber / `--error` crimson. Never reuse the accent for status; always pair a status color with a dot **and** a label.
 - **Type:** `--font-sans` (IBM Plex Sans) for UI; `--font-mono` (IBM Plex Mono) for all data — spec keys, paths, model ids, exit codes, cost, the event stream, uppercase micro-labels. **13px UI base** — do not drift up.
 - **Surfaces:** inputs are *inset* (darker than their card); cards are **flat at rest** (no shadow); shadows only for floating things (dialogs, popovers, toasts). Tight radii, hairline borders. No gradients, images, textures, or glass in chrome.
 - **Voice:** terse, exact, imperative; sentence-case labels; literal lowercase spec keys in mono. No emoji.
@@ -72,7 +72,7 @@ You are an expert in TypeScript, Angular, and scalable web application developme
 - It MUST follow all WCAG AA minimums, including focus management, color contrast, and ARIA attributes.
 - Every icon-only control needs an accessible name, and it should identify the record rather than repeat a generic verb: `[attr.aria-label]="'Delete ' + kata.name"`. Check first whether the primitive already supplies one — several render an `sr-only` span, and an explicit `aria-label` silently overrides it rather than adding to it.
 - Heading level is a document-outline decision, not a component decision. `hlmCardTitle` is an attribute directive that attaches to any element, and the `<h3>` in spartan's examples is a placeholder. Pick the level the page needs; never skip one.
-- `npm run check:contrast` is not wired in Kata: the harness reads only hex tokens and Kata's tokens are `var()` references, so it would pass vacuously. Check contrast by hand until that changes. Text pairs must clear 4.5:1 and the focus ring 3:1, in both themes. A design document is not exempt: the palette that shipped at 2.80:1 came from a spec nobody had run the arithmetic on.
+- `npm run check:contrast` is not wired in Kata: the harness reads only hex tokens and Kata's tokens are `var()` references, so it would pass vacuously. Check contrast by hand until that changes. Text pairs must clear 4.5:1 and the focus ring 3:1. A design document is not exempt: the palette that shipped at 2.80:1 came from a spec nobody had run the arithmetic on.
 
 ### Components
 
@@ -83,7 +83,7 @@ You are an expert in TypeScript, Angular, and scalable web application developme
 - Use `linkedSignal()` for state derived from multiple reactive sources that must stay synchronized
 - Every component keeps its template in a `.html` file beside it (`templateUrl`), never an inline `template:`, and never inline `styles:`. A component that needs its own styles gets a `styleUrl` file; one that doesn't gets none, since Kata's `.k-*` classes live in `src/styles/kata/`. Spec-file test hosts are exempt. `shape/no-inline-template` enforces it.
 - Prefer Signal Forms (`@angular/forms/signals`) for new forms. They are stable in Angular v22+ and provide signal-based state, type-safe field access, and schema-based validation
-- When not using Signal Forms, prefer Reactive forms instead of Template-driven ones
+- Never use Reactive or template-driven forms; Signal Forms only (`no-reactive-form`, `no-ng-model` enforce it)
 - Do NOT use `ngClass`, use `class` bindings instead
 - Do NOT use `ngStyle`, use `style` bindings instead
 - Template and style paths are relative to the component TS file, and the template file shares its basename (`event-row.ts` → `event-row.html`).
@@ -141,8 +141,6 @@ So from `app/`, adding a spartan primitive is an owner step. Vendoring its Helm 
 
 What is never acceptable is making the check unable to see the problem — relocating content onto a non-primitive element, adding a second directive to quiet a counter, repurposing an unrelated variant, or expressing a forbidden class through a `[class.x]` binding the classifier does not read. All of those pass. None of them comply.
 
-## House frontend conventions
-
 ## Before you write spartan markup, ask the docs
 
 The `spartan-ui` MCP server is configured and running. Use it. Reading a Helm file under `libs/ui/` tells you a component's SELECTOR and nothing about how it must be composed, and composition is where these primitives actually break.
@@ -161,7 +159,7 @@ This is not a style preference. Every fatal runtime defect this repo has measure
 
 - Keep templates simple and avoid complex logic
 - Use native control flow (`@if`, `@for`, `@switch`) instead of `*ngIf`, `*ngFor`, `*ngSwitch`
-- Use the async pipe to handle observables
+- Convert observables to signals at the edge with `toSignal`; templates read signals
 - Do not assume globals like (`new Date()`) are available.
 
 ## Services

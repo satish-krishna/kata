@@ -54,7 +54,7 @@ enum Cmd {
         #[arg(long)]
         local: bool,
     },
-    /// Read and change a hoshin 2.x repository's changes (the repository mode), as JSON.
+    /// Read and change a hoshin 3.x repository's changes (the repository mode), as JSON.
     #[command(subcommand)]
     Changes(changes::ChangesCmd),
     /// (internal) MCP stdio server backing the interactive `ask_user` tool.

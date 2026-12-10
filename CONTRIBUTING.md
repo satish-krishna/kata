@@ -15,8 +15,7 @@ cargo test --workspace                       # must pass
 cargo build --locked                         # must build reproducibly
 ```
 
-`cargo test --workspace` needs the sidecar staged first (`node app/scripts/stage-sidecar.mjs`) and Node.js 22.18 or later on `PATH`, which the `kata-sdlc` tests use to run the vendored hoshin program. The parity tests also use the `git` command as an oracle, so `git` must be on `PATH` for the tests. At run time, the AI-SDLC mode needs `git` and GitHub's `gh` (the hoshin plugin starts them), while the Workbench mode and the `kata` program need neither. CI also runs `cargo test -p kata-sdlc --test format_conformance` on its own.
-
+`cargo test --workspace` needs the sidecar staged first (`node app/scripts/stage-sidecar.mjs`) and Node.js 22.18 or later on `PATH`, which the `kata-sdlc` tests use to run the vendored hoshin program. The parity tests also use the `git` command as an oracle, so `git` must be on `PATH` for the tests. At run time, the AI-SDLC mode needs `git` and GitHub's `gh` (the hoshin plugin starts them), while the Workbench mode and the `kata` program need neither.
 For frontend changes (`app/`), additionally from `app/`:
 
 ```sh
@@ -24,16 +23,16 @@ npm run gen:events               # regenerate event types, then git diff --exit-
 npm run lint                    # house rules (ESLint)
 npx stylelint "src/**/*.css"    # CSS token gate
 npm run build                   # production build
+npm run build:lib               # the @satish-krishna/kata-runner package
+npm run check:wiring            # no ViewModel or component member that no template uses
 npm test -- --watch=false       # Vitest
 npm run test:harness            # the gate rules' own tests
 node --test ../.claude/hooks/protect-gates.test.mjs
 npm run check:boot              # every route renders (needs Playwright Chromium)
-npm run check:changes           # the Monaco diff editor under the desktop CSP
-npm run check:build             # the build page at 1280 by 800
-npm run check:start-flow        # the light track
+npm run check:interaction       # every overlay opens and closes
 ```
 
-CI runs everything above. These run locally only, and you run them when you touch what they cover: `npm run check:interaction` (every overlay opens and closes), `npm run check:responsive` (no overflow or clipping at the desktop widths), `npm run check:wiring` (no ViewModel or component member that no template uses) and `npm run check:parity` (pixel diff against the frozen baseline, Windows-rendered).
+CI runs everything above. These run locally only, and you run them when you touch what they cover: `npm run check:responsive` (no overflow or clipping at the desktop widths) and `npm run check:parity` (pixel diff against the frozen baseline, Windows-rendered).
 
 If you changed a `RunSpec` / `KataEvent` / catalog type or a `kata-sdlc` type the frontend reads, regenerate the published artifacts (never hand-edit `app/src/bindings/` or `schema/`); CI fails on drift in any of them:
 

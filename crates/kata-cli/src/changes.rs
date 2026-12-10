@@ -17,7 +17,7 @@ use std::process::ExitCode;
 
 #[derive(Subcommand)]
 pub enum ChangesCmd {
-    /// Whether this machine can run the repository mode: the hoshin plugin 2.0.0 or later, and Node.js or Bun.
+    /// Whether this machine can run the repository mode: the hoshin plugin 3.0.0 or later, and Node.js 22.18 or later or Bun.
     Ready {
         /// Find a project-scoped plugin from this folder too.
         #[arg(long)]
