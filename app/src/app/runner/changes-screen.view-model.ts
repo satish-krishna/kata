@@ -11,6 +11,11 @@ import type { HoshinReadiness } from '@bindings/HoshinReadiness';
 import type { HoshinRepoView } from '@bindings/HoshinRepoView';
 import type { HoshinRunRequest } from '@bindings/HoshinRunRequest';
 import type { HoshinStepName } from '@bindings/HoshinStepName';
+import type { JiraSettings } from '@bindings/JiraSettings';
+import type { JiraStatus } from '@bindings/JiraStatus';
+import type { JiraSystemStatus } from '@bindings/JiraSystemStatus';
+import type { JiraTicket } from '@bindings/JiraTicket';
+import type { JiraTransition } from '@bindings/JiraTransition';
 import type { RunSpec } from '@bindings/RunSpec';
 import { IDLE, reduce, type RunSnapshot } from '../core/run/reduce';
 import { groupRows, itemSourceLabel, presetRows, settingRows, toGiven, toggle, type PresetRow } from '../lib/given';
@@ -46,6 +51,19 @@ export type KnowledgeOpen = {
   readonly markdown: string | null;
   readonly image: boolean;
 };
+
+/** A system's site and project as the Jira settings dialog shows them; `''` where there is none. */
+export interface JiraSiteRow {
+  readonly system: string;
+  readonly host: string;
+  readonly project: string;
+  readonly hasToken: boolean;
+}
+/** The site and project typed for a system in the Jira settings dialog. */
+export interface SiteDraft {
+  readonly host: string;
+  readonly project: string;
+}
 
 const NONE = { kind: 'none' } as const;
 const LOADING = { kind: 'loading' } as const;
@@ -369,8 +387,81 @@ export class KataChangesScreenViewModel {
   });
 
   readonly checks = signal<Loaded<readonly HoshinCheck[]>>(NONE);
-  /** The description of a new change, and the system it goes in. */
-  readonly newChange = signal<{ system: string; description: string } | null>(null);
+  /** The description of a new change, the Jira ticket it comes from, and the system it goes in. */
+  readonly newChange = signal<{ system: string; description: string; ticket: string } | null>(null);
+  /** The ticket the person looked up for the new change, as Jira answered. */
+  readonly newTicket = signal<Loaded<JiraTicket>>(NONE);
+  /** Whether the new change can start: it has a description, or a ticket in a system with Jira. */
+  readonly newChangeReady = computed(() => {
+    const draft = this.newChange();
+    if (draft === null) return false;
+    return draft.description.trim() !== '' || (draft.ticket.trim() !== '' && this.jiraOf(draft.system) !== null);
+  });
+
+  /* Jira: on only when the host has it and the library says it is switched on; every rule is `kata_sdlc::jira`'s. */
+  private readonly jira = this.backend.jira;
+  private readonly jiraReads = signal(0);
+  readonly jiraStatus = toSignal(
+    toObservable(computed(() => [this.root(), this.jiraReads()] as const)).pipe(
+      switchMap(([root]) =>
+        root === null || this.jira === undefined ? of<Loaded<JiraStatus>>(NONE) : loaded(() => this.jira!.status(root)),
+      ),
+      scan(keep<JiraStatus>, NONE as Loaded<JiraStatus>),
+    ),
+    { initialValue: NONE as Loaded<JiraStatus> },
+  );
+  /** Whether the host offers the Jira settings dialog. */
+  readonly canSetUpJira = typeof this.jira?.saveSettings === 'function';
+  /** The system's Jira site, when Jira is on and the system has a `jira.json`. */
+  jiraOf(system: string): JiraSystemStatus | null {
+    const status = this.jiraStatus();
+    return status.kind === 'ok' && status.value.enabled ? (status.value.systems.find((s) => s.system === system) ?? null) : null;
+  }
+  /** The ticket the change on screen came from, when its system has Jira. */
+  readonly ticketKey = computed(() => {
+    const view = this.view();
+    return view?.intent.ticket && this.jiraOf(view.row.system) !== null ? view.intent.ticket : null;
+  });
+  /** The change's ticket as Jira answers it now. */
+  private readonly ticketReads = signal(0);
+  readonly ticket = toSignal(
+    toObservable(computed(() => [this.root(), this.view()?.row.system ?? null, this.ticketKey(), this.ticketReads()] as const)).pipe(
+      switchMap(([root, system, key]) =>
+        root === null || system === null || key === null || this.jira === undefined
+          ? of<Loaded<JiraTicket>>(NONE)
+          : loaded(() => this.jira!.ticket(root, system, key)),
+      ),
+    ),
+    { initialValue: NONE as Loaded<JiraTicket> },
+  );
+  /** The moves Jira offers the change's ticket, once the person asks to move it. */
+  readonly moves = signal<Loaded<readonly JiraTransition[]>>(NONE);
+  /** The Jira settings dialog: open, the switch and email being edited, a token typed per site. */
+  readonly jiraSettingsOpen = signal(false);
+  readonly jiraDraft = signal<JiraSettings>({ enabled: false, email: null });
+  /** A token typed per system, kept for that system's site on Save. */
+  readonly tokenDrafts = signal<Readonly<Record<string, string>>>({});
+  /** The site and project typed per system, saved to its `jira.json` on Save. */
+  readonly siteDrafts = signal<Readonly<Record<string, SiteDraft>>>({});
+  /** Whether the host can write a system's `jira.json`, so the dialog lets the engineer set or change its site. */
+  readonly canSetSites = typeof this.jira?.saveSite === 'function';
+  /** Every system of the repository with its site as saved: set up ones first, then the ones with no `jira.json`. */
+  readonly jiraRows = computed((): readonly JiraSiteRow[] => {
+    const status = this.jiraStatus();
+    if (status.kind !== 'ok') return [];
+    return [
+      ...status.value.systems.map((s) => ({ system: s.system, host: s.host, project: s.project ?? '', hasToken: s.hasToken })),
+      ...status.value.unconfigured.map((system) => ({ system, host: '', project: '', hasToken: false })),
+    ];
+  });
+  /** What the dialog shows for a system's site: the draft typed, or the site as saved. */
+  siteDraft(row: JiraSiteRow): SiteDraft {
+    return this.siteDrafts()[row.system] ?? { host: row.host, project: row.project };
+  }
+  readonly jiraProblems = computed(() => {
+    const status = this.jiraStatus();
+    return status.kind === 'ok' ? status.value.problems : [];
+  });
   /** The system name entered when building context for a repository that has no systems yet. */
   readonly buildContextSystem = signal('');
   readonly draft = signal('');
@@ -417,6 +508,7 @@ export class KataChangesScreenViewModel {
     this.note.set('');
     this.error.set(null);
     this.checks.set(NONE);
+    this.moves.set(NONE);
     this.fileTask.set(null);
     this.openFile.set(null);
     this.host.onChangeSelected?.(ref);
@@ -609,12 +701,14 @@ export class KataChangesScreenViewModel {
   }
 
   beginNewChange(system: string): void {
-    this.newChange.set({ system, description: '' });
+    this.newChange.set({ system, description: '', ticket: '' });
+    this.newTicket.set(NONE);
     this.place.set('new');
   }
 
   cancelNewChange(): void {
     this.newChange.set(null);
+    this.newTicket.set(NONE);
     this.place.set('change');
   }
 
@@ -622,15 +716,157 @@ export class KataChangesScreenViewModel {
     this.newChange.update((n) => (n ? { ...n, description } : n));
   }
 
+  setNewChangeTicket(ticket: string): void {
+    this.newChange.update((n) => (n ? { ...n, ticket } : n));
+    this.newTicket.set(NONE);
+  }
+
+  /** Reads the ticket typed for the new change, so the person sees its text before the run starts. */
+  async lookUpTicket(): Promise<void> {
+    const root = this.root();
+    const draft = this.newChange();
+    const key = draft?.ticket.trim() ?? '';
+    if (root === null || draft === null || key === '' || this.jira === undefined) return;
+    this.newTicket.set(LOADING);
+    try {
+      const ticket = await this.jira.ticket(root, draft.system, key);
+      if (this.newChange()?.ticket.trim() === key) this.newTicket.set({ kind: 'ok', value: ticket });
+    } catch (e) {
+      this.newTicket.set({ kind: 'error', message: messageOf(e) });
+    }
+  }
+
   async startNewChange(): Promise<void> {
     const root = this.root();
     const draft = this.newChange();
-    if (root === null || draft === null || this.busy()) return;
-    await this.preview(root, { kind: 'newChange', system: draft.system, description: draft.description }, () => {
+    if (root === null || draft === null || this.busy() || !this.newChangeReady()) return;
+    const ticket = this.jiraOf(draft.system) !== null && draft.ticket.trim() !== '' ? draft.ticket.trim() : undefined;
+    await this.preview(root, { kind: 'newChange', system: draft.system, description: draft.description, ticket }, () => {
       this.newChange.set(null);
+      this.newTicket.set(NONE);
       this.place.set('run');
     });
   }
+
+  /** Opens the ticket's page through the host, which may have no browser of its own. */
+  openTicket(url: string): void {
+    this.host.openUrl?.(url);
+  }
+  readonly opensUrls = typeof this.host.openUrl === 'function';
+
+  /** Reads the moves Jira offers the change's ticket now. */
+  async listMoves(): Promise<void> {
+    const root = this.root();
+    const view = this.view();
+    const key = this.ticketKey();
+    if (root === null || view === null || key === null || this.jira === undefined) return;
+    this.moves.set(LOADING);
+    try {
+      this.moves.set({ kind: 'ok', value: await this.jira.transitions(root, view.row.system, key) });
+    } catch (e) {
+      this.moves.set({ kind: 'error', message: messageOf(e) });
+    }
+  }
+
+  closeMoves(): void {
+    this.moves.set(NONE);
+  }
+
+  /** Moves the change's ticket with the transition the person picked. */
+  async moveTicket(move: JiraTransition): Promise<void> {
+    const root = this.root();
+    const view = this.view();
+    const key = this.ticketKey();
+    if (root === null || view === null || key === null || this.jira === undefined) return;
+    await this.guarded(async () => {
+      const after = await this.jira!.move(root, view.row.system, key, move.id);
+      this.moves.set(NONE);
+      this.ticketReads.update((n) => n + 1);
+      this.host.notify?.({ title: `Moved ${after.key} to ${after.status ?? move.to}`, level: 'success' });
+    });
+  }
+
+  async openJiraSettings(): Promise<void> {
+    if (this.jira?.settings === undefined) return;
+    try {
+      this.jiraDraft.set(await this.jira.settings());
+      this.tokenDrafts.set({});
+      this.siteDrafts.set({});
+      this.jiraSettingsOpen.set(true);
+    } catch (e) {
+      this.notifyError('Could not read the Jira settings', e);
+    }
+  }
+
+  closeJiraSettings(): void {
+    this.jiraSettingsOpen.set(false);
+    this.tokenDrafts.set({});
+    this.siteDrafts.set({});
+  }
+
+  setJiraEnabled(enabled: boolean): void {
+    this.jiraDraft.update((d) => ({ ...d, enabled }));
+  }
+
+  setJiraEmail(email: string): void {
+    this.jiraDraft.update((d) => ({ ...d, email }));
+  }
+
+  setTokenDraft(system: string, token: string): void {
+    this.tokenDrafts.update((t) => ({ ...t, [system]: token }));
+  }
+
+  setSiteHost(row: JiraSiteRow, host: string): void {
+    this.siteDrafts.update((d) => ({ ...d, [row.system]: { ...this.siteDraft(row), host } }));
+  }
+
+  setSiteProject(row: JiraSiteRow, project: string): void {
+    this.siteDrafts.update((d) => ({ ...d, [row.system]: { ...this.siteDraft(row), project } }));
+  }
+
+  /**
+   * Saves the switch and the email, then each site changed (writing the system's `jira.json`, the first time too),
+   * then every token typed under its system's site as saved. Stops at the first refusal, which it shows.
+   */
+  async saveJiraSettings(): Promise<void> {
+    const jira = this.jira;
+    const root = this.root();
+    if (jira?.saveSettings === undefined || root === null) return;
+    try {
+      this.jiraDraft.set(await jira.saveSettings(this.jiraDraft()));
+      for (const row of this.jiraRows()) {
+        const draft = this.siteDrafts()[row.system];
+        if (draft === undefined || jira.saveSite === undefined) continue;
+        if (draft.host.trim() === row.host && draft.project.trim().toUpperCase() === row.project) continue;
+        if (draft.host.trim() === '' && row.host === '') continue;
+        await jira.saveSite(root, row.system, draft.host, draft.project.trim() === '' ? null : draft.project);
+      }
+      const status = await jira.status(root);
+      for (const [system, token] of Object.entries(this.tokenDrafts())) {
+        const host = status.systems.find((s) => s.system === system)?.host;
+        if (host !== undefined && token.trim() !== '') await jira.saveToken?.(host, token.trim());
+      }
+      this.closeJiraSettings();
+      this.jiraReads.update((n) => n + 1);
+      this.ticketReads.update((n) => n + 1);
+      this.host.notify?.({ title: 'Saved the Jira settings', level: 'success' });
+    } catch (e) {
+      this.notifyError('Could not save the Jira settings', e);
+    }
+  }
+
+  /** Signs in to a system's site with the saved token and says as whom. */
+  async testJira(system: string): Promise<void> {
+    const root = this.root();
+    if (root === null || this.jira?.whoami === undefined) return;
+    try {
+      const name = await this.jira.whoami(root, system);
+      this.host.notify?.({ title: `Jira signs ${system} in as ${name}`, level: 'success' });
+    } catch (e) {
+      this.notifyError(`Could not sign in to Jira for ${system}`, e);
+    }
+  }
+  readonly canTestJira = typeof this.jira?.whoami === 'function';
 
   async runChecks(): Promise<void> {
     const root = this.root();

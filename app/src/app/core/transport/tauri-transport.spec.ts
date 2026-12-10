@@ -5,7 +5,7 @@ import type { Settings } from '@bindings/Settings';
 import type { CloseOutcome } from '@bindings/CloseOutcome';
 
 const spec = seedSpec();
-const settings: Settings = { mode: 'sdlc', remember: true };
+const settings: Settings = { mode: 'sdlc', remember: true, jira: { enabled: false, email: null } };
 const FILTERS = [{ name: 'Run-spec', extensions: ['toml', 'json'] }];
 
 function fakeIpc() {

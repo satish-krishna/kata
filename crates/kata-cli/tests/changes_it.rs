@@ -270,3 +270,83 @@ fn context_reads_a_systems_knowledge_and_diff_reads_the_branch() {
     let missing = kata(&["diff", root_s, "demo", "missing"]);
     assert_eq!(missing.status.code(), Some(2));
 }
+
+/// A Data Center site on the loopback address that answers serverInfo and ticket KATA-42.
+fn jira_site() -> String {
+    use std::io::{BufRead, BufReader, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let host = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
+    std::thread::spawn(move || {
+        for stream in listener.incoming().flatten() {
+            let mut stream = stream;
+            let mut reader = BufReader::new(stream.try_clone().unwrap());
+            let mut line = String::new();
+            reader.read_line(&mut line).unwrap_or_default();
+            let mut auth = String::new();
+            loop {
+                let mut h = String::new();
+                if reader.read_line(&mut h).unwrap_or(0) == 0 || h.trim().is_empty() {
+                    break;
+                }
+                if h.to_ascii_lowercase().starts_with("authorization:") {
+                    auth = h[14..].trim().to_string();
+                }
+            }
+            let path = line.split_whitespace().nth(1).unwrap_or_default();
+            let (status, body) = if path.starts_with("/rest/api/2/serverInfo") {
+                (200, r#"{"deploymentType":"DataCenter"}"#.to_string())
+            } else if path.starts_with("/rest/api/2/issue/KATA-42?") && auth == "Bearer t0k" {
+                (
+                    200,
+                    r#"{"key":"KATA-42","fields":{"summary":"Export to CSV","description":"h2. Why","status":{"name":"In Progress"},"issuetype":{"name":"Story"}}}"#
+                        .to_string(),
+                )
+            } else {
+                (401, String::new())
+            };
+            let reply = format!(
+                "HTTP/1.1 {status} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            let _ = stream.write_all(reply.as_bytes());
+        }
+    });
+    host
+}
+
+#[test]
+#[allow(non_snake_case)]
+fn kata_changes_ticket_show_prints_the_ticket_as_json__2026_12_10_jira_tickets_r8_1() {
+    let (_dir, root) = repo();
+    let host = jira_site();
+    write(
+        &root,
+        "intent/demo/jira.json",
+        &format!(r#"{{"host":"{host}","project":"KATA"}}"#),
+    );
+    let run = |enabled: &str| {
+        Command::new(env!("CARGO_BIN_EXE_kata"))
+            .args([
+                "changes",
+                "ticket",
+                "show",
+                root.to_str().unwrap(),
+                "demo",
+                "KATA-42",
+            ])
+            .env("KATA_JIRA_ENABLED", enabled)
+            .env("KATA_JIRA_TOKEN", "t0k")
+            .output()
+            .unwrap()
+    };
+    let shown = json(&run("1"));
+    assert_eq!(shown["key"], "KATA-42");
+    assert_eq!(shown["summary"], "Export to CSV");
+    assert_eq!(shown["status"], "In Progress");
+    assert_eq!(shown["url"], format!("{host}/browse/KATA-42"));
+    assert!(!String::from_utf8_lossy(&run("1").stdout).contains("t0k"));
+
+    let off = run("0");
+    assert_eq!(off.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&off.stderr).contains("Jira is switched off"));
+}

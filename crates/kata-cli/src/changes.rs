@@ -7,6 +7,7 @@
 //! folder, system or change cannot be read (the reason on stderr).
 
 use clap::{Subcommand, ValueEnum};
+use kata_sdlc::jira::{self, Access, JiraError};
 use kata_sdlc::repo::{
     accept, checks, delete, diff, knowledge, machine, runspec, stage::HoshinAction, view,
 };
@@ -60,6 +61,10 @@ pub enum ChangesCmd {
     /// (`{"kind":"change","system":..,"change":..,"action":"build","note":..}`, `{"kind":"newChange",..}` or
     /// `{"kind":"context",..}`). Start it with `kata run`.
     Runspec { folder: PathBuf, request: String },
+    /// Jira, for a system whose `intent/<system>/jira.json` names a site. On only when `KATA_JIRA_ENABLED` is
+    /// `1`; the email comes from `KATA_JIRA_EMAIL` and the token from `KATA_JIRA_TOKEN` or the credential store.
+    #[command(subcommand)]
+    Ticket(TicketCmd),
     /// Run the plugin's checks that apply to the change where it stands.
     Check {
         folder: PathBuf,
@@ -68,6 +73,51 @@ pub enum ChangesCmd {
         /// Use the plugin in this folder instead of the one the catalog finds.
         #[arg(long)]
         plugin: Option<PathBuf>,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum TicketCmd {
+    /// Which systems have a `jira.json`, and whether a token is kept for each site.
+    Status { folder: PathBuf },
+    /// One ticket: key, summary, description, status, URL and the fields `jira.json` maps.
+    Show {
+        folder: PathBuf,
+        system: String,
+        key: String,
+    },
+    /// The moves Jira offers the ticket now.
+    Transitions {
+        folder: PathBuf,
+        system: String,
+        key: String,
+    },
+    /// Move the ticket with one of its transitions (by id), filling the `jira.json` defaults it accepts; prints
+    /// the ticket as it reads after.
+    Move {
+        folder: PathBuf,
+        system: String,
+        key: String,
+        transition: String,
+    },
+    /// The account the token signs in as, to test the setup.
+    Whoami { folder: PathBuf, system: String },
+    /// Set a system's Jira site and project in its `intent/<system>/jira.json`, making the file the first time and
+    /// keeping its fields; prints the status after.
+    Site {
+        folder: PathBuf,
+        system: String,
+        #[arg(long)]
+        host: String,
+        /// The project key; leave it out to take the project out.
+        #[arg(long)]
+        project: Option<String>,
+    },
+    /// Keep a token for a site in the credential store, read from standard input (never an argument). An empty
+    /// input forgets the site's token.
+    Login {
+        #[arg(long)]
+        host: String,
     },
 }
 
@@ -195,7 +245,7 @@ pub fn run(cmd: ChangesCmd) -> ExitCode {
                 Ok(root) => root,
                 Err(e) => return fail(e),
             };
-            match runspec::spec(&root, &request) {
+            match runspec::spec_with(&root, &request, &Access::from_env()) {
                 Ok(spec) => print(&spec),
                 Err(e @ runspec::RunSpecError::NotOffered { .. }) => {
                     eprintln!("error: {e}");
@@ -204,6 +254,7 @@ pub fn run(cmd: ChangesCmd) -> ExitCode {
                 Err(e) => fail(e),
             }
         }
+        ChangesCmd::Ticket(cmd) => ticket(cmd),
         ChangesCmd::Check {
             folder,
             system,
@@ -235,6 +286,80 @@ pub fn run(cmd: ChangesCmd) -> ExitCode {
                 .map(|kind| checks::run(&root, &plugin_dir, &runtime, &view.folder, kind))
                 .collect();
             print(&results)
+        }
+    }
+}
+
+fn jira_fail(e: JiraError) -> ExitCode {
+    eprintln!("error: {e}");
+    match e {
+        JiraError::NotOffered { .. } => ExitCode::from(1),
+        _ => ExitCode::from(2),
+    }
+}
+
+fn ticket(cmd: TicketCmd) -> ExitCode {
+    let access = Access::from_env();
+    let answer = |folder: &Path| root(folder).map_err(|e| e.to_string());
+    match cmd {
+        TicketCmd::Status { folder } => match answer(&folder) {
+            Ok(r) => print(&jira::status(&r, &access)),
+            Err(e) => fail(e),
+        },
+        TicketCmd::Show {
+            folder,
+            system,
+            key,
+        } => match answer(&folder) {
+            Ok(r) => jira::ticket(&r, &system, &key, &access).map_or_else(jira_fail, |t| print(&t)),
+            Err(e) => fail(e),
+        },
+        TicketCmd::Transitions {
+            folder,
+            system,
+            key,
+        } => match answer(&folder) {
+            Ok(r) => {
+                jira::transitions(&r, &system, &key, &access).map_or_else(jira_fail, |t| print(&t))
+            }
+            Err(e) => fail(e),
+        },
+        TicketCmd::Move {
+            folder,
+            system,
+            key,
+            transition,
+        } => match answer(&folder) {
+            Ok(r) => jira::move_ticket(&r, &system, &key, &transition, &access)
+                .map_or_else(jira_fail, |t| print(&t)),
+            Err(e) => fail(e),
+        },
+        TicketCmd::Whoami { folder, system } => match answer(&folder) {
+            Ok(r) => jira::whoami(&r, &system, &access).map_or_else(jira_fail, |name| print(&name)),
+            Err(e) => fail(e),
+        },
+        TicketCmd::Site {
+            folder,
+            system,
+            host,
+            project,
+        } => match answer(&folder) {
+            Ok(r) => jira::save_site(&r, &system, &host, project.as_deref(), &access)
+                .map_or_else(jira_fail, |s| print(&s)),
+            Err(e) => fail(e),
+        },
+        TicketCmd::Login { host } => {
+            let Some(host) = jira::config::normalize_host(&host) else {
+                return fail(format!("{host:?} is not an https address"));
+            };
+            let token = match jira::token::read_piped(std::io::stdin()) {
+                Ok(token) => token,
+                Err(e) => return fail(e),
+            };
+            match jira::token::save(&host, &token, &jira::token::Keychain) {
+                Ok(()) => print(&serde_json::json!({ "host": host, "saved": !token.is_empty() })),
+                Err(e) => jira_fail(e),
+            }
         }
     }
 }

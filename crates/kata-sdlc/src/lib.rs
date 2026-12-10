@@ -4,6 +4,7 @@
 
 pub mod frontmatter;
 pub mod git;
+pub mod jira;
 pub mod permissions;
 pub mod repo;
 pub mod store;

@@ -53,6 +53,8 @@ pub struct HoshinIntent {
     pub date: Option<String>,
     pub scope: Option<String>,
     pub status: HoshinDocStatus,
+    /// The Jira ticket the change came from: the front matter's `ticket` line.
+    pub ticket: Option<String>,
 }
 
 impl HoshinIntent {
@@ -64,6 +66,7 @@ impl HoshinIntent {
             date: f("date"),
             scope: f("scope"),
             status: HoshinDocStatus::of(text),
+            ticket: f("ticket"),
         }
     }
 }
@@ -313,6 +316,14 @@ pub fn is_scenario_id(s: &str) -> bool {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+
+    #[test]
+    #[allow(non_snake_case)]
+    fn the_intents_front_matter_names_the_ticket__2026_12_10_jira_tickets_r5_1() {
+        let text = "---\ntitle: Export\nstatus: draft\nticket: KATA-42\n---\n\n# Intent: Export\n";
+        assert_eq!(HoshinIntent::read(text).ticket.as_deref(), Some("KATA-42"));
+        assert_eq!(HoshinIntent::read("---\ntitle: Export\n---\n").ticket, None);
+    }
 
     pub const INTENT: &str = r#"---
 title: Greet visitors by name

@@ -59,7 +59,9 @@ if [ "$cmd" = "changes" ]; then
     if [ -n "$args" ]; then args="$args,"; fi
     args="$args\"$a\""
   done
-  printf '{"verb":"%s","args":[%s]}\n' "$verb" "$args"
+  stdin=""
+  if [ "$verb" = "ticket" ] && [ "$2" = "login" ]; then stdin=$(cat); fi
+  printf '{"verb":"%s","args":[%s],"jira":"%s","email":"%s","stdin":"%s"}\n' "$verb" "$args" "${KATA_JIRA_ENABLED:-}" "${KATA_JIRA_EMAIL:-}" "$stdin"
   exit 0
 fi
 

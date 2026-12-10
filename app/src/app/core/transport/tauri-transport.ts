@@ -6,6 +6,10 @@ import type { HoshinKnowledge } from '@bindings/HoshinKnowledge';
 import type { HoshinReadiness } from '@bindings/HoshinReadiness';
 import type { HoshinRepoView } from '@bindings/HoshinRepoView';
 import type { HoshinRunRequest } from '@bindings/HoshinRunRequest';
+import type { JiraSettings } from '@bindings/JiraSettings';
+import type { JiraStatus } from '@bindings/JiraStatus';
+import type { JiraTicket } from '@bindings/JiraTicket';
+import type { JiraTransition } from '@bindings/JiraTransition';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { open, save } from '@tauri-apps/plugin-dialog';
@@ -80,4 +84,16 @@ export class TauriTransport extends KataTransport {
   changesDelete(folder: string, system: string, change: string) { return this.ipc.invoke<HoshinRepoView>('changes_delete', { folder, system, change }); }
   changesCheck(folder: string, system: string, change: string) { return this.ipc.invoke<HoshinCheck[]>('changes_check', { folder, system, change }); }
   changesRunSpec(folder: string, request: HoshinRunRequest) { return this.ipc.invoke<RunSpec>('changes_runspec', { folder, request }); }
+  jiraStatus(folder: string) { return this.ipc.invoke<JiraStatus>('jira_status', { folder }); }
+  jiraTicket(folder: string, system: string, key: string) { return this.ipc.invoke<JiraTicket>('jira_ticket', { folder, system, key }); }
+  jiraTransitions(folder: string, system: string, key: string) { return this.ipc.invoke<JiraTransition[]>('jira_transitions', { folder, system, key }); }
+  jiraMove(folder: string, system: string, key: string, transition: string) {
+    return this.ipc.invoke<JiraTicket>('jira_move', { folder, system, key, transition });
+  }
+  jiraWhoami(folder: string, system: string) { return this.ipc.invoke<string>('jira_whoami', { folder, system }); }
+  jiraSaveSettings(settings: JiraSettings) { return this.ipc.invoke<Settings>('jira_save_settings', { settings }); }
+  jiraSaveToken(host: string, token: string) { return this.ipc.invoke<void>('jira_save_token', { host, token }); }
+  jiraSaveSite(folder: string, system: string, host: string, project: string | null) {
+    return this.ipc.invoke<JiraStatus>('jira_save_site', { folder, system, host, project });
+  }
 }

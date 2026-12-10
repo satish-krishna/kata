@@ -10,6 +10,9 @@ import type { HoshinStage } from '@bindings/HoshinStage';
 import type { HoshinStep } from '@bindings/HoshinStep';
 import type { HoshinStepName } from '@bindings/HoshinStepName';
 import type { HoshinRunRequest } from '@bindings/HoshinRunRequest';
+import type { JiraStatus } from '@bindings/JiraStatus';
+import type { JiraTicket } from '@bindings/JiraTicket';
+import type { JiraTransition } from '@bindings/JiraTransition';
 import type { RunSpec } from '@bindings/RunSpec';
 import { defaultSpec } from './spec';
 
@@ -20,6 +23,21 @@ import { defaultSpec } from './spec';
  */
 
 export const MOCK_ROOT = '/work/shop';
+const JIRA_HOST = 'https://shop.atlassian.net';
+const JIRA_MOVES: JiraTransition[] = [
+  { id: '11', name: 'Start work', to: 'In Progress' },
+  { id: '21', name: 'Start review', to: 'In Review' },
+  { id: '31', name: 'Done', to: 'Done' },
+];
+const ticket = (key: string, summary: string, status: string, description: string, criteria: string): JiraTicket => ({
+  key,
+  summary,
+  description,
+  issueType: 'Story',
+  status,
+  url: `${JIRA_HOST}/browse/${key}`,
+  fields: [{ heading: 'Acceptance criteria', text: criteria }],
+});
 export const EMPTY_MOCK_ROOT = '/work/empty';
 
 /** The offers `kata_sdlc::repo::stage` makes, copied for the fixture. */
@@ -123,7 +141,7 @@ function built(): HoshinChangeView {
       deletable: false,
     },
     folder: 'intent/shop/greet-by-name',
-    intent: { title: 'Greet visitors by name', author: 'Alex', date: '2026-12-03', scope: 'storefront', status: 'accepted' },
+    intent: { title: 'Greet visitors by name', author: 'Alex', date: '2026-12-03', scope: 'storefront', status: 'accepted', ticket: 'SHOP-12' },
     intentDocument: { path: 'intent/shop/greet-by-name/intent.md', markdown: INTENT },
     spec: {
       title: 'Spec',
@@ -187,7 +205,7 @@ function draft(status: 'draft' | 'accepted' | 'rejected'): HoshinChangeView {
       deletable: true,
     },
     folder: 'intent/shop/keep-basket',
-    intent: { title: 'Save the basket between visits', author: 'Alex', date: '2026-12-05', scope: 'storefront', status },
+    intent: { title: 'Save the basket between visits', author: 'Alex', date: '2026-12-05', scope: 'storefront', status, ticket: null },
     intentDocument: { path: 'intent/shop/keep-basket/intent.md', markdown },
     spec: null,
     specDocument: null,
@@ -352,6 +370,11 @@ function diff(change: string): HoshinDiff {
 }
 
 export class ChangesMock {
+  private readonly tickets = new Map<string, JiraTicket>([
+    ['SHOP-12', ticket('SHOP-12', 'Greet visitors by name', 'In Progress', 'Visitors who signed in should see their name in the header.', '- A returning visitor sees their name.')],
+    ['SHOP-7', ticket('SHOP-7', 'Export orders to CSV', 'To Do', 'Admins need the order table as a file.', '- The export holds every column of the order table.\n- Dates are in ISO 8601.')],
+  ]);
+  private readonly jiraSites = new Map<string, { host: string; project: string | null }>([['shop', { host: JIRA_HOST, project: 'SHOP' }]]);
   private basket: 'draft' | 'accepted' | 'rejected' = 'draft';
   private readonly deleted = new Set<string>();
 
@@ -422,7 +445,54 @@ export class ChangesMock {
     return checks;
   }
 
-  runSpec(request: HoshinRunRequest, folder?: string): RunSpec {
+  /** Jira for the fixture: system `shop` on a Cloud site with tickets SHOP-12 and SHOP-7, as `kata_sdlc::jira` answers. */
+  jiraStatus(folder: string | undefined, enabled: boolean): JiraStatus {
+    if (folder === EMPTY_MOCK_ROOT) return { enabled, systems: [], unconfigured: [], problems: [] };
+    const systems = [...this.jiraSites].map(([system, site]) => ({ system, ...site, hasToken: enabled && site.host === JIRA_HOST }));
+    const unconfigured = ['shop'].filter((s) => !this.jiraSites.has(s));
+    return { enabled, systems, unconfigured, problems: [] };
+  }
+
+  /** `kata_sdlc::jira::config::save_site` for the fixture: https only, a project key in capitals. */
+  jiraSaveSite(folder: string, system: string, host: string, project: string | null, enabled: boolean): JiraStatus {
+    const site = host.trim().replace(/\/+$/, '');
+    if (!/^https:\/\/[^/@\s?#]+/.test(site)) throw new Error(`"${host.trim()}" is not an https address, such as https://acme.atlassian.net`);
+    const key = project?.trim().toUpperCase() || null;
+    if (key !== null && !/^[A-Z][A-Z0-9_]*$/.test(key)) throw new Error(`"${key}" is not a Jira project key: use letters, digits and _, starting with a letter, such as KATA`);
+    this.jiraSites.set(system, { host: site, project: key });
+    return this.jiraStatus(folder, enabled);
+  }
+
+  jiraTicket(key: string, enabled: boolean): JiraTicket {
+    if (!enabled) throw new Error('Jira is switched off; switch it on in Settings');
+    const id = key.trim().toUpperCase();
+    const ticket = this.tickets.get(id);
+    if (!ticket) throw new Error(`Jira has no ticket ${id}, or it is hidden from you`);
+    return { ...ticket };
+  }
+
+  jiraTransitions(key: string, enabled: boolean): JiraTransition[] {
+    const ticket = this.jiraTicket(key, enabled);
+    return JIRA_MOVES.filter((m) => m.to !== ticket.status);
+  }
+
+  jiraMove(key: string, transition: string, enabled: boolean): JiraTicket {
+    const move = this.jiraTransitions(key, enabled).find((m) => m.id === transition);
+    const ticket = this.jiraTicket(key, enabled);
+    if (!move) throw new Error(`Jira does not offer that move for ${ticket.key} now`);
+    this.tickets.set(ticket.key, { ...ticket, status: move.to });
+    return this.jiraTicket(key, enabled);
+  }
+
+  runSpec(request: HoshinRunRequest, folder?: string, jira = false): RunSpec {
+    if (request.kind === 'newChange' && request.ticket) {
+      const ticket = this.jiraTicket(request.ticket, jira);
+      const spec = defaultSpec();
+      spec.workdir = MOCK_ROOT;
+      spec.name = `hoshin/${request.system}/new-change`;
+      spec.task = `Use the hoshin intent skill for ticket ${ticket.key}: ${ticket.summary}.`;
+      return spec;
+    }
     const spec = defaultSpec();
     spec.workdir = folder === EMPTY_MOCK_ROOT ? EMPTY_MOCK_ROOT : MOCK_ROOT;
     if (request.kind === 'context') spec.name = `hoshin/${request.system}/context`;

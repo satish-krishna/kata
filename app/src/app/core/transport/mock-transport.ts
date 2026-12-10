@@ -6,6 +6,10 @@ import type { HoshinKnowledge } from '@bindings/HoshinKnowledge';
 import type { HoshinReadiness } from '@bindings/HoshinReadiness';
 import type { HoshinRepoView } from '@bindings/HoshinRepoView';
 import type { HoshinRunRequest } from '@bindings/HoshinRunRequest';
+import type { JiraSettings } from '@bindings/JiraSettings';
+import type { JiraStatus } from '@bindings/JiraStatus';
+import type { JiraTicket } from '@bindings/JiraTicket';
+import type { JiraTransition } from '@bindings/JiraTransition';
 import type { RunSpec } from '@bindings/RunSpec';
 import type { CatalogEntry } from '@bindings/CatalogEntry';
 import type { Preset } from '@bindings/Preset';
@@ -57,7 +61,7 @@ export class MockTransport extends KataTransport {
   private nextRun = 0;
   /** The repository mode's fixture repository. */
   private readonly changes = new ChangesMock();
-  private settings: Settings = { mode: 'workbench', remember: true };
+  private settings: Settings = { mode: 'workbench', remember: true, jira: { enabled: true, email: 'dev@shop.test' } };
   /** Everything each run said, in order, for a screen opened late. */
   private readonly histories = new Map<string, HistoryEntry[]>();
 
@@ -179,5 +183,24 @@ export class MockTransport extends KataTransport {
   }
   changesDelete(folder: string, _system: string, change: string): Promise<HoshinRepoView> { return settled(() => this.changes.delete(change, folder)); }
   changesCheck(_folder: string, _system: string, change: string): Promise<HoshinCheck[]> { return settled(() => this.changes.check(change)); }
-  changesRunSpec(folder: string, request: HoshinRunRequest): Promise<RunSpec> { return Promise.resolve(this.changes.runSpec(request, folder)); }
+  changesRunSpec(folder: string, request: HoshinRunRequest): Promise<RunSpec> {
+    return settled(() => this.changes.runSpec(request, folder, this.settings.jira.enabled));
+  }
+  jiraStatus(folder: string): Promise<JiraStatus> { return Promise.resolve(this.changes.jiraStatus(folder, this.settings.jira.enabled)); }
+  jiraTicket(_folder: string, _system: string, key: string): Promise<JiraTicket> { return settled(() => this.changes.jiraTicket(key, this.settings.jira.enabled)); }
+  jiraTransitions(_folder: string, _system: string, key: string): Promise<JiraTransition[]> {
+    return settled(() => this.changes.jiraTransitions(key, this.settings.jira.enabled));
+  }
+  jiraMove(_folder: string, _system: string, key: string, transition: string): Promise<JiraTicket> {
+    return settled(() => this.changes.jiraMove(key, transition, this.settings.jira.enabled));
+  }
+  jiraWhoami(_folder: string, _system: string): Promise<string> { return Promise.resolve('Alex Example'); }
+  jiraSaveSettings(settings: JiraSettings): Promise<Settings> {
+    this.settings = { ...this.settings, jira: { ...settings } };
+    return Promise.resolve({ ...this.settings });
+  }
+  jiraSaveToken(_host: string, _token: string): Promise<void> { return Promise.resolve(); }
+  jiraSaveSite(folder: string, system: string, host: string, project: string | null): Promise<JiraStatus> {
+    return settled(() => this.changes.jiraSaveSite(folder, system, host, project, this.settings.jira.enabled));
+  }
 }

@@ -251,7 +251,13 @@ fn sdlc_settings() -> sdlc::store::Settings {
 
 #[tauri::command]
 fn sdlc_save_settings(settings: sdlc::store::Settings) -> Result<(), String> {
-    sdlc::store::save_settings(&settings).map_err(|e| e.to_string())
+    // The mode screen owns the mode; the Jira settings are saved by `jira_save_settings` and kept as stored.
+    let stored = sdlc::store::load_settings();
+    sdlc::store::save_settings(&sdlc::store::Settings {
+        jira: stored.jira,
+        ..settings
+    })
+    .map_err(|e| e.to_string())
 }
 
 /// The Workbench and hoshin versions for the version line. The hoshin plugin is the one the engineer's own
@@ -584,6 +590,14 @@ pub fn run() {
             changes::changes_delete,
             changes::changes_check,
             changes::changes_runspec,
+            changes::jira_status,
+            changes::jira_ticket,
+            changes::jira_transitions,
+            changes::jira_move,
+            changes::jira_whoami,
+            changes::jira_save_site,
+            changes::jira_save_settings,
+            changes::jira_save_token,
             catalog,
             app_versions,
             load_spec,

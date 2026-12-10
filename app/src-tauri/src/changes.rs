@@ -2,6 +2,7 @@
 //! `kata changes` prints for other hosts.
 
 use kata_core::RunSpec;
+use kata_sdlc::jira::{self, Access, JiraStatus, JiraTicket, JiraTransition};
 use kata_sdlc::repo::{
     accept, checks, delete, diff, knowledge, machine,
     runspec::{self, HoshinRunRequest},
@@ -116,5 +117,121 @@ pub async fn changes_check(
 
 #[tauri::command]
 pub async fn changes_runspec(folder: String, request: HoshinRunRequest) -> Result<RunSpec, String> {
-    blocking(move || runspec::spec(&root(&folder)?, &request).map_err(|e| e.to_string())).await
+    blocking(move || {
+        runspec::spec_with(&root(&folder)?, &request, &access()).map_err(|e| e.to_string())
+    })
+    .await
+}
+
+/// What this machine gives a Jira call: the Workbench's switch and email, the token from `KATA_JIRA_TOKEN` or
+/// the credential store.
+fn access() -> Access {
+    Access::from_settings(&kata_sdlc::store::load_settings().jira)
+}
+
+/// Which systems of the repository have Jira, and whether a token is kept for each site.
+#[tauri::command]
+pub async fn jira_status(folder: String) -> Result<JiraStatus, String> {
+    blocking(move || Ok(jira::status(&root(&folder)?, &access()))).await
+}
+
+/// One ticket with the fields the system's `jira.json` maps.
+#[tauri::command]
+pub async fn jira_ticket(
+    folder: String,
+    system: String,
+    key: String,
+) -> Result<JiraTicket, String> {
+    blocking(move || {
+        jira::ticket(&root(&folder)?, &system, &key, &access()).map_err(|e| e.to_string())
+    })
+    .await
+}
+
+/// The moves Jira offers the ticket now.
+#[tauri::command]
+pub async fn jira_transitions(
+    folder: String,
+    system: String,
+    key: String,
+) -> Result<Vec<JiraTransition>, String> {
+    blocking(move || {
+        jira::transitions(&root(&folder)?, &system, &key, &access()).map_err(|e| e.to_string())
+    })
+    .await
+}
+
+/// Moves the ticket with the transition the engineer picked; answers the ticket as it reads after.
+#[tauri::command]
+pub async fn jira_move(
+    folder: String,
+    system: String,
+    key: String,
+    transition: String,
+) -> Result<JiraTicket, String> {
+    blocking(move || {
+        jira::move_ticket(&root(&folder)?, &system, &key, &transition, &access())
+            .map_err(|e| e.to_string())
+    })
+    .await
+}
+
+/// The account the token signs in as on the system's site.
+#[tauri::command]
+pub async fn jira_whoami(folder: String, system: String) -> Result<String, String> {
+    blocking(move || jira::whoami(&root(&folder)?, &system, &access()).map_err(|e| e.to_string()))
+        .await
+}
+
+/// Sets a system's Jira site and project in its `jira.json`, making the file the first time; answers the status.
+#[tauri::command]
+pub async fn jira_save_site(
+    folder: String,
+    system: String,
+    host: String,
+    project: Option<String>,
+) -> Result<JiraStatus, String> {
+    blocking(move || {
+        jira::save_site(
+            &root(&folder)?,
+            &system,
+            &host,
+            project.as_deref(),
+            &access(),
+        )
+        .map_err(|e| e.to_string())
+    })
+    .await
+}
+
+/// Saves the Jira switch and email, keeping the rest of the settings; answers the settings as saved.
+#[tauri::command]
+pub async fn jira_save_settings(
+    settings: kata_sdlc::store::JiraSettings,
+) -> Result<kata_sdlc::store::Settings, String> {
+    blocking(move || {
+        let mut all = kata_sdlc::store::load_settings();
+        all.jira = kata_sdlc::store::JiraSettings {
+            enabled: settings.enabled,
+            email: settings
+                .email
+                .map(|e| e.trim().to_string())
+                .filter(|e| !e.is_empty()),
+        };
+        kata_sdlc::store::save_settings(&all).map_err(|e| e.to_string())?;
+        Ok(all)
+    })
+    .await
+}
+
+/// Keeps a token for a site in the credential store, or forgets it when `token` is empty. The token goes one
+/// way: no command reads it back.
+#[tauri::command]
+pub async fn jira_save_token(host: String, token: String) -> Result<(), String> {
+    blocking(move || {
+        let host = jira::config::normalize_host(&host)
+            .ok_or_else(|| format!("{host:?} is not an https address"))?;
+        jira::token::save(&host, &token, &jira::token::Keychain).map_err(|e| e.to_string())
+    })
+    .await
 }

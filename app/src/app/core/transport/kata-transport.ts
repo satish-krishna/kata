@@ -6,6 +6,10 @@ import type { HoshinKnowledge } from '@bindings/HoshinKnowledge';
 import type { HoshinReadiness } from '@bindings/HoshinReadiness';
 import type { HoshinRepoView } from '@bindings/HoshinRepoView';
 import type { HoshinRunRequest } from '@bindings/HoshinRunRequest';
+import type { JiraSettings } from '@bindings/JiraSettings';
+import type { JiraStatus } from '@bindings/JiraStatus';
+import type { JiraTicket } from '@bindings/JiraTicket';
+import type { JiraTransition } from '@bindings/JiraTransition';
 import type { RunSpec } from '@bindings/RunSpec';
 import type { CatalogEntry } from '@bindings/CatalogEntry';
 import type { Preset } from '@bindings/Preset';
@@ -91,6 +95,24 @@ export abstract class KataTransport {
   abstract changesCheck(folder: string, system: string, change: string): Promise<HoshinCheck[]>;
   /** The run-spec of a run of a hoshin skill. */
   abstract changesRunSpec(folder: string, request: HoshinRunRequest): Promise<RunSpec>;
+
+  /* Jira for the repository mode: thin calls over `kata_sdlc::jira`, the same answers `kata changes ticket` prints. */
+  /** Which systems have a `jira.json`, and whether a token is kept for each site. */
+  abstract jiraStatus(folder: string): Promise<JiraStatus>;
+  /** One ticket with the fields the system's `jira.json` maps. */
+  abstract jiraTicket(folder: string, system: string, key: string): Promise<JiraTicket>;
+  /** The moves Jira offers the ticket now. */
+  abstract jiraTransitions(folder: string, system: string, key: string): Promise<JiraTransition[]>;
+  /** Moves the ticket with the transition picked; answers the ticket as it reads after. */
+  abstract jiraMove(folder: string, system: string, key: string, transition: string): Promise<JiraTicket>;
+  /** The account the token signs in as on the system's site. */
+  abstract jiraWhoami(folder: string, system: string): Promise<string>;
+  /** Saves the Jira switch and email; answers the settings as saved. */
+  abstract jiraSaveSettings(settings: JiraSettings): Promise<Settings>;
+  /** Keeps a token for a site in the credential store (an empty token forgets it). Nothing reads it back. */
+  abstract jiraSaveToken(host: string, token: string): Promise<void>;
+  /** Sets a system's Jira site and project in its `jira.json`, making the file the first time; answers the status. */
+  abstract jiraSaveSite(folder: string, system: string, host: string, project: string | null): Promise<JiraStatus>;
 }
 
 export const NO_BACKEND = 'this action needs the Kata desktop app (Tauri backend unavailable)';

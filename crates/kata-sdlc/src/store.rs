@@ -30,6 +30,19 @@ pub enum Mode {
 pub struct Settings {
     pub mode: Option<Mode>,
     pub remember: bool,
+    /// Jira for the AI-SDLC mode. The token is never here: it lives in the credential store.
+    pub jira: JiraSettings,
+}
+
+/// The engineer's Jira switch and Atlassian email. Off by default.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Default)]
+#[serde(default)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(export, export_to = "../../../app/src/bindings/"))]
+pub struct JiraSettings {
+    pub enabled: bool,
+    /// The email Jira Cloud signs in with; Data Center needs none.
+    pub email: Option<String>,
 }
 
 /// `<kata-home>/workbench`. Mirrors kata-core's home resolution: `KATA_HOME` if
@@ -67,6 +80,45 @@ mod tests {
 
     #[test]
     #[serial]
+    #[allow(non_snake_case)]
+    fn settings_start_with_jira_off__2026_12_10_jira_tickets_r7_1() {
+        let home = tempfile::tempdir().unwrap();
+        let saved = std::env::var_os("KATA_HOME");
+        std::env::set_var("KATA_HOME", home.path());
+        let start = load_settings();
+        assert!(!start.jira.enabled);
+        assert_eq!(start.jira.email, None);
+        match saved {
+            Some(v) => std::env::set_var("KATA_HOME", v),
+            None => std::env::remove_var("KATA_HOME"),
+        }
+    }
+
+    #[test]
+    #[serial]
+    #[allow(non_snake_case)]
+    fn the_settings_file_never_holds_the_token__2026_12_10_jira_tickets_r7_4() {
+        let home = tempfile::tempdir().unwrap();
+        let saved = std::env::var_os("KATA_HOME");
+        std::env::set_var("KATA_HOME", home.path());
+        let mut s = load_settings();
+        s.jira = JiraSettings {
+            enabled: true,
+            email: Some("dev@acme.test".into()),
+        };
+        save_settings(&s).unwrap();
+        let text = std::fs::read_to_string(home.path().join("workbench").join(SETTINGS)).unwrap();
+        assert!(text.contains("dev@acme.test") && text.contains("\"enabled\": true"));
+        assert!(!text.to_ascii_lowercase().contains("token"), "{text}");
+        assert_eq!(load_settings(), s);
+        match saved {
+            Some(v) => std::env::set_var("KATA_HOME", v),
+            None => std::env::remove_var("KATA_HOME"),
+        }
+    }
+
+    #[test]
+    #[serial]
     fn settings_round_trip_and_an_older_file_still_reads() {
         let home = tempfile::tempdir().unwrap();
         let saved = std::env::var_os("KATA_HOME");
@@ -85,12 +137,14 @@ mod tests {
             read,
             Settings {
                 mode: Some(Mode::Sdlc),
-                remember: true
+                remember: true,
+                ..Settings::default()
             }
         );
         let next = Settings {
             mode: Some(Mode::Workbench),
             remember: false,
+            ..Settings::default()
         };
         save_settings(&next).unwrap();
         assert_eq!(load_settings(), next);

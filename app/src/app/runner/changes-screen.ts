@@ -10,6 +10,8 @@ import {
   lucideChevronRight,
   lucideChevronsDownUp,
   lucideChevronsUpDown,
+  lucideArrowRightLeft,
+  lucideExternalLink,
   lucideEye,
   lucideEyeOff,
   lucideFileDiff,
@@ -29,12 +31,17 @@ import {
   lucidePlus,
   lucideRefreshCw,
   lucideScale,
+  lucideSettings,
   lucideSquare,
   lucideTrash2,
   lucideX,
 } from '@ng-icons/lucide';
+import type { BrnDialogState } from '@spartan-ng/brain/dialog';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmDialogImports } from '@spartan-ng/helm/dialog';
+import { HlmSwitchImports } from '@spartan-ng/helm/switch';
 import { HlmInputImports } from '@spartan-ng/helm/input';
+import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
 import {
   ACTION_WORD,
@@ -54,6 +61,7 @@ import { MarkdownBody } from '../ui/markdown-body';
 import { ObservePane } from '../ui/observe-pane';
 import { RunPreviewDialog } from '../ui/run-preview-dialog';
 import { Segmented } from '../ui/segmented';
+import type { JiraTicket } from '@bindings/JiraTicket';
 import { KataChangesScreenViewModel, NEEDS_YOU_SECTION, changesSection, knowledgeSection, type FileScope, type PaneItem } from './changes-screen.view-model';
 
 /**
@@ -67,7 +75,7 @@ import { KataChangesScreenViewModel, NEEDS_YOU_SECTION, changesSection, knowledg
 @Component({
   selector: 'kata-changes-screen',
   host: { class: 'kata-runner' },
-  imports: [NgIcon, HlmButtonImports, HlmInputImports, HlmTextareaImports, ChangeDiff, ConfirmDialog, MarkdownBody, ObservePane, RunPreviewDialog, Segmented],
+  imports: [NgIcon, HlmButtonImports, HlmDialogImports, HlmInputImports, HlmLabel, HlmSwitchImports, HlmTextareaImports, ChangeDiff, ConfirmDialog, MarkdownBody, ObservePane, RunPreviewDialog, Segmented],
   providers: [
     KataChangesScreenViewModel,
     provideIcons({
@@ -80,6 +88,8 @@ import { KataChangesScreenViewModel, NEEDS_YOU_SECTION, changesSection, knowledg
       lucideChevronRight,
       lucideChevronsDownUp,
       lucideChevronsUpDown,
+      lucideArrowRightLeft,
+      lucideExternalLink,
       lucideEye,
       lucideEyeOff,
       lucideFileDiff,
@@ -99,6 +109,7 @@ import { KataChangesScreenViewModel, NEEDS_YOU_SECTION, changesSection, knowledg
       lucidePlus,
       lucideRefreshCw,
       lucideScale,
+      lucideSettings,
       lucideSquare,
       lucideTrash2,
       lucideX,
@@ -127,6 +138,21 @@ export class KataChangesScreen {
     { value: 'committed', label: 'Committed' },
     { value: 'uncommitted', label: 'Uncommitted' },
   ];
+
+  /** A ticket as the new change's preview shows it: its key and summary, type and status, text and mapped fields. */
+  protected ticketMarkdown(t: JiraTicket): string {
+    const meta = [t.issueType, t.status].filter((v): v is string => v !== null).join(' · ');
+    const parts = [`## ${t.key} · ${t.summary}`];
+    if (meta) parts.push(`*${meta}*`);
+    if (t.description.trim()) parts.push(t.description.trim());
+    for (const f of t.fields) parts.push(`### ${f.heading}\n\n${f.text}`);
+    return parts.join('\n\n');
+  }
+
+  /** Escape and a backdrop click close the Jira settings from inside; treat that as Cancel. */
+  protected onJiraSettingsState(state: BrnDialogState): void {
+    if (state === 'closed' && this.vm.jiraSettingsOpen()) this.vm.closeJiraSettings();
+  }
 
   protected text(event: Event): string {
     return (event.target as HTMLInputElement | HTMLTextAreaElement).value;

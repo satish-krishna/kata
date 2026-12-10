@@ -7,6 +7,10 @@ import type { HoshinKnowledge } from '@bindings/HoshinKnowledge';
 import type { HoshinReadiness } from '@bindings/HoshinReadiness';
 import type { HoshinRepoView } from '@bindings/HoshinRepoView';
 import type { HoshinRunRequest } from '@bindings/HoshinRunRequest';
+import type { JiraSettings } from '@bindings/JiraSettings';
+import type { JiraStatus } from '@bindings/JiraStatus';
+import type { JiraTicket } from '@bindings/JiraTicket';
+import type { JiraTransition } from '@bindings/JiraTransition';
 import type { RunSpec } from '@bindings/RunSpec';
 import type { KataRunnerBackend, KataRunnerHost } from './runner-backend';
 
@@ -43,6 +47,35 @@ export interface KataChangesBackend {
   check(root: string, system: string, change: string): Promise<readonly HoshinCheck[]>;
   /** The run-spec of a run of a hoshin skill (`kata changes runspec`); start it with `KataRunnerBackend.start`. */
   runSpec(root: string, request: HoshinRunRequest): Promise<RunSpec>;
+  /**
+   * Jira for systems whose `intent/<system>/jira.json` names a site (`kata changes ticket`). Optional: the screen
+   * shows nothing of Jira when the host leaves it out, or when its status says Jira is switched off.
+   */
+  readonly jira?: KataJiraBackend;
+}
+
+/** Jira calls, each decided by `kata_sdlc::jira`. Every method fails with an `Error` whose message is fit to show. */
+export interface KataJiraBackend {
+  /** Whether Jira is on, and which systems have a site (`kata changes ticket status`). */
+  status(root: string): Promise<JiraStatus>;
+  /** One ticket with the fields the system maps (`kata changes ticket show`). */
+  ticket(root: string, system: string, key: string): Promise<JiraTicket>;
+  /** The moves Jira offers the ticket now (`kata changes ticket transitions`). */
+  transitions(root: string, system: string, key: string): Promise<readonly JiraTransition[]>;
+  /** Moves the ticket; answers it as it reads after (`kata changes ticket move`). */
+  move(root: string, system: string, key: string, transition: string): Promise<JiraTicket>;
+  /** The engineer's Jira settings. With `saveSettings`, the screen offers a Jira settings dialog. */
+  settings?(): Promise<JiraSettings>;
+  saveSettings?(settings: JiraSettings): Promise<JiraSettings>;
+  /** Keeps a token for a site (`kata changes ticket login`); an empty token forgets it. Nothing reads it back. */
+  saveToken?(host: string, token: string): Promise<void>;
+  /**
+   * Sets a system's Jira site and project in its `intent/<system>/jira.json`, making the file the first time and
+   * keeping its fields (`kata changes ticket site`); answers the status after. With it, the settings dialog edits sites.
+   */
+  saveSite?(root: string, system: string, host: string, project: string | null): Promise<JiraStatus>;
+  /** The account the token signs in as (`kata changes ticket whoami`). */
+  whoami?(root: string, system: string): Promise<string>;
 }
 
 /** What the change screens tell their host, and what a routed host tells them. Every member is optional. */
@@ -57,6 +90,8 @@ export interface KataChangesHost extends Pick<KataRunnerHost, 'notify'> {
   onChangeSelected?(change: KataChangeRef | null): void;
   /** Asks the person for a folder; a host without a picker leaves it out and the screen shows a text field. */
   pickFolder?(): Promise<string | null>;
+  /** Opens an address in the browser; a host that leaves it out gets a plain link. */
+  openUrl?(url: string): void;
 }
 
 export type KataChangesConfig = {

@@ -7,7 +7,8 @@ import { KataTransport } from '../core/transport/kata-transport';
 import { ToastStore } from '../core/toast/toast.store';
 import { IDLE, reduce, type RunSnapshot } from '../core/run/reduce';
 import type { KataEvent } from '../lib/events';
-import { KATA_CHANGES_BACKEND, KATA_CHANGES_HOST, KATA_CHANGES_RUNNER, type KataChangesBackend, type KataChangesHost } from '../runner/changes-backend';
+import type { JiraSettings } from '@bindings/JiraSettings';
+import { KATA_CHANGES_BACKEND, KATA_CHANGES_HOST, KATA_CHANGES_RUNNER, type KataChangesBackend, type KataChangesHost, type KataJiraBackend } from '../runner/changes-backend';
 import type { KataRunInfo, KataRunnerBackend } from '../runner/runner-backend';
 
 /*
@@ -21,7 +22,11 @@ const FOLDER_KEY = 'kata.changes.folder';
 const TERMINAL = new Set<KataEvent['type']>(['run.completed', 'run.error', 'run.cancelled']);
 
 export class WorkbenchChangesBackend implements KataChangesBackend {
-  constructor(private readonly transport: KataTransport) {}
+  readonly jira: KataJiraBackend;
+
+  constructor(private readonly transport: KataTransport) {
+    this.jira = workbenchJira(transport);
+  }
 
   ready(workdir: string | null) {
     return this.transport.changesReady(workdir);
@@ -50,6 +55,21 @@ export class WorkbenchChangesBackend implements KataChangesBackend {
   runSpec(root: string, request: HoshinRunRequest) {
     return this.transport.changesRunSpec(root, request);
   }
+}
+
+/** Jira over the Tauri `jira_*` commands; the settings are the Workbench's own and the token goes to the credential store. */
+function workbenchJira(transport: KataTransport): KataJiraBackend {
+  return {
+    status: (root) => transport.jiraStatus(root),
+    ticket: (root, system, key) => transport.jiraTicket(root, system, key),
+    transitions: (root, system, key) => transport.jiraTransitions(root, system, key),
+    move: (root, system, key, transition) => transport.jiraMove(root, system, key, transition),
+    settings: async () => (await transport.sdlcSettings()).jira,
+    saveSettings: async (settings: JiraSettings) => (await transport.jiraSaveSettings(settings)).jira,
+    saveToken: (host, token) => transport.jiraSaveToken(host, token),
+    saveSite: (root, system, host, project) => transport.jiraSaveSite(root, system, host, project),
+    whoami: (root, system) => transport.jiraWhoami(root, system),
+  };
 }
 
 type HeldRun = { info: KataRunInfo; snapshot: RunSnapshot };
@@ -187,6 +207,7 @@ export function workbenchHost(transport: KataTransport, toast: { error(message: 
   return {
     onFolderOpened: saveFolder,
     pickFolder: () => transport.pickDirectory(),
+    openUrl: (url) => void transport.openUrl(url),
     notify: (m) => void toast[m.level](m.detail ? `${m.title}: ${m.detail}` : m.title),
   };
 }
