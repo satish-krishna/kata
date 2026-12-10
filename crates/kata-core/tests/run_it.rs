@@ -2452,6 +2452,12 @@ fn each_kind_switched_off_is_kept_from_the_run_and_no_setup_file_changes() {
     let seen = rig.run(&spec);
     assert!(!seen.has("--strict-mcp-config"), "{:?}", seen.argv);
     assert_eq!(seen.mcp_servers(), vec!["kata-ask".to_string()]);
+    // Kata's question tool loads upfront: never deferred behind claude's tool search, and
+    // connected before the first prompt is built.
+    assert_eq!(
+        seen.mcp.as_ref().unwrap()["mcpServers"]["kata-ask"]["alwaysLoad"],
+        serde_json::json!(true)
+    );
     let settings = seen.settings.clone().expect("a settings file is written");
     assert_eq!(
         settings["deniedMcpServers"],

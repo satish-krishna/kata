@@ -497,10 +497,16 @@ pub fn run_with<F: FnMut(KataEvent)>(
         let mut servers = serde_json::Map::new();
         servers.insert(
             crate::ask::MCP_SERVER_NAME.into(),
+            // `alwaysLoad`: claude defers MCP tools behind its tool search by default and
+            // connects servers in the background, so without it `ask_user` is either missing
+            // from the first turn or only a name the model must look up first, and a skill
+            // that asks at once reports the tool as not available. Loading it upfront also
+            // makes claude wait for this server before the first prompt.
             serde_json::json!({
                 "command": exe.to_string_lossy(),
                 "args": ["mcp-ask"],
                 "env": server_env,
+                "alwaysLoad": true,
             }),
         );
         // The project's own servers it could not keep (their source was dropped)
