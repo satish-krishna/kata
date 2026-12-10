@@ -23,6 +23,7 @@ const rows: Row[] = [
   ['changesReady', (t) => t.changesReady('/w'), 'changes_ready', { workdir: '/w' }],
   ['changesRepo', (t) => t.changesRepo('/w'), 'changes_repo', { folder: '/w' }],
   ['changesShow', (t) => t.changesShow('/w', 's', 'c'), 'changes_show', { folder: '/w', system: 's', change: 'c' }],
+  ['changesDelete', (t) => t.changesDelete('/w', 's', 'c'), 'changes_delete', { folder: '/w', system: 's', change: 'c' }],
   ['changesSet', (t) => t.changesSet('/w', 's', 'c', 'acceptIntent'), 'changes_set', { folder: '/w', system: 's', change: 'c', action: 'acceptIntent' }],
   ['changesCheck', (t) => t.changesCheck('/w', 's', 'c'), 'changes_check', { folder: '/w', system: 's', change: 'c' }],
   ['changesRunSpec', (t) => t.changesRunSpec('/w', { kind: 'context', system: 's' }), 'changes_runspec', { folder: '/w', request: { kind: 'context', system: 's' } }],

@@ -8,6 +8,10 @@ import {
   lucideChevronDown,
   lucideChevronLeft,
   lucideChevronRight,
+  lucideChevronsDownUp,
+  lucideChevronsUpDown,
+  lucideEye,
+  lucideEyeOff,
   lucideFileDiff,
   lucideFileText,
   lucideFolderOpen,
@@ -26,6 +30,7 @@ import {
   lucideRefreshCw,
   lucideScale,
   lucideSquare,
+  lucideTrash2,
   lucideX,
 } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -44,11 +49,12 @@ import {
 } from '../lib/changes-words';
 import { STATUS_LABEL } from '../lib/events';
 import { ChangeDiff } from '../ui/change-diff';
+import { ConfirmDialog } from '../ui/confirm-dialog';
 import { MarkdownBody } from '../ui/markdown-body';
 import { ObservePane } from '../ui/observe-pane';
 import { RunPreviewDialog } from '../ui/run-preview-dialog';
 import { Segmented } from '../ui/segmented';
-import { KataChangesScreenViewModel, type FileScope, type PaneItem } from './changes-screen.view-model';
+import { KataChangesScreenViewModel, NEEDS_YOU_SECTION, changesSection, knowledgeSection, type FileScope, type PaneItem } from './changes-screen.view-model';
 
 /**
  * Kata's change screens for hoshin 3.x, laid out like a desktop agent app. The sidebar lists what needs the person, the
@@ -61,7 +67,7 @@ import { KataChangesScreenViewModel, type FileScope, type PaneItem } from './cha
 @Component({
   selector: 'kata-changes-screen',
   host: { class: 'kata-runner' },
-  imports: [NgIcon, HlmButtonImports, HlmInputImports, HlmTextareaImports, ChangeDiff, MarkdownBody, ObservePane, RunPreviewDialog, Segmented],
+  imports: [NgIcon, HlmButtonImports, HlmInputImports, HlmTextareaImports, ChangeDiff, ConfirmDialog, MarkdownBody, ObservePane, RunPreviewDialog, Segmented],
   providers: [
     KataChangesScreenViewModel,
     provideIcons({
@@ -72,6 +78,10 @@ import { KataChangesScreenViewModel, type FileScope, type PaneItem } from './cha
       lucideChevronDown,
       lucideChevronLeft,
       lucideChevronRight,
+      lucideChevronsDownUp,
+      lucideChevronsUpDown,
+      lucideEye,
+      lucideEyeOff,
       lucideFileDiff,
       lucideFileText,
       lucideFolderOpen,
@@ -90,6 +100,7 @@ import { KataChangesScreenViewModel, type FileScope, type PaneItem } from './cha
       lucideRefreshCw,
       lucideScale,
       lucideSquare,
+      lucideTrash2,
       lucideX,
     }),
   ],
@@ -107,6 +118,9 @@ export class KataChangesScreen {
   protected readonly fileWord = FILE_STATUS_WORD;
   protected readonly fileTone = FILE_STATUS_TONE;
   protected readonly runWord = STATUS_LABEL;
+  protected readonly needsYouSection = NEEDS_YOU_SECTION;
+  protected readonly knowledgeSection = knowledgeSection;
+  protected readonly changesSection = changesSection;
   protected readonly paneWord: Record<PaneItem, string> = { files: 'Changed files', checks: 'Checks', runs: 'Runs' };
   protected readonly scopes: { value: FileScope; label: string }[] = [
     { value: 'all', label: 'All' },

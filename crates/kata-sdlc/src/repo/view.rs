@@ -74,6 +74,10 @@ pub struct HoshinChangeRow {
     pub open_findings: u32,
     /// The run-spec name every run of this change starts with, so a host can tell its runs from others.
     pub run_prefix: String,
+    /// Reviewed with no finding left open: a list may hide it.
+    pub completed: bool,
+    /// The build has not started, so the change can be deleted (`kata changes delete`) without losing built work.
+    pub deletable: bool,
 }
 
 /// How many of a change's tasks stand where.
@@ -253,6 +257,9 @@ fn read_change(root: &Path, system: &str, change: &str) -> Option<HoshinChangeVi
         },
         open_findings: review.as_ref().map_or(0, |r| r.open),
         run_prefix: super::runspec::run_prefix(system, change),
+        completed: stage.completed(review.as_ref().map_or(0, |r| r.open)),
+        // No task logged: the folder holds documents only, whatever their statuses say.
+        deletable: log.tasks.is_empty(),
     };
     let unplanned = spec
         .as_ref()
@@ -348,7 +355,13 @@ pub(crate) mod tests {
                 blocked: 0
             }
         );
+        assert!(
+            !row.deletable,
+            "a change with logged tasks keeps its folder"
+        );
+        assert!(!row.completed);
         assert_eq!(demo.changes[1].stage, HoshinStage::IntentDraft);
+        assert!(demo.changes[1].deletable);
     }
 
     #[test]

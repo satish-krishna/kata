@@ -2,12 +2,13 @@
 //! process (Dojo, through `Kata.Workflows`). Every answer is the same value the Workbench gets from the library,
 //! so the two hosts cannot disagree about a change.
 //!
-//! Exit codes: 0 with the JSON answer on stdout; 1 when the change does not offer the edit asked for; 2 when the
+//! Exit codes: 0 with the JSON answer on stdout; 1 when the change does not offer the edit asked for (or, for
+//! `delete`, its build has started); 2 when the
 //! folder, system or change cannot be read (the reason on stderr).
 
 use clap::{Subcommand, ValueEnum};
 use kata_sdlc::repo::{
-    accept, checks, diff, knowledge, machine, runspec, stage::HoshinAction, view,
+    accept, checks, delete, diff, knowledge, machine, runspec, stage::HoshinAction, view,
 };
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -47,6 +48,13 @@ pub enum ChangesCmd {
         system: String,
         change: String,
         edit: Edit,
+    },
+    /// Delete a change whose build has not started: removes its folder under `intent/` (commits nothing, keeps its
+    /// branch) and prints the repository as it reads after.
+    Delete {
+        folder: PathBuf,
+        system: String,
+        change: String,
     },
     /// The run-spec of a run of a hoshin skill: `request` is a JSON `HoshinRunRequest`
     /// (`{"kind":"change","system":..,"change":..,"action":"build","note":..}`, `{"kind":"newChange",..}` or
@@ -154,6 +162,24 @@ pub fn run(cmd: ChangesCmd) -> ExitCode {
             match accept::apply(&root, &system, &change, edit.into()) {
                 Ok(after) => print(&after),
                 Err(e @ accept::AcceptError::NotOffered { .. }) => {
+                    eprintln!("error: {e}");
+                    ExitCode::from(1)
+                }
+                Err(e) => fail(e),
+            }
+        }
+        ChangesCmd::Delete {
+            folder,
+            system,
+            change,
+        } => {
+            let root = match root(&folder) {
+                Ok(root) => root,
+                Err(e) => return fail(e),
+            };
+            match delete::delete(&root, &system, &change) {
+                Ok(after) => print(&after),
+                Err(e @ delete::DeleteError::Built { .. }) => {
                     eprintln!("error: {e}");
                     ExitCode::from(1)
                 }

@@ -1,4 +1,5 @@
 import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
 import { Subject, type Observable } from 'rxjs';
 import type { HoshinRunRequest } from '@bindings/HoshinRunRequest';
 import type { RunSpec } from '@bindings/RunSpec';
@@ -24,6 +25,7 @@ function fakeChanges() {
     context: vi.fn(async (folder: string) => mock.context(folder)),
     diff: vi.fn(async (_root: string, _system: string, change: string) => mock.diff(change)),
     runSpec: vi.fn(async (root: string, request: HoshinRunRequest) => mock.runSpec(request, root)),
+    delete: vi.fn(async (root: string, _system: string, change: string) => mock.delete(change, root)),
   } satisfies KataChangesBackend;
 }
 
@@ -82,6 +84,8 @@ async function renderScreen(selected: KataChangeRef | null = null, folder: strin
 }
 
 describe('KataChangesScreen', () => {
+  beforeEach(() => localStorage.clear());
+
   it('opens a typed folder and lists its changes with their stages', async () => {
     const { container, settle, backend, onFolderOpened } = await renderScreen(null, null);
     expect(container.querySelector('[data-change-row]')).toBeNull();
@@ -96,7 +100,7 @@ describe('KataChangesScreen', () => {
     expect(onFolderOpened).toHaveBeenCalledWith('/work/shop/src');
     expect(backend.repo).toHaveBeenCalledWith('/work/shop/src');
     const rows = [...container.querySelectorAll('[data-change-row]')].map((r) => r.textContent ?? '');
-    expect(rows).toHaveLength(2);
+    expect(rows).toHaveLength(3);
     expect(rows[0]).toContain('Intent draft');
     expect(rows[1]).toContain('2/2 tasks');
   });
@@ -340,5 +344,82 @@ describe('KataChangesScreen', () => {
     });
     expect(backend.runSpec).toHaveBeenCalledWith(MOCK_ROOT, { kind: 'context', system: 'shop' });
     expect(r.container.querySelector('app-observe-pane')).not.toBeNull();
+  });
+
+  it('folds each sidebar section, and expands or collapses them all', async () => {
+    const { container, settle } = await renderScreen();
+    const folds = () => [...container.querySelectorAll<HTMLButtonElement>('[data-fold]')];
+    expect(folds().every((b) => b.getAttribute('aria-expanded') === 'true')).toBe(true);
+
+    const changes = folds().find((b) => (b.textContent ?? '').includes('Changes'))!;
+    changes.click();
+    await settle();
+    expect(container.querySelector('[data-change-row]')).toBeNull();
+    expect(container.querySelector('[data-context-file]')).not.toBeNull();
+
+    container.querySelector<HTMLButtonElement>('[data-collapse-all]')!.click();
+    await settle();
+    expect(folds().every((b) => b.getAttribute('aria-expanded') === 'false')).toBe(true);
+    expect(container.querySelector('[data-context-file]')).toBeNull();
+
+    container.querySelector<HTMLButtonElement>('[data-expand-all]')!.click();
+    await settle();
+    expect(folds().every((b) => b.getAttribute('aria-expanded') === 'true')).toBe(true);
+    expect(container.querySelectorAll('[data-change-row]')).toHaveLength(3);
+    expect(container.querySelector('[data-context-file]')).not.toBeNull();
+  });
+
+  it('hides the completed changes and shows them again, keeping the choice', async () => {
+    const first = await renderScreen();
+    const titles = () => [...first.container.querySelectorAll('[data-change-row]')].map((r) => r.textContent ?? '');
+    expect(titles().some((t) => t.includes('Show prices with tax'))).toBe(true);
+
+    first.container.querySelector<HTMLButtonElement>('[data-hide-completed]')!.click();
+    await first.settle();
+    expect(titles()).toHaveLength(2);
+    expect(titles().some((t) => t.includes('Show prices with tax'))).toBe(false);
+    expect(first.container.querySelector('[data-show-completed]')?.textContent).toContain('Show 1 completed');
+    first.fixture.destroy();
+    TestBed.resetTestingModule();
+
+    const again = await renderScreen();
+    expect(again.container.querySelectorAll('[data-change-row]')).toHaveLength(2);
+    again.container.querySelector<HTMLButtonElement>('[data-show-completed]')!.click();
+    await again.settle();
+    expect(again.container.querySelectorAll('[data-change-row]')).toHaveLength(3);
+  });
+
+  it('deletes only a change whose build has not started, after a confirm', async () => {
+    const { container, settle, backend } = await renderScreen({ system: 'shop', change: 'keep-basket' });
+    const deletes = [...container.querySelectorAll<HTMLButtonElement>('[data-delete-change]')];
+    expect(deletes.map((b) => b.getAttribute('aria-label'))).toEqual(['Delete change Save the basket between visits']);
+
+    deletes[0].click();
+    await settle();
+    button(document, 'Cancel').click();
+    await settle();
+    expect(backend.delete).not.toHaveBeenCalled();
+
+    container.querySelector<HTMLButtonElement>('[data-delete-change]')!.click();
+    await settle();
+    button(document, 'Delete change').click();
+    await vi.waitFor(() => expect(backend.delete).toHaveBeenCalledWith(MOCK_ROOT, 'shop', 'keep-basket'));
+    await settle();
+    await vi.waitFor(() => expect(container.querySelectorAll('[data-change-row]')).toHaveLength(2));
+    expect(container.querySelector('[data-delete-change]')).toBeNull();
+  });
+
+  it('offers no delete when the host cannot delete', async () => {
+    const events = new Subject<KataEvent>();
+    const { delete: _gone, ...backend } = fakeChanges();
+    const r = await render(KataChangesScreen, {}, [
+      provideKataChanges({ backend, runner: fakeRunner(events), host: { folder: signal(MOCK_ROOT), selected: signal(null) } }),
+    ]);
+    for (let i = 0; i < 3; i++) {
+      await r.fixture.whenStable();
+      r.fixture.detectChanges();
+    }
+    expect(r.container.querySelectorAll('[data-change-row]')).toHaveLength(3);
+    expect(r.container.querySelector('[data-delete-change]')).toBeNull();
   });
 });

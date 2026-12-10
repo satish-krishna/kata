@@ -11,7 +11,8 @@ namespace Kata.Workflows;
 /// Workbench reads); <see langword="null"/> when not <see cref="Ok"/>.
 /// </param>
 /// <param name="ExitCode">
-/// The process exit code: 0, 1 when the change does not offer the edit asked for, 2 when the folder,
+/// The process exit code: 0, 1 when the change does not offer the edit asked for (or, for a delete,
+/// its build has started), 2 when the folder,
 /// system or change cannot be read; <see langword="null"/> when the binary never started.
 /// </param>
 /// <param name="Errors">The engine's error lines when not <see cref="Ok"/>.</param>
@@ -59,6 +60,13 @@ public interface IKataChanges
 
     /// <summary>Accepts or rejects the change's intent, spec or plan (<c>kata changes set</c>).</summary>
     Task<KataChangesResult> SetAsync(string folder, string system, string change, KataChangeEdit edit, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Deletes a change whose build has not started (<c>kata changes delete</c>): removes its folder under
+    /// <c>intent/</c>, commits nothing and keeps its branch. Answers the repository as it reads after;
+    /// exit 1 when the change's build has started.
+    /// </summary>
+    Task<KataChangesResult> DeleteAsync(string folder, string system, string change, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// The run-spec of a run of a hoshin skill (<c>kata changes runspec</c>): <paramref name="request"/> is a

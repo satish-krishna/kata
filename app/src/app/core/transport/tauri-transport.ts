@@ -77,6 +77,7 @@ export class TauriTransport extends KataTransport {
   changesSet(folder: string, system: string, change: string, action: HoshinAction) {
     return this.ipc.invoke<HoshinChangeView>('changes_set', { folder, system, change, action });
   }
+  changesDelete(folder: string, system: string, change: string) { return this.ipc.invoke<HoshinRepoView>('changes_delete', { folder, system, change }); }
   changesCheck(folder: string, system: string, change: string) { return this.ipc.invoke<HoshinCheck[]>('changes_check', { folder, system, change }); }
   changesRunSpec(folder: string, request: HoshinRunRequest) { return this.ipc.invoke<RunSpec>('changes_runspec', { folder, request }); }
 }

@@ -177,6 +177,7 @@ export class MockTransport extends KataTransport {
   changesSet(_folder: string, _system: string, change: string, action: HoshinAction): Promise<HoshinChangeView> {
     return settled(() => this.changes.set(change, action));
   }
+  changesDelete(folder: string, _system: string, change: string): Promise<HoshinRepoView> { return settled(() => this.changes.delete(change, folder)); }
   changesCheck(_folder: string, _system: string, change: string): Promise<HoshinCheck[]> { return settled(() => this.changes.check(change)); }
   changesRunSpec(folder: string, request: HoshinRunRequest): Promise<RunSpec> { return Promise.resolve(this.changes.runSpec(request, folder)); }
 }

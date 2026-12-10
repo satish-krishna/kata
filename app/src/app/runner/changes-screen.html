@@ -65,115 +65,200 @@
         }
       }
 
+      @if (vm.systems().length > 0) {
+        <div class="kc-side__tools" role="toolbar" aria-label="Sidebar">
+          <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Expand all" title="Expand all" data-expand-all (click)="vm.expandAll()">
+            <ng-icon name="lucideChevronsUpDown" size="14" />
+          </button>
+          <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Collapse all" title="Collapse all" data-collapse-all (click)="vm.collapseAll()">
+            <ng-icon name="lucideChevronsDownUp" size="14" />
+          </button>
+          <button
+            hlmBtn
+            variant="ghost"
+            size="sm"
+            type="button"
+            class="kc-side__toggle"
+            [attr.aria-pressed]="vm.hideCompleted()"
+            [disabled]="!vm.anyCompleted() && !vm.hideCompleted()"
+            data-hide-completed
+            (click)="vm.toggleCompleted()"
+          >
+            <ng-icon [name]="vm.hideCompleted() ? 'lucideEye' : 'lucideEyeOff'" size="14" />{{ vm.hideCompleted() ? 'Show completed' : 'Hide completed' }}
+          </button>
+        </div>
+      }
+
       @if (vm.needsYou().length > 0) {
         <section class="kc-sec" data-needs-you>
-          <h2 class="kc-sec__head kc-sec__head--warn"><ng-icon name="lucideBellRing" size="14" />Needs you<span class="kc-count">{{ vm.needsYou().length }}</span></h2>
-          @for (run of vm.needsYou(); track run.id) {
-            <button hlmBtn variant="bare" size="bare" type="button" class="kc-item" (click)="vm.openRun(run)">
-              <span class="k-status k-status--warning"><span class="k-status__dot"></span>waiting</span>
-              <span class="kc-item__title">{{ vm.rowOf(run)?.title ?? run.name }}</span>
+          <h2 class="kc-sec__head kc-sec__head--warn">
+            <button hlmBtn variant="bare" size="bare" type="button" class="kc-sec__fold" [attr.aria-expanded]="!vm.folded().has(needsYouSection)" (click)="vm.toggleFold(needsYouSection)" data-fold>
+              <ng-icon [name]="vm.folded().has(needsYouSection) ? 'lucideChevronRight' : 'lucideChevronDown'" size="14" class="kc-sec__chev" />
+              <ng-icon name="lucideBellRing" size="14" />Needs you<span class="kc-count">{{ vm.needsYou().length }}</span>
             </button>
+          </h2>
+          @if (!vm.folded().has(needsYouSection)) {
+            @for (run of vm.needsYou(); track run.id) {
+              <button hlmBtn variant="bare" size="bare" type="button" class="kc-item" (click)="vm.openRun(run)">
+                <span class="k-status k-status--warning"><span class="k-status__dot"></span>waiting</span>
+                <span class="kc-item__title">{{ vm.rowOf(run)?.title ?? run.name }}</span>
+              </button>
+            }
           }
         </section>
       }
 
       @for (system of vm.systems(); track system.name) {
         <section class="kc-sec" data-knowledge>
-          <h2 class="kc-sec__head"><ng-icon name="lucideBookOpen" size="14" />Knowledge · {{ system.name }}</h2>
-          @for (k of vm.knowledgeList(); track k.system) {
-            @if (k.system === system.name) {
-              @if (k.policies; as policies) {
-                <button
-                  hlmBtn
-                  variant="bare"
-                  size="bare"
-                  type="button"
-                  class="kc-item"
-                  [class.kc-item--on]="vm.place() === 'context' && vm.contextPath() === policies.path"
-                  (click)="vm.openContext(policies.path)"
-                  data-policies
-                >
-                  <ng-icon name="lucideScale" size="14" /><span class="kc-item__title kc-mono">policies.md</span>
-                </button>
-              }
-              @for (folder of k.repositories; track folder.context.repository) {
-                <button
-                  hlmBtn
-                  variant="bare"
-                  size="bare"
-                  type="button"
-                  class="kc-item"
-                  [attr.aria-expanded]="!vm.folded().has(k.system + '/' + folder.context.repository)"
-                  (click)="vm.toggleFold(k.system + '/' + folder.context.repository)"
-                  data-context-repo
-                >
-                  <ng-icon [name]="vm.folded().has(k.system + '/' + folder.context.repository) ? 'lucideChevronRight' : 'lucideChevronDown'" size="14" />
-                  <span class="kc-item__title kc-mono">{{ folder.context.repository }}/</span>
-                  @switch (folder.context.freshness.kind) {
-                    @case ('fresh') {
-                      <span class="k-status k-status--success"><span class="k-status__dot"></span>fresh</span>
-                    }
-                    @case ('stale') {
-                      <span class="k-status k-status--warning"><span class="k-status__dot"></span>{{ $any(folder.context.freshness).commits }} behind</span>
-                    }
-                    @default {
-                      <span class="k-status k-status--idle"><span class="k-status__dot"></span>unknown</span>
-                    }
-                  }
-                </button>
-                @if (!vm.folded().has(k.system + '/' + folder.context.repository)) {
-                  @for (file of folder.files; track file.path) {
-                    <button
-                      hlmBtn
-                      variant="bare"
-                      size="bare"
-                      type="button"
-                      class="kc-item kc-item--file"
-                      [class.kc-item--on]="vm.place() === 'context' && vm.contextPath() === file.path"
-                      [attr.title]="file.path"
-                      (click)="vm.openContext(file.path)"
-                      data-context-file
-                    >
-                      <ng-icon [name]="file.kind === 'image' ? 'lucideImage' : 'lucideFileText'" size="14" />
-                      <span class="kc-item__title kc-mono">{{ file.name }}</span>
-                    </button>
-                  }
-                }
-              } @empty {
-                <p class="kc-side__empty">No context yet. Build context writes it.</p>
-              }
-            }
-          }
-          <button hlmBtn variant="ghost" size="sm" type="button" class="kc-side__act" data-context [disabled]="vm.busy()" (click)="vm.refreshContext(system.name)">
-            <ng-icon [name]="system.contexts.length === 0 ? 'lucidePlus' : 'lucideRefreshCw'" size="14" />{{ system.contexts.length === 0 ? 'Build context' : 'Refresh context' }}
-          </button>
-        </section>
-
-        <section class="kc-sec" data-system>
           <h2 class="kc-sec__head">
-            <ng-icon name="lucideGitPullRequest" size="14" />Changes · {{ system.name }}<span class="kc-count">{{ system.changes.length }}</span>
-            <button hlmBtn variant="ghost" size="icon-sm" type="button" class="kc-sec__add" [attr.aria-label]="'New change in ' + system.name" data-new-change [disabled]="vm.busy()" (click)="vm.beginNewChange(system.name)">
-              <ng-icon name="lucidePlus" size="14" />
-            </button>
-          </h2>
-          @for (row of system.changes; track row.change) {
             <button
               hlmBtn
               variant="bare"
               size="bare"
               type="button"
-              class="kc-item kc-item--change"
-              [class.kc-item--on]="vm.place() === 'change' && vm.selected()?.system === row.system && vm.selected()?.change === row.change"
-              [attr.aria-label]="'Open change ' + row.title"
-              (click)="vm.select({ system: row.system, change: row.change })"
-              data-change-row
+              class="kc-sec__fold"
+              [attr.aria-expanded]="!vm.folded().has(knowledgeSection(system.name))"
+              (click)="vm.toggleFold(knowledgeSection(system.name))"
+              data-fold
             >
-              <span class="kc-item__title">{{ row.title }}</span>
-              <span [class]="'k-badge k-badge--' + stageTone[row.stage]">{{ stageWord[row.stage] }}</span>
-              <span class="kc-item__sub">{{ row.change }}@if (row.tasks.total > 0) { · {{ row.tasks.done }}/{{ row.tasks.total }} tasks}@if (row.openFindings > 0) { · {{ row.openFindings }} open}</span>
+              <ng-icon [name]="vm.folded().has(knowledgeSection(system.name)) ? 'lucideChevronRight' : 'lucideChevronDown'" size="14" class="kc-sec__chev" />
+              <ng-icon name="lucideBookOpen" size="14" />Knowledge · {{ system.name }}
             </button>
-          } @empty {
-            <p class="kc-side__empty">No changes yet.</p>
+          </h2>
+          @if (!vm.folded().has(knowledgeSection(system.name))) {
+            @for (k of vm.knowledgeList(); track k.system) {
+              @if (k.system === system.name) {
+                @if (k.policies; as policies) {
+                  <button
+                    hlmBtn
+                    variant="bare"
+                    size="bare"
+                    type="button"
+                    class="kc-item"
+                    [class.kc-item--on]="vm.place() === 'context' && vm.contextPath() === policies.path"
+                    (click)="vm.openContext(policies.path)"
+                    data-policies
+                  >
+                    <ng-icon name="lucideScale" size="14" /><span class="kc-item__title kc-mono">policies.md</span>
+                  </button>
+                }
+                @for (folder of k.repositories; track folder.context.repository) {
+                  <button
+                    hlmBtn
+                    variant="bare"
+                    size="bare"
+                    type="button"
+                    class="kc-item"
+                    [attr.aria-expanded]="!vm.folded().has(k.system + '/' + folder.context.repository)"
+                    (click)="vm.toggleFold(k.system + '/' + folder.context.repository)"
+                    data-context-repo
+                  >
+                    <ng-icon [name]="vm.folded().has(k.system + '/' + folder.context.repository) ? 'lucideChevronRight' : 'lucideChevronDown'" size="14" />
+                    <span class="kc-item__title kc-mono">{{ folder.context.repository }}/</span>
+                    @switch (folder.context.freshness.kind) {
+                      @case ('fresh') {
+                        <span class="k-status k-status--success"><span class="k-status__dot"></span>fresh</span>
+                      }
+                      @case ('stale') {
+                        <span class="k-status k-status--warning"><span class="k-status__dot"></span>{{ $any(folder.context.freshness).commits }} behind</span>
+                      }
+                      @default {
+                        <span class="k-status k-status--idle"><span class="k-status__dot"></span>unknown</span>
+                      }
+                    }
+                  </button>
+                  @if (!vm.folded().has(k.system + '/' + folder.context.repository)) {
+                    @for (file of folder.files; track file.path) {
+                      <button
+                        hlmBtn
+                        variant="bare"
+                        size="bare"
+                        type="button"
+                        class="kc-item kc-item--file"
+                        [class.kc-item--on]="vm.place() === 'context' && vm.contextPath() === file.path"
+                        [attr.title]="file.path"
+                        (click)="vm.openContext(file.path)"
+                        data-context-file
+                      >
+                        <ng-icon [name]="file.kind === 'image' ? 'lucideImage' : 'lucideFileText'" size="14" />
+                        <span class="kc-item__title kc-mono">{{ file.name }}</span>
+                      </button>
+                    }
+                  }
+                } @empty {
+                  <p class="kc-side__empty">No context yet. Build context writes it.</p>
+                }
+              }
+            }
+            <button hlmBtn variant="ghost" size="sm" type="button" class="kc-side__act" data-context [disabled]="vm.busy()" (click)="vm.refreshContext(system.name)">
+              <ng-icon [name]="system.contexts.length === 0 ? 'lucidePlus' : 'lucideRefreshCw'" size="14" />{{ system.contexts.length === 0 ? 'Build context' : 'Refresh context' }}
+            </button>
+            }
+        </section>
+
+        <section class="kc-sec" data-system>
+          <h2 class="kc-sec__head">
+            <button
+              hlmBtn
+              variant="bare"
+              size="bare"
+              type="button"
+              class="kc-sec__fold"
+              [attr.aria-expanded]="!vm.folded().has(changesSection(system.name))"
+              (click)="vm.toggleFold(changesSection(system.name))"
+              data-fold
+            >
+              <ng-icon [name]="vm.folded().has(changesSection(system.name)) ? 'lucideChevronRight' : 'lucideChevronDown'" size="14" class="kc-sec__chev" />
+              <ng-icon name="lucideGitPullRequest" size="14" />Changes · {{ system.name }}<span class="kc-count">{{ system.changes.length }}</span>
+            </button>
+            <button hlmBtn variant="ghost" size="icon-sm" type="button" class="kc-sec__add" [attr.aria-label]="'New change in ' + system.name" data-new-change [disabled]="vm.busy()" (click)="vm.beginNewChange(system.name)">
+              <ng-icon name="lucidePlus" size="14" />
+            </button>
+          </h2>
+          @if (!vm.folded().has(changesSection(system.name))) {
+            @let shown = vm.shownChanges().get(system.name);
+            @for (row of shown?.rows ?? []; track row.change) {
+              <div class="kc-row">
+                <button
+                  hlmBtn
+                  variant="bare"
+                  size="bare"
+                  type="button"
+                  class="kc-item kc-item--change"
+                  [class.kc-item--on]="vm.place() === 'change' && vm.selected()?.system === row.system && vm.selected()?.change === row.change"
+                  [attr.aria-label]="'Open change ' + row.title"
+                  (click)="vm.select({ system: row.system, change: row.change })"
+                  data-change-row
+                >
+                  <span class="kc-item__title">{{ row.title }}</span>
+                  <span [class]="'k-badge k-badge--' + stageTone[row.stage]">{{ stageWord[row.stage] }}</span>
+                  <span class="kc-item__sub">{{ row.change }}@if (row.tasks.total > 0) { · {{ row.tasks.done }}/{{ row.tasks.total }} tasks}@if (row.openFindings > 0) { · {{ row.openFindings }} open}</span>
+                </button>
+                @if (vm.deletable(row)) {
+                  <button
+                    hlmBtn
+                    variant="ghost"
+                    size="icon-sm"
+                    type="button"
+                    class="kc-row__act"
+                    [attr.aria-label]="'Delete change ' + row.title"
+                    title="Delete change"
+                    [disabled]="vm.busy()"
+                    data-delete-change
+                    (click)="vm.askDelete(row)"
+                  >
+                    <ng-icon name="lucideTrash2" size="14" />
+                  </button>
+                }
+              </div>
+            } @empty {
+              <p class="kc-side__empty">{{ (shown?.hidden ?? 0) > 0 ? 'Every change is completed.' : 'No changes yet.' }}</p>
+            }
+            @if ((shown?.hidden ?? 0) > 0) {
+              <button hlmBtn variant="bare" size="bare" type="button" class="kc-item kc-item--more" data-show-completed (click)="vm.toggleCompleted()">
+                <ng-icon name="lucideEye" size="14" /><span class="kc-item__title">Show {{ shown?.hidden }} completed</span>
+              </button>
+            }
           }
         </section>
       } @empty {
@@ -772,6 +857,15 @@
     </section>
   }
 </div>
+
+<app-confirm-dialog
+  [open]="vm.deleting() !== null"
+  [message]="'Delete the change ' + (vm.deleting()?.title ?? '') + '?'"
+  [details]="['Its folder under intent/ is removed. Its branch stays, and a folder that was committed shows as deleted files to commit.']"
+  confirmLabel="Delete change"
+  (confirm)="vm.confirmDelete()"
+  (cancel)="vm.cancelDelete()"
+/>
 
 <app-run-preview-dialog
   [open]="vm.previewOpen()"

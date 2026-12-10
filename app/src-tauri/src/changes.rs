@@ -3,7 +3,7 @@
 
 use kata_core::RunSpec;
 use kata_sdlc::repo::{
-    accept, checks, diff, knowledge, machine,
+    accept, checks, delete, diff, knowledge, machine,
     runspec::{self, HoshinRunRequest},
     stage::HoshinAction,
     view,
@@ -75,6 +75,17 @@ pub async fn changes_set(
         accept::apply(&root(&folder)?, &system, &change, action).map_err(|e| e.to_string())
     })
     .await
+}
+
+/// Deletes a change whose build has not started, and answers the repository as it reads after.
+#[tauri::command]
+pub async fn changes_delete(
+    folder: String,
+    system: String,
+    change: String,
+) -> Result<view::HoshinRepoView, String> {
+    blocking(move || delete::delete(&root(&folder)?, &system, &change).map_err(|e| e.to_string()))
+        .await
 }
 
 #[tauri::command]

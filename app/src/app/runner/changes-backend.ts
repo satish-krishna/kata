@@ -34,6 +34,11 @@ export interface KataChangesBackend {
   diff(root: string, system: string, change: string): Promise<HoshinDiff>;
   /** Accepts or rejects the change's intent, spec or plan (`kata changes set`), answering the change as it reads after. */
   set(root: string, system: string, change: string, action: HoshinAction): Promise<HoshinChangeView>;
+  /**
+   * Deletes a change whose build has not started (`kata changes delete`): its folder under `intent/` goes, its branch
+   * stays. Optional: the screen offers a delete only when the host implements it.
+   */
+  delete?(root: string, system: string, change: string): Promise<HoshinRepoView>;
   /** Runs the plugin's checks that apply to the change (`kata changes check`). */
   check(root: string, system: string, change: string): Promise<readonly HoshinCheck[]>;
   /** The run-spec of a run of a hoshin skill (`kata changes runspec`); start it with `KataRunnerBackend.start`. */

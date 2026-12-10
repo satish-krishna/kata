@@ -119,6 +119,8 @@ function built(): HoshinChangeView {
       tasks: { total: 2, done: 2, blocked: 0 },
       openFindings: 1,
       runPrefix: 'hoshin/shop/greet-by-name/',
+      completed: false,
+      deletable: false,
     },
     folder: 'intent/shop/greet-by-name',
     intent: { title: 'Greet visitors by name', author: 'Alex', date: '2026-12-03', scope: 'storefront', status: 'accepted' },
@@ -181,6 +183,8 @@ function draft(status: 'draft' | 'accepted' | 'rejected'): HoshinChangeView {
       tasks: { total: 0, done: 0, blocked: 0 },
       openFindings: 0,
       runPrefix: 'hoshin/shop/keep-basket/',
+      completed: false,
+      deletable: true,
     },
     folder: 'intent/shop/keep-basket',
     intent: { title: 'Save the basket between visits', author: 'Alex', date: '2026-12-05', scope: 'storefront', status },
@@ -198,6 +202,33 @@ function draft(status: 'draft' | 'accepted' | 'rejected'): HoshinChangeView {
     offers: actions.map(offer),
     steps: steps(status === 'accepted' ? 'spec' : 'intent'),
     runPrefix: 'hoshin/shop/keep-basket/',
+  };
+}
+
+/** A change reviewed with every finding fixed: the library calls it completed. */
+function finished(): HoshinChangeView {
+  const view = built();
+  const round = view.review!.rounds[0];
+  return {
+    ...view,
+    row: {
+      ...view.row,
+      change: 'show-prices',
+      title: 'Show prices with tax',
+      date: '2026-11-20',
+      stage: 'reviewed',
+      openFindings: 0,
+      runPrefix: 'hoshin/shop/show-prices/',
+      completed: true,
+    },
+    folder: 'intent/shop/show-prices',
+    review: {
+      rounds: [round, { number: 2, guidelines: null, fixed: ['F1'], findings: [] }],
+      open: 0,
+    },
+    actions: ['build', 'review', 'done'],
+    offers: [offer('build'), offer('review'), offer('done')],
+    runPrefix: 'hoshin/shop/show-prices/',
   };
 }
 
@@ -322,6 +353,7 @@ function diff(change: string): HoshinDiff {
 
 export class ChangesMock {
   private basket: 'draft' | 'accepted' | 'rejected' = 'draft';
+  private readonly deleted = new Set<string>();
 
   ready(): HoshinReadiness {
     return { kind: 'ready', pluginDir: '/home/alex/.claude/plugins/hoshin', version: '2.0.0', runtime: { kind: 'node', version: '22.18.0' }, git: true, gh: true };
@@ -340,14 +372,16 @@ export class ChangesMock {
           contexts: [
             { repository: 'shop', path: 'intent/shop/context/shop/overview.md', sourceCommit: 'a1b2c3d', date: '2026-12-01', freshness: { kind: 'stale', commits: 4 } },
           ],
-          changes: [draft(this.basket).row, built().row],
+          changes: [draft(this.basket).row, built().row, finished().row].filter((r) => !this.deleted.has(r.change)),
         },
       ],
     };
   }
 
   show(change: string): HoshinChangeView {
+    if (this.deleted.has(change)) throw new Error(`no change ${change} in shop`);
     if (change === 'greet-by-name') return built();
+    if (change === 'show-prices') return finished();
     if (change === 'keep-basket') return draft(this.basket);
     throw new Error(`no change ${change} in shop`);
   }
@@ -368,6 +402,14 @@ export class ChangesMock {
     if (action === 'acceptIntent') this.basket = 'accepted';
     if (action === 'rejectIntent') this.basket = 'rejected';
     return this.show(change);
+  }
+
+  /** Deletes a change whose build has not started, as `kata changes delete` does. */
+  delete(change: string, folder?: string): HoshinRepoView {
+    const view = this.show(change);
+    if (!view.row.deletable) throw new Error(`shop/${change} has started its build; only a change whose build has not started can be deleted`);
+    this.deleted.add(change);
+    return this.repo(folder);
   }
 
   check(change: string): HoshinCheck[] {

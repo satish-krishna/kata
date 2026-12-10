@@ -85,6 +85,8 @@ export abstract class KataTransport {
   abstract changesDiff(folder: string, system: string, change: string): Promise<HoshinDiff>;
   /** Accepts or rejects a change's intent or spec, answering the change as it reads after. */
   abstract changesSet(folder: string, system: string, change: string, action: HoshinAction): Promise<HoshinChangeView>;
+  /** Deletes a change whose build has not started, answering the repository as it reads after. */
+  abstract changesDelete(folder: string, system: string, change: string): Promise<HoshinRepoView>;
   /** Runs the plugin's checks that apply to a change. */
   abstract changesCheck(folder: string, system: string, change: string): Promise<HoshinCheck[]>;
   /** The run-spec of a run of a hoshin skill. */
