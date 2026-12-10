@@ -4,4 +4,8 @@ import type { HoshinDocStatus } from "./HoshinDocStatus";
 /**
  * An intent's front matter.
  */
-export type HoshinIntent = { title: string | null, author: string | null, date: string | null, scope: string | null, status: HoshinDocStatus, };
+export type HoshinIntent = { title: string | null, author: string | null, date: string | null, scope: string | null, status: HoshinDocStatus, 
+/**
+ * The Jira ticket the change came from: the front matter's `ticket` line.
+ */
+ticket: string | null, };

@@ -4,7 +4,11 @@ import type { HoshinAction } from "./HoshinAction";
 /**
  * A run a host asks for.
  */
-export type HoshinRunRequest = { "kind": "context", system: string, } | { "kind": "newChange", system: string, description: string, } | { "kind": "change", system: string, change: string, action: HoshinAction, 
+export type HoshinRunRequest = { "kind": "context", system: string, } | { "kind": "newChange", system: string, description: string, 
+/**
+ * A Jira ticket key (`KATA-42`): Kata reads the ticket and starts the intent from its text.
+ */
+ticket?: string, } | { "kind": "change", system: string, change: string, action: HoshinAction, 
 /**
  * The engineer's note: feedback for a revision, or instructions for a build or a review.
  */
