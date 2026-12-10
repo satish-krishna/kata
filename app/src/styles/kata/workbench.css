@@ -379,6 +379,9 @@
 .kc-main--moves { grid-template-rows: auto auto auto minmax(0, 1fr) auto; }
 .kc-moves { padding: var(--space-2) var(--space-5); border-bottom: 1px solid var(--border-subtle); }
 .kc-move__via { margin-left: var(--space-2); color: var(--text-muted); font-weight: var(--weight-regular); }
+.kc-jira-site { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; align-items: center; gap: var(--space-2); }
+.kc-jira-site__name { grid-column: 1 / -1; font-weight: var(--weight-medium); color: var(--text-primary); }
+.kc-jira-site__token { grid-column: 1 / 3; }
 .kc-main > .kr-empty { grid-row: 1 / -1; }
 .kc-main > .kc-empty { grid-row: 1 / -1; display: grid; place-content: center; justify-items: center; gap: var(--space-3); padding: var(--space-8); text-align: center; }
 .kc-main > .kc-empty > .kc-note { max-width: var(--content-max); }

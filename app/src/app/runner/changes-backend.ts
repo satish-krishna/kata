@@ -69,6 +69,11 @@ export interface KataJiraBackend {
   saveSettings?(settings: JiraSettings): Promise<JiraSettings>;
   /** Keeps a token for a site (`kata changes ticket login`); an empty token forgets it. Nothing reads it back. */
   saveToken?(host: string, token: string): Promise<void>;
+  /**
+   * Sets a system's Jira site and project in its `intent/<system>/jira.json`, making the file the first time and
+   * keeping its fields (`kata changes ticket site`); answers the status after. With it, the settings dialog edits sites.
+   */
+  saveSite?(root: string, system: string, host: string, project: string | null): Promise<JiraStatus>;
   /** The account the token signs in as (`kata changes ticket whoami`). */
   whoami?(root: string, system: string): Promise<string>;
 }

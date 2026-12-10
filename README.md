@@ -62,7 +62,7 @@ The same screens ship in `@satish-krishna/kata-runner` for web hosts (Dojo hosts
 
 Switched off until you turn it on. With it on, a change can start from a Jira ticket and the ticket moves on when you say so. Kata talks to Jira's REST API itself, Jira Cloud and Data Center both, and finds out which one from the site.
 
-- **Per repository:** `intent/<system>/jira.json` names the site, the project and the ticket fields to read, custom fields included. Each field has an `as` heading for the intent run, a `default` for when the ticket moves, or both:
+- **Per repository:** `intent/<system>/jira.json` names the site, the project and the ticket fields to read, custom fields included. You set the site and project in the Jira settings (the gear beside the repository), the first time too, and Kata writes the file for you; commit it so the team shares it. Fields are added in the file. Each field has an `as` heading for the intent run, a `default` for when the ticket moves, or both:
 
   ```json
   {
@@ -75,17 +75,17 @@ Switched off until you turn it on. With it on, a change can start from a Jira ti
   }
   ```
 
-- **Per machine:** the switch and your Atlassian email (Cloud) are in the Jira settings (the gear beside the repository). The API token (Cloud) or personal access token (Data Center) is kept in the OS credential store under service `kata`, account `jira:<host>`, and never in a file, a run-spec, an event or a log. `KATA_JIRA_TOKEN` overrides the stored token.
+- **Per machine:** the switch and your Atlassian email (Cloud) are in the same Jira settings. The API token (Cloud) or personal access token (Data Center) is kept in the OS credential store under service `kata`, account `jira:<host>`, and never in a file, a run-spec, an event or a log. `KATA_JIRA_TOKEN` overrides the stored token.
 - **New change:** type the ticket key, press **Look up** to read it, and add your own notes if you want. The intent run gets the ticket as quoted material and records `ticket: <KEY>` in the intent.
 - **Move ticket:** the change page shows the ticket's status and a link to it. **Move ticket** lists the moves Jira offers right now. The one you pick fills the `jira.json` defaults the move accepts, and never overwrites a value the ticket already has. A ticket moves only when you click.
 
-Other hosts get the same features through `kata changes ticket` (`status`, `show`, `transitions`, `move`, `whoami`, and `login`, which reads the token from standard input) and the `Ticket*Async` calls of `Kata.Workflows`. Creating tickets is not in this version.
+Other hosts get the same features through `kata changes ticket` (`status`, `show`, `transitions`, `move`, `whoami`, `site`, and `login`, which reads the token from standard input) and the `Ticket*Async` calls of `Kata.Workflows`. Creating tickets is not in this version.
 
 | Start a change from a ticket | The ticket on its change |
 | --- | --- |
 | ![A new change with ticket SHOP-7 looked up and the engineer's notes](docs/images/jira-new-change.png) | ![A change showing ticket SHOP-12, its status and a link](docs/images/jira-ticket.png) |
 | **Move ticket** | **Jira settings** |
-| ![The moves Jira offers SHOP-12](docs/images/jira-move.png) | ![The Jira settings dialog with the switch, email and a token per site](docs/images/jira-settings.png) |
+| ![The moves Jira offers SHOP-12](docs/images/jira-move.png) | ![The Jira settings dialog with the switch, the email, and each system's site, project and token](docs/images/jira-settings.png) |
 
 ### Building a change
 

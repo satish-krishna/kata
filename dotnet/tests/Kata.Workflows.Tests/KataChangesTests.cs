@@ -114,8 +114,10 @@ public sealed class KataChangesTests : IDisposable
         var moves = await Changes().TicketTransitionsAsync("/repo", "demo", "SHOP-12", jira);
         var move = await Changes().TicketMoveAsync("/repo", "demo", "SHOP-12", "31", jira);
         var whoami = await Changes().TicketWhoamiAsync("/repo", "demo", jira);
+        var site = await Changes().TicketSiteAsync("/repo", "demo", "https://shop.atlassian.net", "SHOP", jira);
+        var noProject = await Changes().TicketSiteAsync("/repo", "demo", "https://shop.atlassian.net", null, jira);
 
-        new[] { status, show, moves, move, whoami }.Should().OnlyContain(r => r.Ok);
+        new[] { status, show, moves, move, whoami, site, noProject }.Should().OnlyContain(r => r.Ok);
         if (!OperatingSystem.IsWindows())
         {
             Args(status).Should().Equal("ticket", "status", "/repo");
@@ -123,6 +125,8 @@ public sealed class KataChangesTests : IDisposable
             Args(moves).Should().Equal("ticket", "transitions", "/repo", "demo", "SHOP-12");
             Args(move).Should().Equal("ticket", "move", "/repo", "demo", "SHOP-12", "31");
             Args(whoami).Should().Equal("ticket", "whoami", "/repo", "demo");
+            Args(site).Should().Equal("ticket", "site", "/repo", "demo", "--host", "https://shop.atlassian.net", "--project", "SHOP");
+            Args(noProject).Should().Equal("ticket", "site", "/repo", "demo", "--host", "https://shop.atlassian.net");
             show.Answer!["jira"]!.GetValue<string>().Should().Be("1");
             show.Answer!["email"]!.GetValue<string>().Should().Be("dev@shop.test");
         }

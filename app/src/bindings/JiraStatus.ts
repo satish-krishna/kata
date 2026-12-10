@@ -10,9 +10,13 @@ export type JiraStatus = {
  */
 enabled: boolean, 
 /**
- * Every system with a readable `jira.json`; empty when Jira is off.
+ * Every system with a readable `jira.json`. With Jira off no token is looked up, so `has_token` is false.
  */
 systems: Array<JiraSystemStatus>, 
+/**
+ * The systems with no `jira.json` yet, which the settings can give a site.
+ */
+unconfigured: Array<string>, 
 /**
  * A `jira.json` that could not be read, one message each.
  */

@@ -136,6 +136,22 @@ public sealed class InProcessKataChanges : IKataChanges
         return RunAsync(["ticket", "whoami", folder, system], cancellationToken, jira);
     }
 
+    public Task<KataChangesResult> TicketSiteAsync(string folder, string system, string host, string? project, KataJiraAccess jira, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(folder);
+        ArgumentException.ThrowIfNullOrWhiteSpace(system);
+        ArgumentException.ThrowIfNullOrWhiteSpace(host);
+        ArgumentNullException.ThrowIfNull(jira);
+        var args = new List<string> { "ticket", "site", folder, system, "--host", host };
+        if (!string.IsNullOrWhiteSpace(project))
+        {
+            args.Add("--project");
+            args.Add(project);
+        }
+
+        return RunAsync(args, cancellationToken, jira);
+    }
+
     public Task<KataChangesResult> TicketLoginAsync(string host, string token, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(host);

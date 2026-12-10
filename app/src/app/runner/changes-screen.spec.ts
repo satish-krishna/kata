@@ -1,3 +1,5 @@
+import type { JiraSettings } from '@bindings/JiraSettings';
+import type { JiraStatus } from '@bindings/JiraStatus';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject, type Observable } from 'rxjs';
@@ -495,6 +497,45 @@ describe('KataChangesScreen with Jira', () => {
       expect(backend.runSpec).toHaveBeenCalledWith(MOCK_ROOT, { kind: 'newChange', system: 'shop', description: '', ticket: 'shop-7' }),
     );
     await vi.waitFor(() => expect(runner.preview).toHaveBeenCalled());
+  });
+
+  it('gives a system its Jira site for the first time from the settings [2026-12-10-jira-tickets/R1.4]', async () => {
+    const mock = new ChangesMock();
+    let status: JiraStatus = { enabled: true, systems: [], unconfigured: ['shop'], problems: [] };
+    const jira = {
+      status: vi.fn(async () => status),
+      ticket: vi.fn(),
+      transitions: vi.fn(),
+      move: vi.fn(),
+      settings: vi.fn(async () => ({ enabled: true, email: 'dev@shop.test' })),
+      saveSettings: vi.fn(async (s: JiraSettings) => s),
+      saveToken: vi.fn(async () => undefined),
+      saveSite: vi.fn(async (root: string, system: string, host: string, project: string | null) => {
+        status = mock.jiraSaveSite(root, system, host, project, true);
+        status = { ...status, systems: status.systems.filter((x) => x.system === system), unconfigured: [] };
+        return status;
+      }),
+    } satisfies KataJiraBackend;
+    const backend = { ...fakeChanges(), jira };
+    const r = await render(KataChangesScreen, {}, [
+      provideKataChanges({ backend, runner: fakeRunner(new Subject<KataEvent>()), host: { folder: signal(MOCK_ROOT), selected: signal(null) } }),
+    ]);
+    await vi.waitFor(() => expect(jira.status).toHaveBeenCalled());
+    await r.fixture.whenStable();
+    r.container.querySelector<HTMLButtonElement>('[data-jira-settings]')!.click();
+    await vi.waitFor(() => expect(document.querySelector('[data-jira-site]')).not.toBeNull());
+    const type = (selector: string, value: string) => {
+      const input = document.querySelector<HTMLInputElement>(selector)!;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    };
+    expect(document.querySelector('[data-jira-site]')?.textContent).toContain('no Jira site yet');
+    type('[aria-label="Jira site for shop"]', 'https://shop.atlassian.net/');
+    type('[aria-label="Project key for shop"]', 'shop');
+    type('[aria-label="Token for shop"]', 's3cret');
+    document.querySelector<HTMLButtonElement>('[data-jira-save]')!.click();
+    await vi.waitFor(() => expect(jira.saveSite).toHaveBeenCalledWith(MOCK_ROOT, 'shop', 'https://shop.atlassian.net/', 'shop'));
+    await vi.waitFor(() => expect(jira.saveToken).toHaveBeenCalledWith('https://shop.atlassian.net', 's3cret'));
   });
 
   it('shows nothing of Jira while it is switched off [2026-12-10-jira-tickets/R7.2]', async () => {

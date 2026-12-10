@@ -159,8 +159,10 @@ pub struct JiraSystemStatus {
 pub struct JiraStatus {
     /// The engineer's switch. Off: the screens show nothing of Jira.
     pub enabled: bool,
-    /// Every system with a readable `jira.json`; empty when Jira is off.
+    /// Every system with a readable `jira.json`. With Jira off no token is looked up, so `has_token` is false.
     pub systems: Vec<JiraSystemStatus>,
+    /// The systems with no `jira.json` yet, which the settings can give a site.
+    pub unconfigured: Vec<String>,
     /// A `jira.json` that could not be read, one message each.
     pub problems: Vec<String>,
 }
@@ -171,11 +173,9 @@ pub fn status(root: &Path, access: &Access) -> JiraStatus {
     let mut out = JiraStatus {
         enabled: access.enabled,
         systems: Vec::new(),
+        unconfigured: Vec::new(),
         problems: Vec::new(),
     };
-    if !access.enabled {
-        return out;
-    }
     let mut names: Vec<String> = std::fs::read_dir(root.join(INTENT_DIR))
         .map(|dir| {
             dir.flatten()
@@ -189,16 +189,29 @@ pub fn status(root: &Path, access: &Access) -> JiraStatus {
     for system in names {
         match config::load(root, &system) {
             Ok(Some(cfg)) => out.systems.push(JiraSystemStatus {
-                has_token: access.token(&cfg.host).is_ok(),
+                has_token: access.enabled && access.token(&cfg.host).is_ok(),
                 system,
                 host: cfg.host,
                 project: cfg.project,
             }),
-            Ok(None) => {}
+            Ok(None) => out.unconfigured.push(system),
             Err(e) => out.problems.push(e.to_string()),
         }
     }
     out
+}
+
+/// Sets `system`'s Jira site and project in its `jira.json` (`config::save_site`), making the file the first time,
+/// and answers Jira's standing after. Writes a repository file only; nothing reaches Jira.
+pub fn save_site(
+    root: &Path,
+    system: &str,
+    host: &str,
+    project: Option<&str>,
+    access: &Access,
+) -> Result<JiraStatus, JiraError> {
+    config::save_site(root, system, host, project)?;
+    Ok(status(root, access))
 }
 
 /// `system`'s Jira setup, refusing before anything is read when Jira is off.
@@ -411,6 +424,8 @@ mod tests {
             err.to_string(),
             "Jira is switched off; switch it on in Settings"
         );
-        assert_eq!(status(dir.path(), &Access::off()).systems, vec![]);
+        let off = status(dir.path(), &Access::off());
+        assert!(!off.enabled);
+        assert!(off.systems.iter().all(|s| !s.has_token));
     }
 }

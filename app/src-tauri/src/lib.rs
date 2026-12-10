@@ -595,6 +595,7 @@ pub fn run() {
             changes::jira_transitions,
             changes::jira_move,
             changes::jira_whoami,
+            changes::jira_save_site,
             changes::jira_save_settings,
             changes::jira_save_token,
             catalog,

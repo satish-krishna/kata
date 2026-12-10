@@ -35,6 +35,19 @@ Feature: Start changes from Jira tickets and move the tickets on
       When Kata reads the Jira setup of system "kata"
       Then it refuses the file, naming the field "labels"
 
+    @R1.4
+    Scenario: The engineer gives a system its Jira site for the first time
+      Given system "kata" has no jira.json
+      When the engineer saves site "https://acme.atlassian.net/" and project "kata" for it in the Jira settings
+      Then intent/kata/jira.json holds host "https://acme.atlassian.net" and project "KATA"
+      And a site that is not an https address, or a project key that does not start with a letter, is refused and nothing is written
+
+    @R1.5
+    Scenario: Changing the site keeps the fields
+      Given intent/kata/jira.json holds host "https://old.atlassian.net", project "OLD" and a field "labels" with a default
+      When the engineer saves site "https://jira.acme.test" with no project
+      Then the file holds host "https://jira.acme.test", no project, and the field "labels" with its default
+
   @R2 @from:outcome-6 @from:D2
   Rule: Kata tells Jira Cloud from Data Center by asking the site
 

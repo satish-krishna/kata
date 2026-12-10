@@ -67,6 +67,7 @@ function workbenchJira(transport: KataTransport): KataJiraBackend {
     settings: async () => (await transport.sdlcSettings()).jira,
     saveSettings: async (settings: JiraSettings) => (await transport.jiraSaveSettings(settings)).jira,
     saveToken: (host, token) => transport.jiraSaveToken(host, token),
+    saveSite: (root, system, host, project) => transport.jiraSaveSite(root, system, host, project),
     whoami: (root, system) => transport.jiraWhoami(root, system),
   };
 }

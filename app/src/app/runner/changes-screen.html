@@ -949,7 +949,7 @@
   <hlm-dialog-content *hlmDialogPortal="let ctx" data-jira-dialog>
     <div hlmDialogTitle>Jira</div>
     <p hlmDialogDescription>
-      Start changes from Jira tickets and move the tickets on. Each system names its site in intent/&lt;system&gt;/jira.json; your email and token stay on this machine, the token in its credential store.
+      Start changes from Jira tickets and move the tickets on. A system's site and project are saved to intent/&lt;system&gt;/jira.json in the repository, so the team shares them; your email and token stay on this machine, the token in its credential store.
     </p>
     <label hlmLabel class="kc-open">
       <hlm-switch size="sm" [checked]="vm.jiraDraft().enabled" aria-label="Use Jira" data-jira-enabled (checkedChange)="vm.setJiraEnabled($event)" />
@@ -962,25 +962,47 @@
       [value]="vm.jiraDraft().email ?? ''"
       (input)="vm.setJiraEmail(text($event))"
     />
-    @for (site of vm.jiraSites(); track site.host) {
-      <div class="kc-open" data-jira-site>
-        <input
-          hlmInput
-          variant="mono"
-          type="password"
-          autocomplete="off"
-          [attr.aria-label]="'Token for ' + site.host"
-          [placeholder]="(site.hasToken ? 'Token saved for ' : 'Token for ') + site.host"
-          [value]="vm.tokenDrafts()[site.host] ?? ''"
-          (input)="vm.setTokenDraft(site.host, text($event))"
-        />
-        @if (vm.canTestJira && site.hasToken) {
-          <button hlmBtn variant="ghost" size="sm" type="button" (click)="vm.testJira(site.system)">Test</button>
-        }
-      </div>
-    } @empty {
-      @if (vm.jiraDraft().enabled) {
-        <p class="kc-note">No system of this repository has a jira.json yet. Save, then add one to see its site here.</p>
+    @if (vm.jiraDraft().enabled) {
+      @for (row of vm.jiraRows(); track row.system) {
+        <div class="kc-jira-site" data-jira-site>
+          <p class="kc-jira-site__name">{{ row.system }}@if (row.host === '') {<span class="kc-note"> · no Jira site yet</span>}</p>
+          <input
+            hlmInput
+            variant="mono"
+            [attr.aria-label]="'Jira site for ' + row.system"
+            placeholder="https://your-site.atlassian.net"
+            [readOnly]="!vm.canSetSites"
+            [value]="vm.siteDraft(row).host"
+            (input)="vm.setSiteHost(row, text($event))"
+            data-jira-host
+          />
+          <input
+            hlmInput
+            variant="mono"
+            [attr.aria-label]="'Project key for ' + row.system"
+            placeholder="Project key"
+            [readOnly]="!vm.canSetSites"
+            [value]="vm.siteDraft(row).project"
+            (input)="vm.setSiteProject(row, text($event))"
+            data-jira-project
+          />
+          <input
+            hlmInput
+            variant="mono"
+            type="password"
+            autocomplete="off"
+            class="kc-jira-site__token"
+            [attr.aria-label]="'Token for ' + row.system"
+            [placeholder]="row.hasToken ? 'Token saved; type to replace it' : 'API token (Cloud) or personal access token'"
+            [value]="vm.tokenDrafts()[row.system] ?? ''"
+            (input)="vm.setTokenDraft(row.system, text($event))"
+          />
+          @if (vm.canTestJira && row.hasToken) {
+            <button hlmBtn variant="ghost" size="sm" type="button" (click)="vm.testJira(row.system)">Test</button>
+          }
+        </div>
+      } @empty {
+        <p class="kc-note">This repository has no system yet. Build context first, then give its system a Jira site here.</p>
       }
     }
     @for (problem of vm.jiraProblems(); track problem) {

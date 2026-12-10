@@ -374,6 +374,7 @@ export class ChangesMock {
     ['SHOP-12', ticket('SHOP-12', 'Greet visitors by name', 'In Progress', 'Visitors who signed in should see their name in the header.', '- A returning visitor sees their name.')],
     ['SHOP-7', ticket('SHOP-7', 'Export orders to CSV', 'To Do', 'Admins need the order table as a file.', '- The export holds every column of the order table.\n- Dates are in ISO 8601.')],
   ]);
+  private readonly jiraSites = new Map<string, { host: string; project: string | null }>([['shop', { host: JIRA_HOST, project: 'SHOP' }]]);
   private basket: 'draft' | 'accepted' | 'rejected' = 'draft';
   private readonly deleted = new Set<string>();
 
@@ -446,8 +447,20 @@ export class ChangesMock {
 
   /** Jira for the fixture: system `shop` on a Cloud site with tickets SHOP-12 and SHOP-7, as `kata_sdlc::jira` answers. */
   jiraStatus(folder: string | undefined, enabled: boolean): JiraStatus {
-    if (!enabled || folder === EMPTY_MOCK_ROOT) return { enabled, systems: [], problems: [] };
-    return { enabled, systems: [{ system: 'shop', host: JIRA_HOST, project: 'SHOP', hasToken: true }], problems: [] };
+    if (folder === EMPTY_MOCK_ROOT) return { enabled, systems: [], unconfigured: [], problems: [] };
+    const systems = [...this.jiraSites].map(([system, site]) => ({ system, ...site, hasToken: enabled && site.host === JIRA_HOST }));
+    const unconfigured = ['shop'].filter((s) => !this.jiraSites.has(s));
+    return { enabled, systems, unconfigured, problems: [] };
+  }
+
+  /** `kata_sdlc::jira::config::save_site` for the fixture: https only, a project key in capitals. */
+  jiraSaveSite(folder: string, system: string, host: string, project: string | null, enabled: boolean): JiraStatus {
+    const site = host.trim().replace(/\/+$/, '');
+    if (!/^https:\/\/[^/@\s?#]+/.test(site)) throw new Error(`"${host.trim()}" is not an https address, such as https://acme.atlassian.net`);
+    const key = project?.trim().toUpperCase() || null;
+    if (key !== null && !/^[A-Z][A-Z0-9_]*$/.test(key)) throw new Error(`"${key}" is not a Jira project key: use letters, digits and _, starting with a letter, such as KATA`);
+    this.jiraSites.set(system, { host: site, project: key });
+    return this.jiraStatus(folder, enabled);
   }
 
   jiraTicket(key: string, enabled: boolean): JiraTicket {

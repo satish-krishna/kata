@@ -29,6 +29,15 @@ pub enum ConfigError {
     FieldNeedsUse { path: PathBuf, field: String },
     #[error("{0:?} is not a system name")]
     BadSystem(String),
+    #[error("{host:?} is not an https address, such as https://acme.atlassian.net")]
+    BadSiteHost { host: String },
+    #[error("{0:?} is not a Jira project key: use letters, digits and _, starting with a letter, such as KATA")]
+    BadProject(String),
+    #[error("{} could not be written: {source}", path.display())]
+    Write {
+        path: PathBuf,
+        source: std::io::Error,
+    },
 }
 
 #[derive(Deserialize)]
@@ -149,6 +158,57 @@ pub fn parse(text: &str, path: &Path) -> Result<JiraConfig, ConfigError> {
     })
 }
 
+/// Sets `system`'s Jira site and project in its `jira.json`, making the file when the system has none yet. Every
+/// other key the file holds, its `fields` included, is kept. An empty `project` takes the project out. Answers the
+/// setup as it reads after; writes nothing when the result would not read.
+pub fn save_site(
+    root: &Path,
+    system: &str,
+    host: &str,
+    project: Option<&str>,
+) -> Result<JiraConfig, ConfigError> {
+    if !is_folder_name(system) || !root.join(INTENT_DIR).join(system).is_dir() {
+        return Err(ConfigError::BadSystem(system.to_string()));
+    }
+    let site = normalize_host(host).ok_or_else(|| ConfigError::BadSiteHost {
+        host: host.trim().to_string(),
+    })?;
+    let project = project
+        .map(|p| p.trim().to_ascii_uppercase())
+        .filter(|p| !p.is_empty());
+    if let Some(p) = &project {
+        let mut chars = p.chars();
+        let first_ok = chars.next().is_some_and(|c| c.is_ascii_uppercase());
+        if !first_ok || !chars.all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_') {
+            return Err(ConfigError::BadProject(p.clone()));
+        }
+    }
+    let path = path(root, system);
+    let mut doc = match std::fs::read_to_string(&path) {
+        Ok(text) => {
+            serde_json::from_str::<serde_json::Map<String, Value>>(&text).map_err(|source| {
+                ConfigError::Parse {
+                    path: path.clone(),
+                    source,
+                }
+            })?
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => serde_json::Map::new(),
+        Err(source) => return Err(ConfigError::Read { path, source }),
+    };
+    doc.insert("host".into(), Value::String(site));
+    match project {
+        Some(p) => doc.insert("project".into(), Value::String(p)),
+        None => doc.remove("project"),
+    };
+    let mut text =
+        serde_json::to_string_pretty(&Value::Object(doc)).expect("a JSON object serializes");
+    text.push('\n');
+    let cfg = parse(&text, &path)?;
+    std::fs::write(&path, text).map_err(|source| ConfigError::Write { path, source })?;
+    Ok(cfg)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -157,6 +217,58 @@ mod tests {
         let dir = root.join("intent/kata");
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join(FILE), text).unwrap();
+    }
+
+    #[test]
+    #[allow(non_snake_case)]
+    fn the_engineer_sets_a_systems_site_for_the_first_time__2026_12_10_jira_tickets_r1_4() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("intent/kata")).unwrap();
+        assert_eq!(load(dir.path(), "kata").unwrap(), None);
+        let cfg = save_site(
+            dir.path(),
+            "kata",
+            " https://acme.atlassian.net/ ",
+            Some("kata"),
+        )
+        .unwrap();
+        assert_eq!(cfg.host, "https://acme.atlassian.net");
+        assert_eq!(cfg.project.as_deref(), Some("KATA"));
+        assert_eq!(load(dir.path(), "kata").unwrap(), Some(cfg));
+        assert!(matches!(
+            save_site(dir.path(), "kata", "acme.atlassian.net", None),
+            Err(ConfigError::BadSiteHost { .. })
+        ));
+        assert!(matches!(
+            save_site(
+                dir.path(),
+                "kata",
+                "https://acme.atlassian.net",
+                Some("1st")
+            ),
+            Err(ConfigError::BadProject(_))
+        ));
+        assert!(matches!(
+            save_site(dir.path(), "shop", "https://acme.atlassian.net", None),
+            Err(ConfigError::BadSystem(_))
+        ));
+    }
+
+    #[test]
+    #[allow(non_snake_case)]
+    fn changing_the_site_keeps_the_fields__2026_12_10_jira_tickets_r1_5() {
+        let dir = tempfile::tempdir().unwrap();
+        write(
+            dir.path(),
+            r#"{"host":"https://old.atlassian.net","project":"OLD",
+                "fields":[{"field":"labels","default":["kata"]}]}"#,
+        );
+        let cfg = save_site(dir.path(), "kata", "https://jira.acme.test", Some("")).unwrap();
+        assert_eq!(cfg.host, "https://jira.acme.test");
+        assert_eq!(cfg.project, None);
+        assert_eq!(cfg.fields.len(), 1);
+        assert_eq!(cfg.fields[0].field, "labels");
+        assert_eq!(load(dir.path(), "kata").unwrap(), Some(cfg));
     }
 
     #[test]

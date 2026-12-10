@@ -200,4 +200,7 @@ export class MockTransport extends KataTransport {
     return Promise.resolve({ ...this.settings });
   }
   jiraSaveToken(_host: string, _token: string): Promise<void> { return Promise.resolve(); }
+  jiraSaveSite(folder: string, system: string, host: string, project: string | null): Promise<JiraStatus> {
+    return settled(() => this.changes.jiraSaveSite(folder, system, host, project, this.settings.jira.enabled));
+  }
 }

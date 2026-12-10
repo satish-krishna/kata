@@ -183,6 +183,27 @@ pub async fn jira_whoami(folder: String, system: String) -> Result<String, Strin
         .await
 }
 
+/// Sets a system's Jira site and project in its `jira.json`, making the file the first time; answers the status.
+#[tauri::command]
+pub async fn jira_save_site(
+    folder: String,
+    system: String,
+    host: String,
+    project: Option<String>,
+) -> Result<JiraStatus, String> {
+    blocking(move || {
+        jira::save_site(
+            &root(&folder)?,
+            &system,
+            &host,
+            project.as_deref(),
+            &access(),
+        )
+        .map_err(|e| e.to_string())
+    })
+    .await
+}
+
 /// Saves the Jira switch and email, keeping the rest of the settings; answers the settings as saved.
 #[tauri::command]
 pub async fn jira_save_settings(

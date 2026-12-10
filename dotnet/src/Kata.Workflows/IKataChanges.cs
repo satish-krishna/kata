@@ -113,6 +113,13 @@ public interface IKataChanges
     Task<KataChangesResult> TicketWhoamiAsync(string folder, string system, KataJiraAccess jira, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Sets a system's Jira site and project in its <c>intent/&lt;system&gt;/jira.json</c>, making the file the first
+    /// time and keeping its fields (<c>kata changes ticket site</c>). Answers the status after. A
+    /// <see langword="null"/> or empty <paramref name="project"/> takes the project out. Nothing reaches Jira.
+    /// </summary>
+    Task<KataChangesResult> TicketSiteAsync(string folder, string system, string host, string? project, KataJiraAccess jira, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Keeps <paramref name="token"/> for <paramref name="host"/> in the OS credential store
     /// (<c>kata changes ticket login</c>). The token goes on the binary's standard input, never on its command line;
     /// an empty token forgets the site's token.

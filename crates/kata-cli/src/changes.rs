@@ -102,6 +102,17 @@ pub enum TicketCmd {
     },
     /// The account the token signs in as, to test the setup.
     Whoami { folder: PathBuf, system: String },
+    /// Set a system's Jira site and project in its `intent/<system>/jira.json`, making the file the first time and
+    /// keeping its fields; prints the status after.
+    Site {
+        folder: PathBuf,
+        system: String,
+        #[arg(long)]
+        host: String,
+        /// The project key; leave it out to take the project out.
+        #[arg(long)]
+        project: Option<String>,
+    },
     /// Keep a token for a site in the credential store, read from standard input (never an argument). An empty
     /// input forgets the site's token.
     Login {
@@ -325,6 +336,16 @@ fn ticket(cmd: TicketCmd) -> ExitCode {
         },
         TicketCmd::Whoami { folder, system } => match answer(&folder) {
             Ok(r) => jira::whoami(&r, &system, &access).map_or_else(jira_fail, |name| print(&name)),
+            Err(e) => fail(e),
+        },
+        TicketCmd::Site {
+            folder,
+            system,
+            host,
+            project,
+        } => match answer(&folder) {
+            Ok(r) => jira::save_site(&r, &system, &host, project.as_deref(), &access)
+                .map_or_else(jira_fail, |s| print(&s)),
             Err(e) => fail(e),
         },
         TicketCmd::Login { host } => {

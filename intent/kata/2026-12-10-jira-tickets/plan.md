@@ -11,13 +11,15 @@ Kata talks to Jira's REST API itself, from a new `kata_sdlc::jira` module: the s
 
 ## T1: jira.json and the Jira settings
 
-Scenarios: R1.1, R1.2, R1.3, R7.1, R7.4
+Scenarios: R1.1, R1.2, R1.3, R1.4, R1.5, R7.1, R7.4
 
 ### Tests
 
 - `crates/kata-sdlc/src/jira/config.rs`: `a_system_with_a_jira_json_has_jira__2026_12_10_jira_tickets_r1_1 [2026-12-10-jira-tickets/R1.1]`, asserting the host, project and field rules load from `intent/kata/jira.json`.
 - `crates/kata-sdlc/src/jira/config.rs`: `a_system_without_a_jira_json_has_no_jira__2026_12_10_jira_tickets_r1_2 [2026-12-10-jira-tickets/R1.2]`, asserting no file means no Jira for that system, not an error.
 - `crates/kata-sdlc/src/jira/config.rs`: `a_field_entry_needs_a_mapping_or_a_default__2026_12_10_jira_tickets_r1_3 [2026-12-10-jira-tickets/R1.3]`, asserting a field with neither `as` nor `default` is refused, naming the field.
+- `crates/kata-sdlc/src/jira/config.rs`: `the_engineer_sets_a_systems_site_for_the_first_time__2026_12_10_jira_tickets_r1_4 [2026-12-10-jira-tickets/R1.4]`, asserting the file is made with the host without its slash and the project in capitals, and a bad host, a bad project key or an unknown system is refused.
+- `crates/kata-sdlc/src/jira/config.rs`: `changing_the_site_keeps_the_fields__2026_12_10_jira_tickets_r1_5 [2026-12-10-jira-tickets/R1.5]`, asserting the field rules survive and an empty project is taken out.
 - `crates/kata-sdlc/src/store.rs`: `settings_start_with_jira_off__2026_12_10_jira_tickets_r7_1 [2026-12-10-jira-tickets/R7.1]`, asserting a fresh settings file has Jira off and no email.
 - `crates/kata-sdlc/src/store.rs`: `the_settings_file_never_holds_the_token__2026_12_10_jira_tickets_r7_4 [2026-12-10-jira-tickets/R7.4]`, asserting the saved file holds the switch and the email and no token.
 
@@ -25,7 +27,8 @@ Scenarios: R1.1, R1.2, R1.3, R7.1, R7.4
 
 1. Add `ureq` 3 (native-tls, json), `keyring` 4 and `base64` to `crates/kata-sdlc/Cargo.toml`, and `pub mod jira;` to `lib.rs`.
 2. In `jira/config.rs`, load `intent/<system>/jira.json` (`host`, `project`, `fields` of `field` plus `as` or `default`) with unknown keys refused, and accept an https host only (plain http for loopback, for tests).
-3. In `store.rs`, add `jira: JiraSettings { enabled, email }` to `Settings`, off by default, and regenerate bindings with `cargo test -p kata-sdlc --features ts export_bindings`.
+3. In `jira/config.rs`, add `save_site(root, system, host, project)`: it makes or updates `jira.json`, keeping every other key, and writes nothing unless the result reads. `jira::status` lists the systems with no `jira.json` as `unconfigured`, so the settings can give them a site.
+4. In `store.rs`, add `jira: JiraSettings { enabled, email }` to `Settings`, off by default, and regenerate bindings with `cargo test -p kata-sdlc --features ts export_bindings`.
 
 ## T2: The token in the credential store
 
@@ -100,22 +103,23 @@ Scenarios: R8.1
 
 ### Steps
 
-1. Add `kata changes ticket` with `status`, `show`, `transitions`, `move`, `whoami` and `login`, with Jira on through `KATA_JIRA_ENABLED` and `KATA_JIRA_EMAIL`.
+1. Add `kata changes ticket` with `status`, `show`, `transitions`, `move`, `whoami`, `site` and `login`, with Jira on through `KATA_JIRA_ENABLED` and `KATA_JIRA_EMAIL`.
 2. In `app/src-tauri/src/changes.rs`, add the `jira_*` commands and register them; `sdlc_save_settings` keeps the stored Jira settings.
 3. In `dotnet/`, add the ticket calls to `IKataChanges`.
 
 ## T7: The change screens
 
-Scenarios: R5.2
+Scenarios: R5.2, R1.4
 
 ### Tests
 
+- `app/src/app/runner/changes-screen.spec.ts`: `KataChangesScreen with Jira gives a system its Jira site for the first time from the settings [2026-12-10-jira-tickets/R1.4]`, asserting the site, the project and the token are saved for system shop.
 - `app/src/app/runner/changes-screen.spec.ts`: `KataChangesScreen with Jira shows the change page with the ticket, its status and a link [2026-12-10-jira-tickets/R5.2]`, asserting the key, the status and the link.
 
 ### Steps
 
 1. Give the change screens' backend an optional `jira` port, implemented by the Workbench over the transport and by the browser fixtures.
-2. The new-change form takes a ticket key with a Look up preview; the change head shows the ticket and Move ticket; a Jira settings dialog holds the switch, the email and a token per site. Nothing of Jira shows while it is off.
+2. The new-change form takes a ticket key with a Look up preview; the change head shows the ticket and Move ticket; a Jira settings dialog holds the switch, the email, and per system its site, project key and token (Save writes the system's `jira.json`, the first time too). Nothing of Jira shows while it is off.
 
 ## Engineering decisions
 

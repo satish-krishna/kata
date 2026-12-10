@@ -52,6 +52,19 @@ export type KnowledgeOpen = {
   readonly image: boolean;
 };
 
+/** A system's site and project as the Jira settings dialog shows them; `''` where there is none. */
+export interface JiraSiteRow {
+  readonly system: string;
+  readonly host: string;
+  readonly project: string;
+  readonly hasToken: boolean;
+}
+/** The site and project typed for a system in the Jira settings dialog. */
+export interface SiteDraft {
+  readonly host: string;
+  readonly project: string;
+}
+
 const NONE = { kind: 'none' } as const;
 const LOADING = { kind: 'loading' } as const;
 const STARTED: RunSnapshot = { ...IDLE, state: 'running' };
@@ -426,15 +439,25 @@ export class KataChangesScreenViewModel {
   /** The Jira settings dialog: open, the switch and email being edited, a token typed per site. */
   readonly jiraSettingsOpen = signal(false);
   readonly jiraDraft = signal<JiraSettings>({ enabled: false, email: null });
+  /** A token typed per system, kept for that system's site on Save. */
   readonly tokenDrafts = signal<Readonly<Record<string, string>>>({});
-  /** The sites of the repository's systems, for a token each. */
-  readonly jiraSites = computed(() => {
+  /** The site and project typed per system, saved to its `jira.json` on Save. */
+  readonly siteDrafts = signal<Readonly<Record<string, SiteDraft>>>({});
+  /** Whether the host can write a system's `jira.json`, so the dialog lets the engineer set or change its site. */
+  readonly canSetSites = typeof this.jira?.saveSite === 'function';
+  /** Every system of the repository with its site as saved: set up ones first, then the ones with no `jira.json`. */
+  readonly jiraRows = computed((): readonly JiraSiteRow[] => {
     const status = this.jiraStatus();
     if (status.kind !== 'ok') return [];
-    const seen = new Map<string, JiraSystemStatus>();
-    for (const s of status.value.systems) if (!seen.has(s.host)) seen.set(s.host, s);
-    return [...seen.values()];
+    return [
+      ...status.value.systems.map((s) => ({ system: s.system, host: s.host, project: s.project ?? '', hasToken: s.hasToken })),
+      ...status.value.unconfigured.map((system) => ({ system, host: '', project: '', hasToken: false })),
+    ];
   });
+  /** What the dialog shows for a system's site: the draft typed, or the site as saved. */
+  siteDraft(row: JiraSiteRow): SiteDraft {
+    return this.siteDrafts()[row.system] ?? { host: row.host, project: row.project };
+  }
   readonly jiraProblems = computed(() => {
     const status = this.jiraStatus();
     return status.kind === 'ok' ? status.value.problems : [];
@@ -768,6 +791,7 @@ export class KataChangesScreenViewModel {
     try {
       this.jiraDraft.set(await this.jira.settings());
       this.tokenDrafts.set({});
+      this.siteDrafts.set({});
       this.jiraSettingsOpen.set(true);
     } catch (e) {
       this.notifyError('Could not read the Jira settings', e);
@@ -777,6 +801,7 @@ export class KataChangesScreenViewModel {
   closeJiraSettings(): void {
     this.jiraSettingsOpen.set(false);
     this.tokenDrafts.set({});
+    this.siteDrafts.set({});
   }
 
   setJiraEnabled(enabled: boolean): void {
@@ -787,18 +812,39 @@ export class KataChangesScreenViewModel {
     this.jiraDraft.update((d) => ({ ...d, email }));
   }
 
-  setTokenDraft(host: string, token: string): void {
-    this.tokenDrafts.update((t) => ({ ...t, [host]: token }));
+  setTokenDraft(system: string, token: string): void {
+    this.tokenDrafts.update((t) => ({ ...t, [system]: token }));
   }
 
-  /** Saves the switch, the email and every token typed, then reads Jira's standing again. */
+  setSiteHost(row: JiraSiteRow, host: string): void {
+    this.siteDrafts.update((d) => ({ ...d, [row.system]: { ...this.siteDraft(row), host } }));
+  }
+
+  setSiteProject(row: JiraSiteRow, project: string): void {
+    this.siteDrafts.update((d) => ({ ...d, [row.system]: { ...this.siteDraft(row), project } }));
+  }
+
+  /**
+   * Saves the switch and the email, then each site changed (writing the system's `jira.json`, the first time too),
+   * then every token typed under its system's site as saved. Stops at the first refusal, which it shows.
+   */
   async saveJiraSettings(): Promise<void> {
     const jira = this.jira;
-    if (jira?.saveSettings === undefined) return;
+    const root = this.root();
+    if (jira?.saveSettings === undefined || root === null) return;
     try {
       this.jiraDraft.set(await jira.saveSettings(this.jiraDraft()));
-      for (const [host, token] of Object.entries(this.tokenDrafts())) {
-        if (token.trim() !== '') await jira.saveToken?.(host, token.trim());
+      for (const row of this.jiraRows()) {
+        const draft = this.siteDrafts()[row.system];
+        if (draft === undefined || jira.saveSite === undefined) continue;
+        if (draft.host.trim() === row.host && draft.project.trim().toUpperCase() === row.project) continue;
+        if (draft.host.trim() === '' && row.host === '') continue;
+        await jira.saveSite(root, row.system, draft.host, draft.project.trim() === '' ? null : draft.project);
+      }
+      const status = await jira.status(root);
+      for (const [system, token] of Object.entries(this.tokenDrafts())) {
+        const host = status.systems.find((s) => s.system === system)?.host;
+        if (host !== undefined && token.trim() !== '') await jira.saveToken?.(host, token.trim());
       }
       this.closeJiraSettings();
       this.jiraReads.update((n) => n + 1);

@@ -111,6 +111,8 @@ export abstract class KataTransport {
   abstract jiraSaveSettings(settings: JiraSettings): Promise<Settings>;
   /** Keeps a token for a site in the credential store (an empty token forgets it). Nothing reads it back. */
   abstract jiraSaveToken(host: string, token: string): Promise<void>;
+  /** Sets a system's Jira site and project in its `jira.json`, making the file the first time; answers the status. */
+  abstract jiraSaveSite(folder: string, system: string, host: string, project: string | null): Promise<JiraStatus>;
 }
 
 export const NO_BACKEND = 'this action needs the Kata desktop app (Tauri backend unavailable)';
