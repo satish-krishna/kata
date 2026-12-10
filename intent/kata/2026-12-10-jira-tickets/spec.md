@@ -168,7 +168,7 @@ Feature: Start changes from Jira tickets and move the tickets on
     @R8.1
     Scenario: kata changes ticket show prints the ticket as JSON
       Given a repository whose system "kata" has a jira.json, and Jira switched on through KATA_JIRA_ENABLED
-      When a host runs "kata changes ticket show --folder <repo> --system kata --key KATA-42"
+      When a host runs "kata changes ticket show <repo> kata KATA-42"
       Then it prints the ticket's key, summary, status and URL as JSON and exits 0
 
     @R8.2
