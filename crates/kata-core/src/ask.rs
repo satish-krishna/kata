@@ -310,6 +310,9 @@ fn tool_definitions(tools: Tools) -> Vec<serde_json::Value> {
     if tools.ask_user {
         defs.push(serde_json::json!({
             "name": "ask_user",
+            // Loaded upfront rather than behind claude's tool search, as the server entry
+            // run.rs writes says too: a question is the one channel to the operator.
+            "_meta": { "anthropic/alwaysLoad": true },
             "description": "Ask the user one or more questions and wait for their answers. \
                             The user can always answer a `select` question with their own \
                             text instead of (or, for multi_select, alongside) the listed \
@@ -661,6 +664,7 @@ mod tests {
         .unwrap();
         assert!(resp.contains(r#""name":"ask_user""#));
         assert!(resp.contains(r#""questions""#)); // inputSchema mentions questions
+        assert!(resp.contains(r#""anthropic/alwaysLoad":true"#));
     }
 
     // The server advertises exactly the enabled set. The engine enables ask_user
