@@ -137,7 +137,11 @@ pub async fn jira_status(folder: String) -> Result<JiraStatus, String> {
 
 /// One ticket with the fields the system's `jira.json` maps.
 #[tauri::command]
-pub async fn jira_ticket(folder: String, system: String, key: String) -> Result<JiraTicket, String> {
+pub async fn jira_ticket(
+    folder: String,
+    system: String,
+    key: String,
+) -> Result<JiraTicket, String> {
     blocking(move || {
         jira::ticket(&root(&folder)?, &system, &key, &access()).map_err(|e| e.to_string())
     })
