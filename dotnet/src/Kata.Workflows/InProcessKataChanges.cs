@@ -85,6 +85,64 @@ public sealed class InProcessKataChanges : IKataChanges
         return RunAsync(["runspec", folder, request.ToJsonString()], cancellationToken);
     }
 
+    public Task<KataChangesResult> RunSpecAsync(string folder, JsonObject request, KataJiraAccess jira, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(folder);
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(jira);
+        return RunAsync(["runspec", folder, request.ToJsonString()], cancellationToken, jira);
+    }
+
+    public Task<KataChangesResult> TicketStatusAsync(string folder, KataJiraAccess jira, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(folder);
+        ArgumentNullException.ThrowIfNull(jira);
+        return RunAsync(["ticket", "status", folder], cancellationToken, jira);
+    }
+
+    public Task<KataChangesResult> TicketShowAsync(string folder, string system, string key, KataJiraAccess jira, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(folder);
+        ArgumentException.ThrowIfNullOrWhiteSpace(system);
+        ArgumentException.ThrowIfNullOrWhiteSpace(key);
+        ArgumentNullException.ThrowIfNull(jira);
+        return RunAsync(["ticket", "show", folder, system, key], cancellationToken, jira);
+    }
+
+    public Task<KataChangesResult> TicketTransitionsAsync(string folder, string system, string key, KataJiraAccess jira, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(folder);
+        ArgumentException.ThrowIfNullOrWhiteSpace(system);
+        ArgumentException.ThrowIfNullOrWhiteSpace(key);
+        ArgumentNullException.ThrowIfNull(jira);
+        return RunAsync(["ticket", "transitions", folder, system, key], cancellationToken, jira);
+    }
+
+    public Task<KataChangesResult> TicketMoveAsync(string folder, string system, string key, string transition, KataJiraAccess jira, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(folder);
+        ArgumentException.ThrowIfNullOrWhiteSpace(system);
+        ArgumentException.ThrowIfNullOrWhiteSpace(key);
+        ArgumentException.ThrowIfNullOrWhiteSpace(transition);
+        ArgumentNullException.ThrowIfNull(jira);
+        return RunAsync(["ticket", "move", folder, system, key, transition], cancellationToken, jira);
+    }
+
+    public Task<KataChangesResult> TicketWhoamiAsync(string folder, string system, KataJiraAccess jira, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(folder);
+        ArgumentException.ThrowIfNullOrWhiteSpace(system);
+        ArgumentNullException.ThrowIfNull(jira);
+        return RunAsync(["ticket", "whoami", folder, system], cancellationToken, jira);
+    }
+
+    public Task<KataChangesResult> TicketLoginAsync(string host, string token, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(host);
+        ArgumentNullException.ThrowIfNull(token);
+        return RunAsync(["ticket", "login", "--host", host], cancellationToken, stdin: token);
+    }
+
     public Task<KataChangesResult> CheckAsync(string folder, string system, string change, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(folder);
@@ -117,7 +175,11 @@ public sealed class InProcessKataChanges : IKataChanges
         }
     }
 
-    private async Task<KataChangesResult> RunAsync(IReadOnlyList<string> args, CancellationToken cancellationToken)
+    private async Task<KataChangesResult> RunAsync(
+        IReadOnlyList<string> args,
+        CancellationToken cancellationToken,
+        KataJiraAccess? jira = null,
+        string? stdin = null)
     {
         var binaryPath = KataBinary.Resolve(_options.Value);
         if (binaryPath is null)
@@ -126,7 +188,13 @@ public sealed class InProcessKataChanges : IKataChanges
             return Failed(null, KataBinary.NotFoundMessage);
         }
 
-        using var process = new Process { StartInfo = BuildStartInfo(binaryPath, args) };
+        var startInfo = BuildStartInfo(binaryPath, args);
+        if (jira is not null)
+        {
+            SetJira(startInfo, jira);
+        }
+
+        using var process = new Process { StartInfo = startInfo };
         try
         {
             if (!process.Start())
@@ -142,6 +210,11 @@ public sealed class InProcessKataChanges : IKataChanges
 
         try
         {
+            if (stdin is not null)
+            {
+                await process.StandardInput.WriteAsync(stdin.AsMemory(), cancellationToken).ConfigureAwait(false);
+            }
+
             process.StandardInput.Close();
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException)
@@ -203,6 +276,23 @@ public sealed class InProcessKataChanges : IKataChanges
         }
 
         return psi;
+    }
+
+    /// <summary>
+    /// Passes the engineer's Jira switch and email to <c>kata</c> as <c>KATA_JIRA_ENABLED</c> and
+    /// <c>KATA_JIRA_EMAIL</c>. No token: the binary reads it from the credential store.
+    /// </summary>
+    internal static void SetJira(ProcessStartInfo startInfo, KataJiraAccess jira)
+    {
+        startInfo.Environment["KATA_JIRA_ENABLED"] = jira.Enabled ? "1" : "0";
+        if (string.IsNullOrWhiteSpace(jira.Email))
+        {
+            startInfo.Environment.Remove("KATA_JIRA_EMAIL");
+        }
+        else
+        {
+            startInfo.Environment["KATA_JIRA_EMAIL"] = jira.Email;
+        }
     }
 
     private static KataChangesResult Failed(int? exitCode, string error) => new(false, null, exitCode, [error]);

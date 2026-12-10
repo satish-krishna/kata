@@ -315,7 +315,8 @@ fn jira_site() -> String {
 }
 
 #[test]
-fn kata_changes_ticket_show_prints_the_ticket_as_json_r8_1() {
+#[allow(non_snake_case)]
+fn kata_changes_ticket_show_prints_the_ticket_as_json__2026_12_10_jira_tickets_r8_1() {
     let (_dir, root) = repo();
     let host = jira_site();
     write(
@@ -325,7 +326,14 @@ fn kata_changes_ticket_show_prints_the_ticket_as_json_r8_1() {
     );
     let run = |enabled: &str| {
         Command::new(env!("CARGO_BIN_EXE_kata"))
-            .args(["changes", "ticket", "show", root.to_str().unwrap(), "demo", "KATA-42"])
+            .args([
+                "changes",
+                "ticket",
+                "show",
+                root.to_str().unwrap(),
+                "demo",
+                "KATA-42",
+            ])
             .env("KATA_JIRA_ENABLED", enabled)
             .env("KATA_JIRA_TOKEN", "t0k")
             .output()

@@ -160,7 +160,8 @@ mod tests {
     }
 
     #[test]
-    fn a_system_with_a_jira_json_has_jira_r1_1() {
+    #[allow(non_snake_case)]
+    fn a_system_with_a_jira_json_has_jira__2026_12_10_jira_tickets_r1_1() {
         let dir = tempfile::tempdir().unwrap();
         write(
             dir.path(),
@@ -180,14 +181,16 @@ mod tests {
     }
 
     #[test]
-    fn a_system_without_a_jira_json_has_no_jira_r1_2() {
+    #[allow(non_snake_case)]
+    fn a_system_without_a_jira_json_has_no_jira__2026_12_10_jira_tickets_r1_2() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::create_dir_all(dir.path().join("intent/kata")).unwrap();
         assert_eq!(load(dir.path(), "kata").unwrap(), None);
     }
 
     #[test]
-    fn a_field_entry_needs_a_mapping_or_a_default_r1_3() {
+    #[allow(non_snake_case)]
+    fn a_field_entry_needs_a_mapping_or_a_default__2026_12_10_jira_tickets_r1_3() {
         let dir = tempfile::tempdir().unwrap();
         write(
             dir.path(),

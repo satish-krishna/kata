@@ -115,7 +115,8 @@ pub(crate) mod tests {
     const HOST: &str = "https://acme.atlassian.net";
 
     #[test]
-    fn the_token_comes_from_the_environment_before_the_store_r7_3() {
+    #[allow(non_snake_case)]
+    fn the_token_comes_from_the_environment_before_the_store__2026_12_10_jira_tickets_r7_3() {
         let store = Memory::default();
         save(HOST, "from-store", &store).unwrap();
         assert_eq!(
@@ -142,7 +143,9 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn kata_changes_ticket_login_reads_the_token_from_standard_input_r8_2() {
+    #[allow(non_snake_case)]
+    fn kata_changes_ticket_login_reads_the_token_from_standard_input__2026_12_10_jira_tickets_r8_2()
+    {
         let store = Memory::default();
         let token = read_piped("t0k\n".as_bytes()).unwrap();
         save(HOST, &token, &store).unwrap();

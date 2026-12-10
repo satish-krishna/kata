@@ -520,7 +520,8 @@ pub(crate) mod tests {
     use serde_json::json;
 
     #[test]
-    fn the_sites_deployment_type_picks_the_api_and_the_sign_in_r2_1() {
+    #[allow(non_snake_case)]
+    fn the_sites_deployment_type_picks_the_api_and_the_sign_in__2026_12_10_jira_tickets_r2_1() {
         for (kind, api, auth) in [
             ("Cloud", "3", "Basic "),
             ("Server", "2", "Bearer "),
@@ -551,7 +552,8 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_refused_read_stops_with_jiras_reason_r4_1() {
+    #[allow(non_snake_case)]
+    fn a_refused_read_stops_with_jiras_reason__2026_12_10_jira_tickets_r4_1() {
         let host = "https://acme.atlassian.net";
         assert_eq!(
             refusal(404, Some("KATA-404"), host, "").to_string(),
@@ -574,7 +576,8 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn the_moves_jira_offers_are_listed_r6_1() {
+    #[allow(non_snake_case)]
+    fn the_moves_jira_offers_are_listed__2026_12_10_jira_tickets_r6_1() {
         let answer = json!({"transitions": [
             {"id": "21", "name": "Start review", "to": {"name": "In Review"}},
             {"id": "31", "name": "Done", "to": {"name": "Done"}, "fields": {"resolution": {"required": true}}}

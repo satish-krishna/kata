@@ -318,7 +318,8 @@ pub(crate) mod tests {
     use super::*;
 
     #[test]
-    fn the_intents_front_matter_names_the_ticket_r5_1() {
+    #[allow(non_snake_case)]
+    fn the_intents_front_matter_names_the_ticket__2026_12_10_jira_tickets_r5_1() {
         let text = "---\ntitle: Export\nstatus: draft\nticket: KATA-42\n---\n\n# Intent: Export\n";
         assert_eq!(HoshinIntent::read(text).ticket.as_deref(), Some("KATA-42"));
         assert_eq!(HoshinIntent::read("---\ntitle: Export\n---\n").ticket, None);

@@ -105,6 +105,58 @@ public sealed class KataChangesTests : IDisposable
     }
 
     [Fact]
+    public async Task Ticket_calls_pass_their_arguments_and_the_jira_switch()
+    {
+        var jira = new KataJiraAccess(true, "dev@shop.test");
+
+        var status = await Changes().TicketStatusAsync("/repo", jira);
+        var show = await Changes().TicketShowAsync("/repo", "demo", "SHOP-12", jira);
+        var moves = await Changes().TicketTransitionsAsync("/repo", "demo", "SHOP-12", jira);
+        var move = await Changes().TicketMoveAsync("/repo", "demo", "SHOP-12", "31", jira);
+        var whoami = await Changes().TicketWhoamiAsync("/repo", "demo", jira);
+
+        new[] { status, show, moves, move, whoami }.Should().OnlyContain(r => r.Ok);
+        if (!OperatingSystem.IsWindows())
+        {
+            Args(status).Should().Equal("ticket", "status", "/repo");
+            Args(show).Should().Equal("ticket", "show", "/repo", "demo", "SHOP-12");
+            Args(moves).Should().Equal("ticket", "transitions", "/repo", "demo", "SHOP-12");
+            Args(move).Should().Equal("ticket", "move", "/repo", "demo", "SHOP-12", "31");
+            Args(whoami).Should().Equal("ticket", "whoami", "/repo", "demo");
+            show.Answer!["jira"]!.GetValue<string>().Should().Be("1");
+            show.Answer!["email"]!.GetValue<string>().Should().Be("dev@shop.test");
+        }
+    }
+
+    [Fact]
+    public async Task A_new_change_s_run_spec_passes_jira_switched_off()
+    {
+        var request = new System.Text.Json.Nodes.JsonObject { ["kind"] = "new", ["system"] = "demo", ["ticket"] = "SHOP-12" };
+
+        var result = await Changes().RunSpecAsync("/repo", request, new KataJiraAccess(false));
+
+        result.Ok.Should().BeTrue();
+        if (!OperatingSystem.IsWindows())
+        {
+            result.Answer!["jira"]!.GetValue<string>().Should().Be("0");
+            result.Answer!["email"]!.GetValue<string>().Should().BeEmpty();
+        }
+    }
+
+    [Fact]
+    public async Task Login_sends_the_token_on_standard_input_never_as_an_argument()
+    {
+        var result = await Changes().TicketLoginAsync("https://shop.atlassian.net", "s3cret");
+
+        result.Ok.Should().BeTrue();
+        if (!OperatingSystem.IsWindows())
+        {
+            Args(result).Should().Equal("ticket", "login", "--host", "https://shop.atlassian.net");
+            result.Answer!["stdin"]!.GetValue<string>().Should().Be("s3cret");
+        }
+    }
+
+    [Fact]
     public async Task A_refused_edit_reports_exit_one_and_the_reason()
     {
         Environment.SetEnvironmentVariable("KATA_FAKE_MODE", "changes-refused");

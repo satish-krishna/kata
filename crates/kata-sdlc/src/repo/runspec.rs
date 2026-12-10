@@ -593,7 +593,8 @@ mod tests {
     }
 
     #[test]
-    fn the_ticket_fills_the_new_changes_description_r3_1() {
+    #[allow(non_snake_case)]
+    fn the_ticket_fills_the_new_changes_description__2026_12_10_jira_tickets_r3_1() {
         let site = crate::jira::fake::cloud();
         let dir = tempfile::tempdir().unwrap();
         let root = fixture(dir.path());
@@ -617,7 +618,8 @@ mod tests {
     }
 
     #[test]
-    fn the_engineers_own_words_go_with_the_ticket_r3_2() {
+    #[allow(non_snake_case)]
+    fn the_engineers_own_words_go_with_the_ticket__2026_12_10_jira_tickets_r3_2() {
         let site = crate::jira::fake::cloud();
         let dir = tempfile::tempdir().unwrap();
         let root = fixture(dir.path());
@@ -634,7 +636,8 @@ mod tests {
     }
 
     #[test]
-    fn a_refused_read_stops_the_preview_r4_1() {
+    #[allow(non_snake_case)]
+    fn a_refused_read_stops_the_preview__2026_12_10_jira_tickets_r4_1() {
         let site = crate::jira::fake::cloud();
         let dir = tempfile::tempdir().unwrap();
         let root = fixture(dir.path());

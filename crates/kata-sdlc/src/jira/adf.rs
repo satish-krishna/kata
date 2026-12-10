@@ -185,7 +185,8 @@ mod tests {
     }
 
     #[test]
-    fn a_cloud_description_reads_as_markdown_r3_3() {
+    #[allow(non_snake_case)]
+    fn a_cloud_description_reads_as_markdown__2026_12_10_jira_tickets_r3_3() {
         let doc = json!({"type": "doc", "version": 1, "content": [
             {"type": "heading", "attrs": {"level": 2}, "content": [text("Why")]},
             {"type": "paragraph", "content": [text("Admins export "), {"type": "text", "text": "rows", "marks": [{"type": "strong"}]}, text(".")]},

@@ -80,14 +80,28 @@ mod tests {
 
     #[test]
     #[serial]
-    fn settings_start_with_jira_off_and_never_hold_the_token_r7_1_r7_4() {
+    #[allow(non_snake_case)]
+    fn settings_start_with_jira_off__2026_12_10_jira_tickets_r7_1() {
         let home = tempfile::tempdir().unwrap();
         let saved = std::env::var_os("KATA_HOME");
         std::env::set_var("KATA_HOME", home.path());
         let start = load_settings();
         assert!(!start.jira.enabled);
         assert_eq!(start.jira.email, None);
-        let mut s = start.clone();
+        match saved {
+            Some(v) => std::env::set_var("KATA_HOME", v),
+            None => std::env::remove_var("KATA_HOME"),
+        }
+    }
+
+    #[test]
+    #[serial]
+    #[allow(non_snake_case)]
+    fn the_settings_file_never_holds_the_token__2026_12_10_jira_tickets_r7_4() {
+        let home = tempfile::tempdir().unwrap();
+        let saved = std::env::var_os("KATA_HOME");
+        std::env::set_var("KATA_HOME", home.path());
+        let mut s = load_settings();
         s.jira = JiraSettings {
             enabled: true,
             email: Some("dev@acme.test".into()),

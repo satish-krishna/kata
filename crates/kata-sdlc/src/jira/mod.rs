@@ -60,13 +60,16 @@ pub enum JiraError {
     Unreadable(String),
 }
 
+/// Finds the token for a host, or says why there is none.
+type TokenSource = Box<dyn Fn(&str) -> Result<String, JiraError> + Send + Sync>;
+
 /// What the engineer's machine gives a Jira call: whether Jira is on, the Atlassian email (Cloud) and where the
 /// token comes from.
 pub struct Access {
     pub enabled: bool,
     pub email: Option<String>,
     /// The token for a host, or why there is none.
-    token: Box<dyn Fn(&str) -> Result<String, JiraError> + Send + Sync>,
+    token: TokenSource,
 }
 
 impl Access {
@@ -336,7 +339,8 @@ mod tests {
     }
 
     #[test]
-    fn no_token_means_no_request_r4_2() {
+    #[allow(non_snake_case)]
+    fn no_token_means_no_request__2026_12_10_jira_tickets_r4_2() {
         let site = fake::cloud();
         let dir = tempfile::tempdir().unwrap();
         fake::configure(dir.path(), "kata", &site);
@@ -380,7 +384,8 @@ mod tests {
     }
 
     #[test]
-    fn a_transition_jira_no_longer_offers_is_refused_r6_4() {
+    #[allow(non_snake_case)]
+    fn a_transition_jira_no_longer_offers_is_refused__2026_12_10_jira_tickets_r6_4() {
         let site = fake::cloud();
         let dir = tempfile::tempdir().unwrap();
         fake::configure(dir.path(), "kata", &site);
@@ -393,7 +398,8 @@ mod tests {
     }
 
     #[test]
-    fn with_jira_off_nothing_reaches_jira_r7_2() {
+    #[allow(non_snake_case)]
+    fn with_jira_off_nothing_reaches_jira__2026_12_10_jira_tickets_r7_2() {
         let dir = tempfile::tempdir().unwrap();
         let sys = dir.path().join("intent/kata");
         std::fs::create_dir_all(&sys).unwrap();

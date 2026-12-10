@@ -30,6 +30,15 @@ public enum KataChangeEdit
 }
 
 /// <summary>
+/// What the engineer's machine says about Jira for one call: whether Jira is switched on, and the Atlassian
+/// email Jira Cloud signs in with. The token is never here: <c>kata</c> reads it from the OS credential store
+/// (service <c>kata</c>, account <c>jira:&lt;host&gt;</c>) or from <c>KATA_JIRA_TOKEN</c>.
+/// </summary>
+/// <param name="Enabled">The engineer's Jira switch; off means no call reaches Jira.</param>
+/// <param name="Email">The Atlassian account email (Cloud only); <see langword="null"/> on Data Center.</param>
+public sealed record KataJiraAccess(bool Enabled, string? Email = null);
+
+/// <summary>
 /// The repository mode for hoshin 2.x repositories, over <c>kata changes</c>: a repository's systems
 /// and changes, one change in full, the status edits and the plugin's checks. Every decision (a
 /// change's stage, the actions it offers, the task list its build log comes to) is the engine's;
@@ -74,6 +83,41 @@ public interface IKataChanges
     /// Start the answer with <see cref="IKataRunner"/>.
     /// </summary>
     Task<KataChangesResult> RunSpecAsync(string folder, JsonObject request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// <see cref="RunSpecAsync(string, JsonObject, CancellationToken)"/> with Jira as the engineer set it, so a new
+    /// change's <c>ticket</c> is read from Jira into the intent run's task.
+    /// </summary>
+    Task<KataChangesResult> RunSpecAsync(string folder, JsonObject request, KataJiraAccess jira, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Which systems have a <c>jira.json</c>, and whether a token is kept for each site
+    /// (<c>kata changes ticket status</c>).
+    /// </summary>
+    Task<KataChangesResult> TicketStatusAsync(string folder, KataJiraAccess jira, CancellationToken cancellationToken = default);
+
+    /// <summary>One ticket: key, summary, description as Markdown, status, URL and the mapped fields (<c>kata changes ticket show</c>).</summary>
+    Task<KataChangesResult> TicketShowAsync(string folder, string system, string key, KataJiraAccess jira, CancellationToken cancellationToken = default);
+
+    /// <summary>The moves Jira offers the ticket now (<c>kata changes ticket transitions</c>).</summary>
+    Task<KataChangesResult> TicketTransitionsAsync(string folder, string system, string key, KataJiraAccess jira, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Moves the ticket with the transition the engineer picked, filling the <c>jira.json</c> defaults it accepts and
+    /// never overwriting a set value (<c>kata changes ticket move</c>). Answers the ticket as it reads after; exit 1
+    /// when Jira no longer offers the transition. Call it only on the engineer's own click.
+    /// </summary>
+    Task<KataChangesResult> TicketMoveAsync(string folder, string system, string key, string transition, KataJiraAccess jira, CancellationToken cancellationToken = default);
+
+    /// <summary>The account the token signs in as, to test the setup (<c>kata changes ticket whoami</c>).</summary>
+    Task<KataChangesResult> TicketWhoamiAsync(string folder, string system, KataJiraAccess jira, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Keeps <paramref name="token"/> for <paramref name="host"/> in the OS credential store
+    /// (<c>kata changes ticket login</c>). The token goes on the binary's standard input, never on its command line;
+    /// an empty token forgets the site's token.
+    /// </summary>
+    Task<KataChangesResult> TicketLoginAsync(string host, string token, CancellationToken cancellationToken = default);
 
     /// <summary>Runs the plugin's checks that apply to the change (<c>kata changes check</c>).</summary>
     Task<KataChangesResult> CheckAsync(string folder, string system, string change, CancellationToken cancellationToken = default);

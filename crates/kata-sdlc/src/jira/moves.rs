@@ -95,7 +95,8 @@ mod tests {
     }
 
     #[test]
-    fn a_move_fills_an_empty_field_the_transition_accepts_r6_2() {
+    #[allow(non_snake_case)]
+    fn a_move_fills_an_empty_field_the_transition_accepts__2026_12_10_jira_tickets_r6_2() {
         let accepted = obj(json!({"resolution": {"schema": {"type": "resolution"}}}));
         let current = obj(json!({"resolution": null, "labels": []}));
         assert_eq!(
@@ -105,7 +106,8 @@ mod tests {
     }
 
     #[test]
-    fn a_default_never_overwrites_a_value_the_ticket_has_r6_3() {
+    #[allow(non_snake_case)]
+    fn a_default_never_overwrites_a_value_the_ticket_has__2026_12_10_jira_tickets_r6_3() {
         let accepted = obj(json!({"labels": {"schema": {"type": "array", "items": "string"}}}));
         let current = obj(json!({"labels": ["ui"]}));
         assert!(fields_for_move(&defaults(), &accepted, &current).is_empty());

@@ -308,8 +308,9 @@ fn ticket(cmd: TicketCmd) -> ExitCode {
             system,
             key,
         } => match answer(&folder) {
-            Ok(r) => jira::transitions(&r, &system, &key, &access)
-                .map_or_else(jira_fail, |t| print(&t)),
+            Ok(r) => {
+                jira::transitions(&r, &system, &key, &access).map_or_else(jira_fail, |t| print(&t))
+            }
             Err(e) => fail(e),
         },
         TicketCmd::Move {
