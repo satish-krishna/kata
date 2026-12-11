@@ -14,7 +14,7 @@
   /* ---- Neutral ramp (surface → text) ---- */
   --ink-950: var(--brand-background);    /* app base, deepest */
   --ink-900: var(--brand-sidebar);       /* window chrome */
-  --ink-850: color-mix(in srgb, var(--brand-card) 50%, var(--brand-sidebar));
+  --ink-850: color-mix(in srgb, var(--brand-card) 50%, var(--brand-background)); /* panel, between app and card */
   --ink-800: var(--brand-card);          /* raised surface / card */
   --ink-750: var(--brand-muted);         /* inset (inputs) */
   --ink-700: var(--brand-accent);        /* hover surface */
@@ -58,8 +58,11 @@
   --text-primary:     var(--ink-000);
   --text-secondary:   var(--ink-100);
   --text-muted:       var(--ink-200);
-  --text-faint:       var(--ink-300);
-  --text-placeholder: var(--ink-300);
+  /* Faint is the quietest text, not a lighter grey: the bundle check only holds
+     muted-foreground to 4.5:1, so anything paler than it fails AA on some brand.
+     --ink-300 stays for marks that are not text (idle dots, rules). */
+  --text-faint:       var(--ink-200);
+  --text-placeholder: var(--ink-200);
   --text-on-accent:   var(--brand-primary-foreground);
 
   /* Borders */
@@ -99,8 +102,9 @@
   --tag-plugin-bg:    color-mix(in srgb, var(--amber-500) 16%, transparent);
   --tag-plugin-text:  var(--amber-300);
 
-  /* Switch thumb when on (pure white, deliberately the one non-ink neutral) */
-  --switch-thumb-on: #fff;
+  /* Switch thumb when on: it sits on the accent, so it takes the brand's text-on-primary,
+     which the bundle check holds to 4.5:1 against the accent (white in the built-in brand). */
+  --switch-thumb-on: var(--brand-primary-foreground);
 
   /* Dialog scrim: the page behind a modal, dimmed toward the app base */
   --scrim: color-mix(in srgb, var(--ink-950) 55%, transparent);
@@ -113,3 +117,53 @@
 }
 
 ::selection { background: var(--selection-bg); }
+
+/* ============================================================
+   CHROME SCOPE
+   The window chrome (toolbar, status rail, the library rail, the
+   changes sidebar) is painted with --surface-chrome, the brand's
+   `sidebar`. A brand may make that a dark band in its light theme
+   (Dojo's Harbor does), so text, borders, hover surfaces and the
+   accent inside it must come from the brand's sidebar-* set, the
+   pairs the bundle check already holds to WCAG AA. Every rule that
+   paints --surface-chrome belongs in this selector list; colour
+   tokens resolve where they are declared, so the derived ones
+   (subtle, border, focus ring) are restated here too.
+   ============================================================ */
+.wb-toolbar,
+.wb-statusbar,
+.wb-pane--rail,
+.kc-side {
+  --surface-app:     var(--brand-sidebar);
+  --surface-panel:   var(--brand-sidebar);
+  --surface-card:    var(--brand-sidebar-accent);
+  --surface-inset:   color-mix(in srgb, var(--brand-sidebar) 60%, var(--brand-sidebar-accent));
+  --surface-hover:   var(--brand-sidebar-accent);
+  --surface-active:  color-mix(in srgb, var(--brand-sidebar-accent) 70%, var(--brand-sidebar-border));
+
+  --text-primary:     var(--brand-sidebar-foreground);
+  --text-secondary:   color-mix(in srgb, var(--brand-sidebar-foreground) 60%, var(--brand-sidebar-muted-foreground));
+  --text-muted:       var(--brand-sidebar-muted-foreground);
+  --text-faint:       var(--brand-sidebar-muted-foreground);
+  --text-placeholder: var(--text-faint);
+  --text-on-accent:   var(--brand-sidebar-primary-foreground);
+
+  --border-subtle:  var(--brand-sidebar-border);
+  --border-default: var(--brand-sidebar-border);
+  --border-strong:  color-mix(in srgb, var(--brand-sidebar-border) 60%, var(--brand-sidebar-muted-foreground));
+
+  --accent:        var(--brand-sidebar-primary);
+  --accent-hover:  var(--brand-sidebar-ring);
+  --accent-press:  color-mix(in srgb, var(--brand-sidebar-primary) 82%, var(--brand-sidebar));
+  --accent-text:   color-mix(in srgb, var(--brand-sidebar-primary) 55%, var(--brand-sidebar-foreground));
+  --accent-subtle: color-mix(in srgb, var(--brand-sidebar-primary) 14%, transparent);
+  --accent-border: color-mix(in srgb, var(--brand-sidebar-primary) 42%, transparent);
+
+  --success-text: color-mix(in srgb, var(--brand-success) 45%, var(--brand-sidebar-foreground));
+  --warning-text: color-mix(in srgb, var(--brand-warning) 45%, var(--brand-sidebar-foreground));
+  --error-text:   color-mix(in srgb, var(--brand-destructive) 45%, var(--brand-sidebar-foreground));
+
+  --focus-ring: 0 0 0 2px var(--brand-sidebar), 0 0 0 4px var(--brand-sidebar-ring);
+
+  color: var(--text-primary);
+}
