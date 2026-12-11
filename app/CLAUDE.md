@@ -8,7 +8,8 @@ Keep every session on the Workbench on-brand and on-convention. The Kata design 
 
 - The app uses the **Kata design system**. `app/src/styles.css` imports `app/src/styles/kata/` once; it carries the built-in "sumi-ink" brand (`tokens/brand.css`), IBM Plex fonts, all tokens, and the `.k-*` component classes.
 - **Every colour, the fonts and the radius come from the brand.** The brand bundle's 35 tokens arrive as `--brand-*` (light on `:root`, dark on `:root.dark`); `tokens/colors.css` and `tokens/brand-shape.css` derive Kata's tokens from them. Never write a brand value into those files or a component: `tokens/brand.css` is generated (`KATA_BLESS_BRAND=1 cargo test -p kata-app the_default_brand_stylesheet_is_fresh`), and a bundle replaces it at start-up (see the README's "Branding the Workbench"). The app-shell layout lives in `app/src/styles/kata/workbench.css`. Everything below is already defined there.
-- **Style only against the CSS custom properties. Never hard-code a hex value.** The accent must stay a single-token change. `npx stylelint "src/**/*.css"` enforces it.
+- **Style only against the CSS custom properties. Never hard-code a hex value.** The accent must stay a single-token change. `npx stylelint "src/**/*.css"` enforces it for `color`/`background`, and `npm run check:colors` everywhere else: any property, Tailwind palette classes (`bg-black/10`), arbitrary colours and inline styles, in `src/`, `libs/` and `package/`. Only the files under `tokens/` hold colour values.
+- **The window chrome is the brand's sidebar.** The toolbar, status rail, library rail and changes sidebar are painted with `--surface-chrome` (`--brand-sidebar`), which a brand may make a dark band in its light theme. The chrome scope at the end of `tokens/colors.css` re-points text, borders, hover surfaces and the accent at the `sidebar-*` tokens inside it; a new rule that paints `--surface-chrome` joins that selector list.
 
 ## Non-negotiables
 
@@ -64,7 +65,7 @@ Rules that `npm run lint` enforces (explicit `standalone: true`, hand-set `OnPus
 - It MUST follow all WCAG AA minimums, including focus management, color contrast, and ARIA attributes.
 - Every icon-only control needs an accessible name, and it should identify the record rather than repeat a generic verb: `[attr.aria-label]="'Delete ' + kata.name"`. Check first whether the primitive already supplies one — several render an `sr-only` span, and an explicit `aria-label` silently overrides it rather than adding to it.
 - Heading level is a document-outline decision, not a component decision. `hlmCardTitle` is an attribute directive that attaches to any element, and the `<h3>` in spartan's examples is a placeholder. Pick the level the page needs; never skip one.
-- `npm run check:contrast` is not wired in Kata: the harness reads only hex tokens and Kata's tokens are `var()` references, so it would pass vacuously. Check contrast by hand until that changes. Text pairs must clear 4.5:1 and the focus ring 3:1. A design document is not exempt: the palette that shipped at 2.80:1 came from a spec nobody had run the arithmetic on.
+- `npm run check:contrast` (after `npm run build`) renders every route under the built-in brand and every bundle in `src-tauri/tests/brands/`, light and dark, and runs axe-core's `color-contrast` rule on what was painted; CI runs it. It sees only what a route shows on load, so a dialog, popover or hover state still needs a hand check. Text pairs must clear 4.5:1 and the focus ring 3:1. `--text-faint` is muted-foreground, not a paler grey: the bundle check holds nothing paler to 4.5:1. A design document is not exempt: the palette that shipped at 2.80:1 came from a spec nobody had run the arithmetic on.
 
 ### Components
 
@@ -107,7 +108,8 @@ npm run build            # production build
 npm run check:boot       # every route renders without a runtime error
 npm run check:interaction # every overlay opens, closes, logs nothing
 npm run check:responsive # 1280 / 1600 (desktop only)
-# check:contrast is not wired in kata (harness reads only hex tokens; Kata's are var() references, so it would pass vacuously)
+npm run check:colors     # no colour literal outside tokens/
+npm run check:contrast   # rendered text contrast, every test brand, light and dark
 npm run check:wiring     # no orphaned members
 npm run test:harness     # the gate rules' own tests
 ```

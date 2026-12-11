@@ -99,6 +99,8 @@ jobs:
         run: npm run lint
       - name: Stylelint (token gate)
         run: npx stylelint "src/**/*.css"
+      - name: Colour gate (no colour literal outside the token files)
+        run: npm run check:colors
       - name: Wiring check (no orphaned ViewModel or component members)
         run: npm run check:wiring
       - name: Build
@@ -120,6 +122,8 @@ jobs:
         run: npm run check:boot
       - name: Interaction check
         run: npm run check:interaction
+      - name: Contrast check (every route, every test brand, light and dark)
+        run: npm run check:contrast
 
   dotnet:
     name: .NET (Kata.Workflows build · test · pack)

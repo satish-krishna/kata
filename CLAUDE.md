@@ -108,11 +108,11 @@ App (run from `app/`):
 
 - Browser dev (fixtures, no native backend): `npm start` → `http://localhost:1420`. `http://localhost:1420/?demo=run` auto-starts the scripted Observe-pane run for screenshots.
 - Real desktop app with the live engine: `npm run tauri:dev` — this first stages the `kata` sidecar (`scripts/stage-sidecar.mjs` builds `kata-cli` and copies it to `src-tauri/binaries/kata-<target-triple>`), then launches Tauri. A real run needs an authenticated `claude` on PATH.
-- Lint (the house rules, ESLint) and the CSS token gate: `npm run lint`, `npx stylelint "src/**/*.css"`
+- Lint (the house rules, ESLint), the CSS token gate and the colour-literal gate: `npm run lint`, `npx stylelint "src/**/*.css"`, `npm run check:colors`
 - Production build: `npm run build` (outputs to `app/dist/angular-jig/browser`, which Tauri's `frontendDist` serves)
 - Frontend tests: `npm test -- --watch=false` (Vitest through `ng test`)
 - Regenerate the TS event types from `schema/kata-events.schema.json`: `npm run gen:events`
-- Browser gates (need Playwright Chromium): `npm run check:boot` (every route renders), `npm run check:interaction` (every overlay opens and closes), `npm run check:parity` (pixel diff against the frozen baseline in `app/parity/baseline/`; local only, the baseline is Windows-rendered; `-- --only a,b` checks named views, and `-- --update --only a,b` re-blesses the named views with the owner's sign-off), `npm run check:responsive` (1280 and 1600 for every route), `npm run check:wiring` (fails on a public ViewModel or component member no template references), `npm run screenshots` (capture the README and release images)
+- Browser gates (need Playwright Chromium): `npm run check:boot` (every route renders), `npm run check:interaction` (every overlay opens and closes), `npm run check:parity` (pixel diff against the frozen baseline in `app/parity/baseline/`; local only, the baseline is Windows-rendered; `-- --only a,b` checks named views, and `-- --update --only a,b` re-blesses the named views with the owner's sign-off), `npm run check:responsive` (1280 and 1600 for every route), `npm run check:wiring` (fails on a public ViewModel or component member no template references), `npm run check:contrast` (after a build: axe-core's colour-contrast rule on every route, for the built-in brand and each bundle in `app/src-tauri/tests/brands/`, light and dark), `npm run screenshots` (capture the README and release images)
 
 .NET (run from `dotnet/`, with `SHOKUNIN_NUGET_TOKEN` set for GitHub Packages):
 
