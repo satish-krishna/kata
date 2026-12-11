@@ -41,6 +41,21 @@ const ticket = (key: string, summary: string, status: string, description: strin
   url: `${JIRA_HOST}/browse/${key}`,
   fields: [{ heading: 'Acceptance criteria', text: criteria }],
 });
+const GITHUB_HOST = 'https://github.com';
+const GITHUB_STATUSES = ['Todo', 'In Progress', 'In Review', 'Done'];
+const issue = (n: number, summary: string, status: string | null, description: string): Ticket => ({
+  tracker: 'github',
+  inProject: status !== null,
+  key: `acme/shop#${n}`,
+  summary,
+  description,
+  issueType: null,
+  status,
+  url: `${GITHUB_HOST}/acme/shop/issues/${n}`,
+  fields: [{ heading: 'Labels', text: 'storefront' }],
+});
+/** The fixture's Jira tickets and the GitHub issues they become when system `shop` switches to its GitHub project. */
+const AS_ISSUE: Record<string, string> = { 'SHOP-12': 'acme/shop#12', 'SHOP-7': 'acme/shop#7' };
 export const EMPTY_MOCK_ROOT = '/work/empty';
 
 /** The offers `kata_sdlc::repo::stage` makes, copied for the fixture. */
@@ -377,6 +392,10 @@ export class ChangesMock {
     ['SHOP-12', ticket('SHOP-12', 'Greet visitors by name', 'In Progress', 'Visitors who signed in should see their name in the header.', '- A returning visitor sees their name.')],
     ['SHOP-7', ticket('SHOP-7', 'Export orders to CSV', 'To Do', 'Admins need the order table as a file.', '- The export holds every column of the order table.\n- Dates are in ISO 8601.')],
   ]);
+  private readonly issues = new Map<string, Ticket>([
+    ['acme/shop#12', issue(12, 'Greet visitors by name', 'In Progress', 'Visitors who signed in should see their name in the header.')],
+    ['acme/shop#7', issue(7, 'Export orders to CSV', null, 'Admins need the order table as a file.')],
+  ]);
   private readonly trackers = new Map<string, TrackerSetup>([['shop', { tracker: 'jira', host: JIRA_HOST, project: 'SHOP' }]]);
   private basket: 'draft' | 'accepted' | 'rejected' = 'draft';
   private readonly deleted = new Set<string>();
@@ -406,7 +425,11 @@ export class ChangesMock {
 
   show(change: string): HoshinChangeView {
     if (this.deleted.has(change)) throw new Error(`no change ${change} in shop`);
-    if (change === 'greet-by-name') return built();
+    if (change === 'greet-by-name') {
+      const view = built();
+      if (!this.onGitHub()) return view;
+      return { ...view, intent: { ...view.intent, ticket: AS_ISSUE[view.intent.ticket ?? ''] ?? null } };
+    }
     if (change === 'show-prices') return finished();
     if (change === 'keep-basket') return draft(this.basket);
     throw new Error(`no change ${change} in shop`);
@@ -449,12 +472,13 @@ export class ChangesMock {
   }
 
   /**
-   * Tickets for the fixture: system `shop` on a Jira Cloud site with tickets SHOP-12 and SHOP-7, as
+   * Tickets for the fixture: system `shop` on a Jira Cloud site with tickets SHOP-12 and SHOP-7, or, once the
+   * settings switch it to GitHub, on project acme/3 with issues acme/shop#12 and acme/shop#7 (not on the board), as
    * `kata_sdlc::tracker` answers.
    */
   ticketStatus(folder: string | undefined, enabled: boolean): TicketStatus {
     if (folder === EMPTY_MOCK_ROOT) return { enabled, systems: [], unconfigured: [], problems: [] };
-    const systems = [...this.trackers].map(([system, setup]) => ({ system, setup, hasToken: enabled && setup.host === JIRA_HOST }));
+    const systems = [...this.trackers].map(([system, setup]) => ({ system, setup, hasToken: enabled && (setup.host === JIRA_HOST || setup.host === GITHUB_HOST) }));
     const unconfigured = ['shop'].filter((s) => !this.trackers.has(s));
     return { enabled, systems, unconfigured, problems: [] };
   }
@@ -479,8 +503,20 @@ export class ChangesMock {
     return this.ticketStatus(folder, enabled);
   }
 
+  /** Whether system `shop` tracks its tickets on the GitHub project. */
+  private onGitHub(): boolean {
+    return this.trackers.get('shop')?.tracker === 'github';
+  }
+
   ticket(key: string, enabled: boolean): Ticket {
     if (!enabled) throw new Error('tickets are switched off; switch them on in Settings');
+    if (this.onGitHub()) {
+      const n = key.trim().replace(/^(acme\/shop)?#/, '');
+      const id = `acme/shop#${n}`;
+      const found = this.issues.get(id);
+      if (!found) throw new Error(`GitHub has no ticket ${id}, or it is hidden from you`);
+      return { ...found };
+    }
     const id = key.trim().toUpperCase();
     const ticket = this.tickets.get(id);
     if (!ticket) throw new Error(`Jira has no ticket ${id}, or it is hidden from you`);
@@ -489,15 +525,21 @@ export class ChangesMock {
 
   moves(key: string, enabled: boolean): TicketMove[] {
     const ticket = this.ticket(key, enabled);
+    if (ticket.tracker === 'github') {
+      return GITHUB_STATUSES.filter((s) => s !== ticket.status).map((s) => ({ id: `opt-${s}`, name: s, to: s, label: `→ ${s}` }));
+    }
     return JIRA_MOVES.filter((m) => m.to !== ticket.status);
   }
 
   move(key: string, id: string, enabled: boolean): Ticket {
     const move = this.moves(key, enabled).find((m) => m.id === id);
     const ticket = this.ticket(key, enabled);
-    if (!move) throw new Error(`Jira does not offer that move for ${ticket.key} now`);
-    this.tickets.set(ticket.key, { ...ticket, status: move.to });
-    return this.ticket(key, enabled);
+    const name = ticket.tracker === 'github' ? 'GitHub' : 'Jira';
+    if (!move) throw new Error(`${name} does not offer that move for ${ticket.key} now`);
+    const moved = { ...ticket, status: move.to, inProject: true };
+    if (ticket.tracker === 'github') this.issues.set(ticket.key, moved);
+    else this.tickets.set(ticket.key, moved);
+    return this.ticket(ticket.key, enabled);
   }
 
   runSpec(request: HoshinRunRequest, folder?: string, tickets = false): RunSpec {

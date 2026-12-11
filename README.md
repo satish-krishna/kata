@@ -97,11 +97,21 @@ Switched off until you turn it on. With it on, a change can start from a ticket 
 
 Other hosts get the same features through `kata changes ticket` (`status`, `show`, `moves`, `move`, `whoami`, `setup`, and `login`, which reads the token from standard input) and the `Ticket*Async` calls of `Kata.Workflows`. Creating tickets is not in this version.
 
+**Jira**
+
 | Start a change from a ticket | The ticket on its change |
 | --- | --- |
 | ![A new change with ticket SHOP-7 looked up and the engineer's notes](docs/images/jira-new-change.png) | ![A change showing ticket SHOP-12, its status and a link](docs/images/jira-ticket.png) |
 | **Move ticket** | **Ticket settings** |
 | ![The moves Jira offers SHOP-12](docs/images/jira-move.png) | ![The ticket settings dialog with the switch, the email, and each system's tracker, site, project and token](docs/images/jira-settings.png) |
+
+**GitHub Projects**
+
+| Start a change from an issue | The issue on its change |
+| --- | --- |
+| ![A new change with issue #7 looked up and the engineer's notes](docs/images/github-new-change.png) | ![A change showing issue acme/shop#12, its Status on the project and a link](docs/images/github-ticket.png) |
+| **Move ticket** | **Ticket settings** |
+| ![The other Status options of the project, offered as moves for acme/shop#12](docs/images/github-move.png) | ![The ticket settings dialog with GitHub chosen for system shop: project owner, number, repository, host and token](docs/images/github-settings.png) |
 
 ### Building a change
 

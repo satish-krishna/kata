@@ -913,6 +913,7 @@ export class KataChangesScreenViewModel {
       }
       this.closeTicketSettings();
       this.ticketStatusReads.update((n) => n + 1);
+      this.moves.set(NONE);
       this.ticketReads.update((n) => n + 1);
       this.host.notify?.({ title: 'Saved the ticket settings', level: 'success' });
     } catch (e) {
