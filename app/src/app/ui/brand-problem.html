@@ -1,0 +1,12 @@
+<main class="k-brandproblem" aria-labelledby="brand-problem-heading">
+  <section class="k-brandproblem__panel">
+    <span class="kata-eyebrow">Brand bundle</span>
+    <h1 id="brand-problem-heading" class="k-brandproblem__heading">The brand bundle cannot be used</h1>
+    <p class="k-brandproblem__body">Fix these in <code class="k-brandproblem__source">{{ problem().source }}</code>, then restart. To run under the built-in brand, unset <code>KATA_BRAND</code> or move the folder away.</p>
+    <ul class="k-brandproblem__issues">
+      @for (issue of problem().issues; track $index) {
+        <li>{{ issue }}</li>
+      }
+    </ul>
+  </section>
+</main>

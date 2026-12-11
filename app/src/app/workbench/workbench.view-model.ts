@@ -14,6 +14,7 @@ import { defaultSpec, draftFrom, normalize, specEquals } from '../lib/spec';
 import { isLockedOn, toGiven } from '../lib/given';
 import { GivenStore } from '../core/given/given.store';
 import { VersionsStore } from '../core/versions/versions.store';
+import { BrandStore } from '../core/brand/brand.store';
 import { inTauri, seedSpec } from '../lib/mock';
 
 const CATALOG_DEBOUNCE_MS = 300;
@@ -33,8 +34,16 @@ export class WorkbenchViewModel {
   /** The preview every run goes through; the template mounts its dialog. */
   readonly preview = inject(RunPreviewViewModel);
   private readonly versionsStore = inject(VersionsStore);
+  private readonly brandStore = inject(BrandStore);
+  /** The theme the window shows, for the footer's switch. */
+  readonly theme = this.brandStore.theme;
   /** The versions the footer's line shows; null until the backend answers. */
   readonly versions = this.versionsStore.versions;
+
+  /** The footer's switch between the light and the dark theme. */
+  toggleTheme(): Promise<void> {
+    return this.brandStore.toggleTheme();
+  }
 
   /** Clicking the version line copies both versions as plain text. */
   copyVersions(): Promise<void> {

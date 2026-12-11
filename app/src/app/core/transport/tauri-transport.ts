@@ -1,3 +1,5 @@
+import type { BrandLoad } from '@bindings/BrandLoad';
+import type { Theme } from '@bindings/Theme';
 import type { HoshinAction } from '@bindings/HoshinAction';
 import type { HoshinChangeView } from '@bindings/HoshinChangeView';
 import type { HoshinCheck } from '@bindings/HoshinCheck';
@@ -65,6 +67,8 @@ export class TauriTransport extends KataTransport {
   openUrl(url: string) { return this.ipc.invoke<void>('open_url', { url }); }
   zoom(step: ZoomStep) { return this.ipc.invoke<number>('zoom', { step }); }
   appVersions() { return this.ipc.invoke<Versions>('app_versions'); }
+  brand() { return this.ipc.invoke<BrandLoad>('get_brand'); }
+  setTheme(theme: Theme) { return this.ipc.invoke<void>('set_theme', { theme }); }
   copyText(text: string) { return navigator.clipboard.writeText(text); }
   pickDirectory() { return this.ipc.open({ directory: true, multiple: false }) as Promise<string | null>; }
   pickOpenSpec() { return this.ipc.open({ multiple: false, filters: SPEC_FILTERS }) as Promise<string | null>; }

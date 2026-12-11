@@ -13,6 +13,8 @@ import type { KataListing } from '@bindings/KataListing';
 import type { Settings } from '@bindings/Settings';
 import type { Resolved } from '@bindings/Resolved';
 import type { Versions } from '@bindings/Versions';
+import type { BrandLoad } from '@bindings/BrandLoad';
+import type { Theme } from '@bindings/Theme';
 import type { KataEvent, RunRecord, RunDetail } from '../../lib/events';
 import type { ZoomStep } from '../../lib/zoom-keys';
 import type { HistoryEntry } from '@bindings/HistoryEntry';
@@ -71,6 +73,10 @@ export abstract class KataTransport {
   abstract zoom(step: ZoomStep): Promise<number>;
   /** The Workbench's version and the hoshin version in use, with the line shown and the text copied; the backend writes both texts. */
   abstract appVersions(): Promise<Versions>;
+  /** The brand the Workbench runs under, with the theme to show, or every problem with its bundle. The backend finds and checks the bundle. */
+  abstract brand(): Promise<BrandLoad>;
+  /** Show the frame in the theme the engineer picked, and remember it for the next launch. */
+  abstract setTheme(theme: Theme): Promise<void>;
   /** Put plain text on the clipboard. */
   abstract copyText(text: string): Promise<void>;
   /** Register for the question the backend asks when the window is closed while runs are live. Resolves to the unlisten function. */

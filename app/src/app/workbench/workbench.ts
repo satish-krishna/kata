@@ -10,6 +10,7 @@ import { ConfirmDialog } from '../ui/confirm-dialog';
 import { RunPreviewDialog } from '../ui/run-preview-dialog';
 import { RunPreviewViewModel } from '../core/given/run-preview.view-model';
 import { VersionLine } from '../ui/version-line';
+import { ThemeToggle } from '../ui/theme-toggle';
 import { WorkbenchViewModel } from './workbench.view-model';
 
 @Component({
@@ -19,7 +20,7 @@ import { WorkbenchViewModel } from './workbench.view-model';
     RunPreviewViewModel,
     provideIcons({ lucideCircleCheck, lucideFolder, lucideHash, lucideTerminal, lucideTriangleAlert }),
   ],
-  imports: [NgIcon, Toolbar, ValidationBanner, ComposePane, ObservePane, ConfirmDialog, RunPreviewDialog, VersionLine],
+  imports: [NgIcon, Toolbar, ValidationBanner, ComposePane, ObservePane, ConfirmDialog, RunPreviewDialog, VersionLine, ThemeToggle],
   templateUrl: './workbench.html',
   host: { '(document:keydown)': 'vm.onKey($event)' },
 })

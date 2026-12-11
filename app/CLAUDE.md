@@ -6,13 +6,14 @@ Keep every session on the Workbench on-brand and on-convention. The Kata design 
 
 ## Foundation
 
-- The app uses the **Kata design system**. `app/src/styles.css` imports `app/src/styles/kata/` once; it carries the dark "sumi-ink" theme, IBM Plex fonts, all tokens, and the `.k-*` component classes. The app-shell layout lives in `app/src/styles/kata/workbench.css`. Everything below is already defined there.
+- The app uses the **Kata design system**. `app/src/styles.css` imports `app/src/styles/kata/` once; it carries the built-in "sumi-ink" brand (`tokens/brand.css`), IBM Plex fonts, all tokens, and the `.k-*` component classes.
+- **Every colour, the fonts and the radius come from the brand.** The brand bundle's 35 tokens arrive as `--brand-*` (light on `:root`, dark on `:root.dark`); `tokens/colors.css` and `tokens/brand-shape.css` derive Kata's tokens from them. Never write a brand value into those files or a component: `tokens/brand.css` is generated (`KATA_BLESS_BRAND=1 cargo test -p kata-app the_default_brand_stylesheet_is_fresh`), and a bundle replaces it at start-up (see the README's "Branding the Workbench"). The app-shell layout lives in `app/src/styles/kata/workbench.css`. Everything below is already defined there.
 - **Style only against the CSS custom properties. Never hard-code a hex value.** The accent must stay a single-token change. `npx stylelint "src/**/*.css"` enforces it.
 
 ## Non-negotiables
 
-- **Theme:** dark only — warm sumi-ink surfaces (`--surface-app/-panel/-card/-inset`), washi-paper text (`--text-primary/-secondary/-muted/-faint`). Never pure black/white, never a light theme.
-- **Accent:** one — **Hanada azure** `--accent` (#1e92d8). Run button, focus rings, links, active segments, the seal, selection. One primary action per view.
+- **Theme:** every brand has a light and a dark theme, switched from the status bar; the built-in brand opens dark — warm sumi-ink surfaces (`--surface-app/-panel/-card/-inset`), washi-paper text (`--text-primary/-secondary/-muted/-faint`). Style against the semantic tokens so both themes work; never pure black/white.
+- **Accent:** one — `--accent`, the brand's `primary` (**Hanada azure** #1e92d8 in the built-in dark theme). Run button, focus rings, links, active segments, selection. One primary action per view. The toolbar seal is the brand's mark (`--brand-mark`).
 - **Status:** the andon set — `--success` jade / `--warning` amber / `--error` crimson. Never reuse the accent for status; always pair a status color with a dot **and** a label.
 - **Type:** `--font-sans` (IBM Plex Sans) for UI; `--font-mono` (IBM Plex Mono) for all data — spec keys, paths, model ids, exit codes, cost, the event stream, uppercase micro-labels. **13px UI base** — do not drift up.
 - **Surfaces:** inputs are *inset* (darker than their card); cards are **flat at rest** (no shadow); shadows only for floating things (dialogs, popovers, toasts). Tight radii, hairline borders. No gradients, images, textures, or glass in chrome.
@@ -25,7 +26,7 @@ Keep every session on the Workbench on-brand and on-convention. The Kata design 
 
 ## Where things live
 
-- Tokens: `app/src/styles/kata/tokens/{colors,typography,spacing}.css`
+- Tokens: `app/src/styles/kata/tokens/{brand,colors,typography,spacing,brand-shape}.css` (`brand.css` is generated from `app/src-tauri/brand/kata/`)
 - Component classes: `app/src/styles/kata/components.css`; base: `base.css`; shell layout: `workbench.css`
 - Self-hosted fonts: `app/src/styles/kata/fonts/` + `app/src/styles/kata/fonts.css` (CSP blocks the CDN — the woff2 files are vendored and came from `@fontsource/ibm-plex-sans` and `@fontsource/ibm-plex-mono`, which are no longer dependencies; install them temporarily to refresh)
 - Presentational components: `app/src/app/ui/` (inputs and outputs only, no injection); routed screens: `app/src/app/workbench/`, `app/src/app/library/`, `app/src/app/mode/` and `app/src/app/changes/` (the host of the package's `KataChangesScreen`, `app/src/app/runner/`), each a thin component over a component-scoped ViewModel

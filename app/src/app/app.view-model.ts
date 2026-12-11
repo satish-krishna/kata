@@ -6,6 +6,7 @@ import type { RunningLine } from '../bindings/RunningLine';
 import { KataTransport } from './core/transport/kata-transport';
 import { ToastStore } from './core/toast/toast.store';
 import { VersionsStore } from './core/versions/versions.store';
+import { BrandStore } from './core/brand/brand.store';
 import { zoomStepFor } from './lib/zoom-keys';
 
 /** The deepest route the router has activated. */
@@ -19,6 +20,12 @@ export class AppViewModel {
   private readonly toasts = inject(ToastStore);
   private readonly router = inject(Router);
   private readonly versionsStore = inject(VersionsStore);
+  private readonly brandStore = inject(BrandStore);
+
+  /** The refused brand bundle and its problems, shown in place of every screen; null when the brand is fine. */
+  readonly brandProblem = this.brandStore.problem;
+  /** The theme the window shows. */
+  readonly theme = this.brandStore.theme;
 
   /** The running changes the window's close asked about; null while nothing is asked. */
   readonly closeAsk = signal<RunningLine[] | null>(null);
@@ -53,6 +60,11 @@ export class AppViewModel {
   /** The window regained focus: an hoshin update or removal made elsewhere shows now. */
   windowFocused(): void {
     void this.versionsStore.refresh();
+  }
+
+  /** The status bar's switch between the light and the dark theme. */
+  toggleTheme(): Promise<void> {
+    return this.brandStore.toggleTheme();
   }
 
   /** Clicking the line copies both versions as plain text. */

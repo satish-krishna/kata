@@ -68,6 +68,7 @@ A thin CLI over `kata-core` with seven subcommands:
 - `runs`: the table of live runs and the claim rule (never two runs in one folder, and one run at a time).
 - `history`: every live run's events from its start, so a screen opened late replays the whole run.
 - `close_guard`: closing the Workbench asks first, naming every live run, and cancels them all on a confirm (`CloseOutcome`).
+- `brand`: the brand bundle (Dojo's `brand.json`, `schemaVersion` 1) the Workbench runs under: found from `KATA_BRAND`, then `<kata-home>/brand/`, then the built-in bundle in `app/src-tauri/brand/kata/`; checked (every colour token for both themes, assets inside the bundle, WCAG AA contrast) and rendered to the `--brand-*` stylesheet. `get_brand` answers a `BrandLoad`; `set_theme` remembers the light or dark theme in `<kata-home>/workbench/theme.json`. Its tests keep `app/src/styles/kata/tokens/brand.css` equal to the built-in bundle rendered, and accept Dojo's sample bundles (`tests/brands/`).
 - `versions`, `zoom`.
 
 ## `app/src`: the Workbench frontend
@@ -75,6 +76,7 @@ A thin CLI over `kata-core` with seven subcommands:
 - Routes: `` (the Workbench: compose the run-spec on the left, observe the run on the right), `/library`, `/mode` (the mode choice; its AI-SDLC mode opens `/changes`) and `/changes` (`KataChangesScreen` over the Tauri `changes_*` commands; `?folder=` and `?change=<system>/<change>` open one directly).
 - The change screens' runs go through the same `run_spec` sidecar path, over `app/src/app/changes/workbench-changes.ts`; their browser fixtures are `app/src/app/lib/changes-mock.ts`.
 - Every backend call goes through the abstract `KataTransport` (`app/src/app/core/transport/`). `provideKataTransport` picks `TauriTransport` (`invoke`/`listen`) under Tauri and `MockTransport` (fixtures and a scripted run timeline from `app/src/app/lib/mock.ts`) in a plain browser, once at bootstrap.
+- `BrandStore` (`app/src/app/core/brand/brand.store.ts`) asks for the brand in an app initializer, before the first screen renders, and applies it: the brand stylesheet after `styles.css`, the bundle's fonts, the favicon, the title and the `dark` class on `<html>`. A refused bundle shows `BrandProblemPage` in place of every screen. The Workbench's colour, font and radius tokens (`tokens/colors.css`, `tokens/brand-shape.css`) derive from `--brand-*`, so a bundle restyles every screen.
 - `RunStore` (`app/src/app/core/run/run.store.ts`) folds the relayed `KataEvent`s into run state. Each routed screen is a thin component over a component-scoped ViewModel that reads the stores and calls the transport.
 - `app/src/app/runner/`: the `@satish-krishna/kata-runner` package. `KataRunnerScreen`, its ViewModel and the `KataRunnerBackend` port the host implements (list, start, a run's events from its first one, `answer`, `decide`, `say`, `cancel`, plus `kata catalog` and `kata validate`); it reuses the Workbench's compose and observe panes and `reduce`. `KataChangesScreen` ships under `provideKataChanges({ backend, runner, host })` (`changes-backend.ts`), whose `backend` a web host implements over `kata changes` (`IKataChanges`).
 

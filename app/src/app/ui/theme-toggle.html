@@ -1,0 +1,3 @@
+<button hlmBtn variant="bare" size="bare" type="button" class="wb-statusbar__item wb-statusbar__theme" [attr.aria-label]="label()" [title]="label()" (click)="toggle.emit()">
+  <ng-icon [name]="theme() === 'dark' ? 'lucideSun' : 'lucideMoon'" size="13" />
+</button>

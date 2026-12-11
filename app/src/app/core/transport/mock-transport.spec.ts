@@ -205,6 +205,19 @@ describe('MockTransport versions', () => {
     });
   });
 
+  it('answers the built-in brand, dark, and remembers a picked theme', async () => {
+    await withDemo(null, async (t) => {
+      expect(await t.brand()).toMatchObject({ kind: 'ready', brand: { shortName: 'Kata', theme: 'dark', source: 'built-in' } });
+      await t.setTheme('light');
+      expect(await t.brand()).toMatchObject({ kind: 'ready', brand: { theme: 'light' } });
+    });
+  });
+
+  it('opens light under ?demo=light and answers a refused bundle under ?demo=brand-problem', async () => {
+    await withDemo('light', async (t) => expect(await t.brand()).toMatchObject({ brand: { theme: 'light' } }));
+    await withDemo('brand-problem', async (t) => expect((await t.brand()).kind).toBe('problem'));
+  });
+
   it('copyText writes the text to the clipboard', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal('navigator', { clipboard: { writeText } });
