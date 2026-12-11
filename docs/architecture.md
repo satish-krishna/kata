@@ -48,8 +48,8 @@ For hoshin 3.x: open a git repository and work from its `intent/` folder. The Wo
 - `permissions`: `rule_path`, the one owner of claude's rule shape for a path.
 - `git`: the libgit2 reads `repo` needs.
 - `frontmatter`: front matter reads and the status edit.
-- `store`: the Workbench's mode choice and Jira switch in `<KATA_HOME>/workbench/settings.json`.
-- `jira`: Jira tickets over Jira's REST API, Cloud and Data Center. `intent/<system>/jira.json` names the site, the project, and the field mappings and defaults. The token lives in the OS credential store (service `kata`, account `jira:<host>`) or `KATA_JIRA_TOKEN`, never in a file, a run-spec, an event or a log. A new change can start from a ticket, and a ticket moves only when the engineer clicks Move ticket.
+- `store`: the Workbench's mode choice, tickets switch and Jira email in `<KATA_HOME>/workbench/settings.json`.
+- `tracker`: tickets, from one tracker per system. `config` reads `intent/<system>/tracker.json` (Jira or a GitHub project, the site, the project, and the field mappings and defaults; a leftover `jira.json` reads as Jira until the next save replaces it). `jira` talks to Jira's REST API, Cloud and Data Center; `github` talks to GitHub's GraphQL API for Projects v2, where a move sets the project's Status field. `token` keeps each token in the OS credential store (service `kata`, account `jira:<host>` or `github:<host>`) or takes it from `KATA_JIRA_TOKEN` or `KATA_GITHUB_TOKEN`, never from a file, a run-spec, an event or a log. A new change can start from a ticket, and a ticket moves only when the engineer clicks Move ticket.
 - `testutil`: git fixtures, compiled for tests only.
 
 ## `crates/kata-cli`: the `kata` binary
@@ -58,7 +58,7 @@ A thin CLI over `kata-core` with seven subcommands:
 
 - `init`, `validate`, `catalog`, `run`, `bundle`.
 - `preview`: the run preview as JSON, through `given::resolve`; the call the Workbench's `preview_run` makes.
-- `changes`: the hoshin 3.x repository mode for other hosts, over `kata_sdlc::repo`, each printing JSON: `ready`, `repo`, `show`, `context`, `diff`, `set`, `delete`, `check`, `runspec`, and `ticket` (`status`, `show`, `transitions`, `move`, `whoami`, `site`, which writes a system's `jira.json` site and project, the first time too, and `login`, which reads the token from standard input). Jira is on for a call through `KATA_JIRA_ENABLED` and `KATA_JIRA_EMAIL`.
+- `changes`: the hoshin 3.x repository mode for other hosts, over `kata_sdlc::repo`, each printing JSON: `ready`, `repo`, `show`, `context`, `diff`, `set`, `delete`, `check`, `runspec`, and `ticket` (`status`, `show`, `moves`, `move`, `whoami`, `setup`, which writes a system's `tracker.json` from a `TrackerSetup`, the first time too, and `login --tracker`, which reads the token from standard input). Tickets are on for a call through `KATA_TICKETS_ENABLED`, with the Jira email in `KATA_JIRA_EMAIL`.
 - A hidden `mcp-ask` that every run depends on for `ask_user`; claude launches it as `<current exe> mcp-ask`.
 
 ## `app/src-tauri`: the Workbench backend (`kata-app`)

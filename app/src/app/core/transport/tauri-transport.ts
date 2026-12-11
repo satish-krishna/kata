@@ -6,10 +6,6 @@ import type { HoshinKnowledge } from '@bindings/HoshinKnowledge';
 import type { HoshinReadiness } from '@bindings/HoshinReadiness';
 import type { HoshinRepoView } from '@bindings/HoshinRepoView';
 import type { HoshinRunRequest } from '@bindings/HoshinRunRequest';
-import type { JiraSettings } from '@bindings/JiraSettings';
-import type { JiraStatus } from '@bindings/JiraStatus';
-import type { JiraTicket } from '@bindings/JiraTicket';
-import type { JiraTransition } from '@bindings/JiraTransition';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { open, save } from '@tauri-apps/plugin-dialog';
@@ -25,6 +21,12 @@ import type { ZoomStep } from '../../lib/zoom-keys';
 import type { HistoryEntry } from '@bindings/HistoryEntry';
 import type { CloseOutcome } from '@bindings/CloseOutcome';
 import { KataTransport } from './kata-transport';
+import type { Ticket } from '@bindings/Ticket';
+import type { TicketMove } from '@bindings/TicketMove';
+import type { TicketSettings } from '@bindings/TicketSettings';
+import type { TicketStatus } from '@bindings/TicketStatus';
+import type { TrackerKind } from '@bindings/TrackerKind';
+import type { TrackerSetup } from '@bindings/TrackerSetup';
 
 /** The Tauri functions the transport needs, injectable so tests need no module mocking. */
 export interface TauriIpc {
@@ -84,16 +86,16 @@ export class TauriTransport extends KataTransport {
   changesDelete(folder: string, system: string, change: string) { return this.ipc.invoke<HoshinRepoView>('changes_delete', { folder, system, change }); }
   changesCheck(folder: string, system: string, change: string) { return this.ipc.invoke<HoshinCheck[]>('changes_check', { folder, system, change }); }
   changesRunSpec(folder: string, request: HoshinRunRequest) { return this.ipc.invoke<RunSpec>('changes_runspec', { folder, request }); }
-  jiraStatus(folder: string) { return this.ipc.invoke<JiraStatus>('jira_status', { folder }); }
-  jiraTicket(folder: string, system: string, key: string) { return this.ipc.invoke<JiraTicket>('jira_ticket', { folder, system, key }); }
-  jiraTransitions(folder: string, system: string, key: string) { return this.ipc.invoke<JiraTransition[]>('jira_transitions', { folder, system, key }); }
-  jiraMove(folder: string, system: string, key: string, transition: string) {
-    return this.ipc.invoke<JiraTicket>('jira_move', { folder, system, key, transition });
+  ticketStatus(folder: string) { return this.ipc.invoke<TicketStatus>('ticket_status', { folder }); }
+  ticketShow(folder: string, system: string, key: string) { return this.ipc.invoke<Ticket>('ticket_show', { folder, system, key }); }
+  ticketMoves(folder: string, system: string, key: string) { return this.ipc.invoke<TicketMove[]>('ticket_moves', { folder, system, key }); }
+  ticketMove(folder: string, system: string, key: string, id: string) {
+    return this.ipc.invoke<Ticket>('ticket_move', { folder, system, key, id });
   }
-  jiraWhoami(folder: string, system: string) { return this.ipc.invoke<string>('jira_whoami', { folder, system }); }
-  jiraSaveSettings(settings: JiraSettings) { return this.ipc.invoke<Settings>('jira_save_settings', { settings }); }
-  jiraSaveToken(host: string, token: string) { return this.ipc.invoke<void>('jira_save_token', { host, token }); }
-  jiraSaveSite(folder: string, system: string, host: string, project: string | null) {
-    return this.ipc.invoke<JiraStatus>('jira_save_site', { folder, system, host, project });
+  ticketWhoami(folder: string, system: string) { return this.ipc.invoke<string>('ticket_whoami', { folder, system }); }
+  ticketSaveSettings(settings: TicketSettings) { return this.ipc.invoke<Settings>('ticket_save_settings', { settings }); }
+  ticketSaveToken(kind: TrackerKind, host: string, token: string) { return this.ipc.invoke<void>('ticket_save_token', { kind, host, token }); }
+  ticketSaveSetup(folder: string, system: string, setup: TrackerSetup) {
+    return this.ipc.invoke<TicketStatus>('ticket_save_setup', { folder, system, setup });
   }
 }

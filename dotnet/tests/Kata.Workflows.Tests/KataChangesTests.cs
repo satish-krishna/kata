@@ -105,44 +105,53 @@ public sealed class KataChangesTests : IDisposable
     }
 
     [Fact]
-    public async Task Ticket_calls_pass_their_arguments_and_the_jira_switch()
+    public async Task Ticket_calls_pass_their_arguments_and_the_tickets_switch()
     {
-        var jira = new KataJiraAccess(true, "dev@shop.test");
+        var tickets = new KataTicketAccess(true, "dev@shop.test");
+        var github = new System.Text.Json.Nodes.JsonObject
+        {
+            ["tracker"] = "github",
+            ["host"] = "https://github.com",
+            ["owner"] = "shop",
+            ["number"] = 3,
+            ["repository"] = "shop/app",
+            ["statusField"] = null,
+        };
 
-        var status = await Changes().TicketStatusAsync("/repo", jira);
-        var show = await Changes().TicketShowAsync("/repo", "demo", "SHOP-12", jira);
-        var moves = await Changes().TicketTransitionsAsync("/repo", "demo", "SHOP-12", jira);
-        var move = await Changes().TicketMoveAsync("/repo", "demo", "SHOP-12", "31", jira);
-        var whoami = await Changes().TicketWhoamiAsync("/repo", "demo", jira);
-        var site = await Changes().TicketSiteAsync("/repo", "demo", "https://shop.atlassian.net", "SHOP", jira);
-        var noProject = await Changes().TicketSiteAsync("/repo", "demo", "https://shop.atlassian.net", null, jira);
+        var status = await Changes().TicketStatusAsync("/repo", tickets);
+        var show = await Changes().TicketShowAsync("/repo", "demo", "#12", tickets);
+        var moves = await Changes().TicketMovesAsync("/repo", "demo", "SHOP-12", tickets);
+        var move = await Changes().TicketMoveAsync("/repo", "demo", "SHOP-12", "31", tickets);
+        var whoami = await Changes().TicketWhoamiAsync("/repo", "demo", tickets);
+        var setup = await Changes().TicketSetupAsync("/repo", "demo", github, tickets);
 
-        new[] { status, show, moves, move, whoami, site, noProject }.Should().OnlyContain(r => r.Ok);
+        new[] { status, show, moves, move, whoami, setup }.Should().OnlyContain(r => r.Ok);
         if (!OperatingSystem.IsWindows())
         {
             Args(status).Should().Equal("ticket", "status", "/repo");
-            Args(show).Should().Equal("ticket", "show", "/repo", "demo", "SHOP-12");
-            Args(moves).Should().Equal("ticket", "transitions", "/repo", "demo", "SHOP-12");
+            Args(show).Should().Equal("ticket", "show", "/repo", "demo", "#12");
+            Args(moves).Should().Equal("ticket", "moves", "/repo", "demo", "SHOP-12");
             Args(move).Should().Equal("ticket", "move", "/repo", "demo", "SHOP-12", "31");
             Args(whoami).Should().Equal("ticket", "whoami", "/repo", "demo");
-            Args(site).Should().Equal("ticket", "site", "/repo", "demo", "--host", "https://shop.atlassian.net", "--project", "SHOP");
-            Args(noProject).Should().Equal("ticket", "site", "/repo", "demo", "--host", "https://shop.atlassian.net");
-            show.Answer!["jira"]!.GetValue<string>().Should().Be("1");
+            Args(setup).Should().HaveCount(5);
+            Args(setup)[1].Should().Be("setup");
+            System.Text.Json.Nodes.JsonNode.Parse(Args(setup)[4])!["owner"]!.GetValue<string>().Should().Be("shop");
+            show.Answer!["tickets"]!.GetValue<string>().Should().Be("1");
             show.Answer!["email"]!.GetValue<string>().Should().Be("dev@shop.test");
         }
     }
 
     [Fact]
-    public async Task A_new_change_s_run_spec_passes_jira_switched_off()
+    public async Task A_new_change_s_run_spec_passes_tickets_switched_off()
     {
         var request = new System.Text.Json.Nodes.JsonObject { ["kind"] = "new", ["system"] = "demo", ["ticket"] = "SHOP-12" };
 
-        var result = await Changes().RunSpecAsync("/repo", request, new KataJiraAccess(false));
+        var result = await Changes().RunSpecAsync("/repo", request, new KataTicketAccess(false));
 
         result.Ok.Should().BeTrue();
         if (!OperatingSystem.IsWindows())
         {
-            result.Answer!["jira"]!.GetValue<string>().Should().Be("0");
+            result.Answer!["tickets"]!.GetValue<string>().Should().Be("0");
             result.Answer!["email"]!.GetValue<string>().Should().BeEmpty();
         }
     }
@@ -150,12 +159,12 @@ public sealed class KataChangesTests : IDisposable
     [Fact]
     public async Task Login_sends_the_token_on_standard_input_never_as_an_argument()
     {
-        var result = await Changes().TicketLoginAsync("https://shop.atlassian.net", "s3cret");
+        var result = await Changes().TicketLoginAsync(KataTracker.GitHub, "https://github.com", "s3cret");
 
         result.Ok.Should().BeTrue();
         if (!OperatingSystem.IsWindows())
         {
-            Args(result).Should().Equal("ticket", "login", "--host", "https://shop.atlassian.net");
+            Args(result).Should().Equal("ticket", "login", "--tracker", "github", "--host", "https://github.com");
             result.Answer!["stdin"]!.GetValue<string>().Should().Be("s3cret");
         }
     }

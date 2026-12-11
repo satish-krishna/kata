@@ -6,7 +6,8 @@ import type { HoshinAction } from "./HoshinAction";
  */
 export type HoshinRunRequest = { "kind": "context", system: string, } | { "kind": "newChange", system: string, description: string, 
 /**
- * A Jira ticket key (`KATA-42`): Kata reads the ticket and starts the intent from its text.
+ * A ticket of the system's tracker (`KATA-42`, `#42`, `owner/repo#42`): Kata reads it and starts the intent
+ * from its text.
  */
 ticket?: string, } | { "kind": "change", system: string, change: string, action: HoshinAction, 
 /**

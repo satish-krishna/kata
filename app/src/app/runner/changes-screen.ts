@@ -61,7 +61,7 @@ import { MarkdownBody } from '../ui/markdown-body';
 import { ObservePane } from '../ui/observe-pane';
 import { RunPreviewDialog } from '../ui/run-preview-dialog';
 import { Segmented } from '../ui/segmented';
-import type { JiraTicket } from '@bindings/JiraTicket';
+import type { Ticket } from '@bindings/Ticket';
 import { KataChangesScreenViewModel, NEEDS_YOU_SECTION, changesSection, knowledgeSection, type FileScope, type PaneItem } from './changes-screen.view-model';
 
 /**
@@ -140,7 +140,7 @@ export class KataChangesScreen {
   ];
 
   /** A ticket as the new change's preview shows it: its key and summary, type and status, text and mapped fields. */
-  protected ticketMarkdown(t: JiraTicket): string {
+  protected ticketMarkdown(t: Ticket): string {
     const meta = [t.issueType, t.status].filter((v): v is string => v !== null).join(' · ');
     const parts = [`## ${t.key} · ${t.summary}`];
     if (meta) parts.push(`*${meta}*`);
@@ -149,9 +149,9 @@ export class KataChangesScreen {
     return parts.join('\n\n');
   }
 
-  /** Escape and a backdrop click close the Jira settings from inside; treat that as Cancel. */
-  protected onJiraSettingsState(state: BrnDialogState): void {
-    if (state === 'closed' && this.vm.jiraSettingsOpen()) this.vm.closeJiraSettings();
+  /** Escape and a backdrop click close the ticket settings from inside; treat that as Cancel. */
+  protected onTicketSettingsState(state: BrnDialogState): void {
+    if (state === 'closed' && this.vm.ticketSettingsOpen()) this.vm.closeTicketSettings();
   }
 
   protected text(event: Event): string {

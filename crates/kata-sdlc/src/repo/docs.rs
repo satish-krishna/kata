@@ -53,7 +53,7 @@ pub struct HoshinIntent {
     pub date: Option<String>,
     pub scope: Option<String>,
     pub status: HoshinDocStatus,
-    /// The Jira ticket the change came from: the front matter's `ticket` line.
+    /// The ticket the change came from (`KATA-42`, `owner/repo#42`): the front matter's `ticket` line.
     pub ticket: Option<String>,
 }
 

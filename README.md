@@ -58,14 +58,15 @@ The change screens are laid out like a desktop agent app, and nothing shows twic
 
 The same screens ship in `@satish-krishna/kata-runner` for web hosts (Dojo hosts them over `kata changes` through `Kata.Workflows`), branded through the `--kr-color-*` tokens.
 
-### Optional: Jira tickets
+### Optional: tickets from Jira or GitHub Projects
 
-Switched off until you turn it on. With it on, a change can start from a Jira ticket and the ticket moves on when you say so. Kata talks to Jira's REST API itself, Jira Cloud and Data Center both, and finds out which one from the site.
+Switched off until you turn it on. With it on, a change can start from a ticket and the ticket moves on when you say so. Each system uses one tracker, never both: Jira (Cloud or Data Center, which Kata tells apart by asking the site) or a GitHub project (Projects v2, on GitHub.com or GitHub Enterprise Server). Kata talks to the tracker's web API itself.
 
-- **Per repository:** `intent/<system>/jira.json` names the site, the project and the ticket fields to read, custom fields included. You set the site and project in the Jira settings (the gear beside the repository), the first time too, and Kata writes the file for you; commit it so the team shares it. Fields are added in the file. Each field has an `as` heading for the intent run, a `default` for when the ticket moves, or both:
+- **Per repository:** `intent/<system>/tracker.json` names the tracker, its site and project, and the ticket fields to read, custom fields included. You choose the tracker and set its site and project in the ticket settings (the gear beside the repository), the first time too, and Kata writes the file for you; commit it so the team shares it. Fields are added in the file. Each field has an `as` heading for the intent run, a `default` for when the ticket moves, or both:
 
   ```json
   {
+    "tracker": "jira",
     "host": "https://shop.atlassian.net",
     "project": "SHOP",
     "fields": [
@@ -75,17 +76,32 @@ Switched off until you turn it on. With it on, a change can start from a Jira ti
   }
   ```
 
-- **Per machine:** the switch and your Atlassian email (Cloud) are in the same Jira settings. The API token (Cloud) or personal access token (Data Center) is kept in the OS credential store under service `kata`, account `jira:<host>`, and never in a file, a run-spec, an event or a log. `KATA_JIRA_TOKEN` overrides the stored token.
-- **New change:** type the ticket key, press **Look up** to read it, and add your own notes if you want. The intent run gets the ticket as quoted material and records `ticket: <KEY>` in the intent.
-- **Move ticket:** the change page shows the ticket's status and a link to it. **Move ticket** lists the moves Jira offers right now. The one you pick fills the `jira.json` defaults the move accepts, and never overwrites a value the ticket already has. A ticket moves only when you click.
+  ```json
+  {
+    "tracker": "github",
+    "project": { "owner": "acme", "number": 3 },
+    "repository": "acme/shop",
+    "fields": [
+      { "field": "Priority", "as": "Priority" },
+      { "field": "Iteration", "default": "@current" },
+      { "field": "Size", "default": "M", "on": ["In Progress"] }
+    ]
+  }
+  ```
 
-Other hosts get the same features through `kata changes ticket` (`status`, `show`, `transitions`, `move`, `whoami`, `site`, and `login`, which reads the token from standard input) and the `Ticket*Async` calls of `Kata.Workflows`. Creating tickets is not in this version.
+  For GitHub, `host` defaults to `https://github.com`, `repository` lets you type `#42` for an issue, `statusField` names the single-select field a ticket's status lives in (`Status` by default), and `on` limits a default to moves into the statuses it names. A system set up before `tracker.json` keeps working from its `jira.json` until the next save, which replaces it.
+
+- **Per machine:** the switch and your Atlassian email (Jira Cloud) are in the same ticket settings. Tokens are kept in the OS credential store under service `kata`, account `jira:<host>` or `github:<host>`, and never in a file, a run-spec, an event or a log. `KATA_JIRA_TOKEN` and `KATA_GITHUB_TOKEN` override the stored tokens; `GITHUB_TOKEN` and `GH_TOKEN` are never read. A GitHub project you own yourself needs a classic token with the `project` scope (and `repo` for private repositories); an organization's project also takes a fine-grained token with the Projects permission. Kata never runs `gh` for this, though you can paste the output of `gh auth token` if that login has the `project` scope.
+- **New change:** type the ticket (`SHOP-7`, `#42` or `acme/shop#42`), press **Look up** to read it, and add your own notes if you want. The intent run gets the ticket as quoted material and records `ticket: <key>` in the intent.
+- **Move ticket:** the change page shows the ticket's status and a link to it. **Move ticket** lists the moves the ticket can make now: Jira's transitions, or every other Status option of the GitHub project (an issue not on the project yet is added to it by the move). The move fills the `tracker.json` defaults it takes, and never overwrites a value the ticket already has. A ticket moves only when you click, and Kata never opens or closes a GitHub issue.
+
+Other hosts get the same features through `kata changes ticket` (`status`, `show`, `moves`, `move`, `whoami`, `setup`, and `login`, which reads the token from standard input) and the `Ticket*Async` calls of `Kata.Workflows`. Creating tickets is not in this version.
 
 | Start a change from a ticket | The ticket on its change |
 | --- | --- |
 | ![A new change with ticket SHOP-7 looked up and the engineer's notes](docs/images/jira-new-change.png) | ![A change showing ticket SHOP-12, its status and a link](docs/images/jira-ticket.png) |
-| **Move ticket** | **Jira settings** |
-| ![The moves Jira offers SHOP-12](docs/images/jira-move.png) | ![The Jira settings dialog with the switch, the email, and each system's site, project and token](docs/images/jira-settings.png) |
+| **Move ticket** | **Ticket settings** |
+| ![The moves Jira offers SHOP-12](docs/images/jira-move.png) | ![The ticket settings dialog with the switch, the email, and each system's tracker, site, project and token](docs/images/jira-settings.png) |
 
 ### Building a change
 
@@ -153,7 +169,7 @@ $ kata run triage.kata.toml
 {"type":"run.completed","exit_code":0, ...}
 ```
 
-The CLI has six more verbs: `kata init` (scaffold a starter spec, above), `kata validate <spec>` (pure validation), `kata preview <spec>` (what a run of the spec would start with, as JSON: the Workbench's run preview), `kata catalog` (discover installed skills/plugins as JSON), `kata bundle <spec>` (vendor a portable bundle — see below), and `kata changes` (the AI-SDLC mode's repository reads and actions as JSON, for other hosts, including `kata changes ticket` for Jira). `kata run --full-payloads` adds the raw tool input and output to `tool.use` and `tool.result` events, each capped at 256 KB; it is off by default to keep CI logs lean.
+The CLI has six more verbs: `kata init` (scaffold a starter spec, above), `kata validate <spec>` (pure validation), `kata preview <spec>` (what a run of the spec would start with, as JSON: the Workbench's run preview), `kata catalog` (discover installed skills/plugins as JSON), `kata bundle <spec>` (vendor a portable bundle — see below), and `kata changes` (the AI-SDLC mode's repository reads and actions as JSON, for other hosts, including `kata changes ticket` for Jira and GitHub Projects). `kata run --full-payloads` adds the raw tool input and output to `tool.use` and `tool.result` events, each capped at 256 KB; it is off by default to keep CI logs lean.
 
 Two optional tables shape the child's environment. `[auth]` holds `bare` (the empty room, default `true`) and `token_env`, the name of a host environment variable whose value is forwarded to claude as `ANTHROPIC_API_KEY` under a bare run; the secret itself never enters the spec. `env` sets variables on the claude child (name to literal value) and `env_remove` unsets names, applied last so removal wins; neither touches the host process.
 

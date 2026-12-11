@@ -24,33 +24,33 @@ function run(settings: Settings, beforeGuard?: (s: ModeStore) => Promise<void>) 
 
 describe('modeGuard', () => {
   it('sends a first launch with no saved mode to /mode', async () => {
-    const { go, url } = run({ mode: null, remember: true, jira: { enabled: false, email: null } });
+    const { go, url } = run({ mode: null, remember: true, tickets: { enabled: false, jiraEmail: null } });
     expect(url(await go())).toBe('/mode');
   });
 
   it('opens a remembered AI-SDLC mode at /changes', async () => {
-    const { go, url } = run({ mode: 'sdlc', remember: true, jira: { enabled: false, email: null } });
+    const { go, url } = run({ mode: 'sdlc', remember: true, tickets: { enabled: false, jiraEmail: null } });
     expect(url(await go())).toBe('/changes');
   });
 
   it('lets a remembered workbench mode through', async () => {
-    const { go } = run({ mode: 'workbench', remember: true, jira: { enabled: false, email: null } });
+    const { go } = run({ mode: 'workbench', remember: true, tickets: { enabled: false, jiraEmail: null } });
     expect(await go()).toBe(true);
   });
 
   it('lets an un-remembered sdlc mode through to the workbench', async () => {
-    const { go } = run({ mode: 'sdlc', remember: false, jira: { enabled: false, email: null } });
+    const { go } = run({ mode: 'sdlc', remember: false, tickets: { enabled: false, jiraEmail: null } });
     expect(await go()).toBe(true);
   });
 
   it('redirects a remembered sdlc launch once, then lets the operator through', async () => {
-    const { go, url } = run({ mode: 'sdlc', remember: true, jira: { enabled: false, email: null } });
+    const { go, url } = run({ mode: 'sdlc', remember: true, tickets: { enabled: false, jiraEmail: null } });
     expect(url(await go())).toBe('/changes');
     expect(await go()).toBe(true);
   });
 
   it('falls back to /mode when the settings read fails, and a later load retries', async () => {
-    const good: Settings = { mode: 'workbench', remember: true, jira: { enabled: false, email: null } };
+    const good: Settings = { mode: 'workbench', remember: true, tickets: { enabled: false, jiraEmail: null } };
     const sdlcSettings = vi.fn().mockRejectedValueOnce(new Error('disk')).mockResolvedValue(good);
     TestBed.configureTestingModule({
       providers: [provideRouter([]), { provide: KataTransport, useValue: { sdlcSettings, sdlcSaveSettings: () => Promise.resolve() } }],
@@ -65,7 +65,7 @@ describe('modeGuard', () => {
   });
 
   it('stops redirecting once the operator has chosen this session', async () => {
-    const { go } = run({ mode: null, remember: false, jira: { enabled: false, email: null } }, async (s) => {
+    const { go } = run({ mode: null, remember: false, tickets: { enabled: false, jiraEmail: null } }, async (s) => {
       await s.choose('workbench', false);
     });
     expect(await go()).toBe(true);

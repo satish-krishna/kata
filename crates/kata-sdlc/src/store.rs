@@ -30,19 +30,24 @@ pub enum Mode {
 pub struct Settings {
     pub mode: Option<Mode>,
     pub remember: bool,
-    /// Jira for the AI-SDLC mode. The token is never here: it lives in the credential store.
-    pub jira: JiraSettings,
+    /// Tickets (Jira or GitHub Projects) for the AI-SDLC mode. No token is ever here: they live in the credential
+    /// store.
+    #[serde(alias = "jira")]
+    pub tickets: TicketSettings,
 }
 
-/// The engineer's Jira switch and Atlassian email. Off by default.
+/// The engineer's tickets switch, for whichever tracker each system uses, and the Atlassian email Jira Cloud signs
+/// in with. Off by default.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Default)]
 #[serde(default)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "ts", ts(export, export_to = "../../../app/src/bindings/"))]
-pub struct JiraSettings {
+pub struct TicketSettings {
     pub enabled: bool,
-    /// The email Jira Cloud signs in with; Data Center needs none.
-    pub email: Option<String>,
+    /// The email Jira Cloud signs in with; Jira Data Center and GitHub need none.
+    #[serde(rename = "jiraEmail", alias = "email")]
+    #[cfg_attr(feature = "ts", ts(rename = "jiraEmail"))]
+    pub jira_email: Option<String>,
 }
 
 /// `<kata-home>/workbench`. Mirrors kata-core's home resolution: `KATA_HOME` if
@@ -86,8 +91,8 @@ mod tests {
         let saved = std::env::var_os("KATA_HOME");
         std::env::set_var("KATA_HOME", home.path());
         let start = load_settings();
-        assert!(!start.jira.enabled);
-        assert_eq!(start.jira.email, None);
+        assert!(!start.tickets.enabled);
+        assert_eq!(start.tickets.jira_email, None);
         match saved {
             Some(v) => std::env::set_var("KATA_HOME", v),
             None => std::env::remove_var("KATA_HOME"),
@@ -102,9 +107,9 @@ mod tests {
         let saved = std::env::var_os("KATA_HOME");
         std::env::set_var("KATA_HOME", home.path());
         let mut s = load_settings();
-        s.jira = JiraSettings {
+        s.tickets = TicketSettings {
             enabled: true,
-            email: Some("dev@acme.test".into()),
+            jira_email: Some("dev@acme.test".into()),
         };
         save_settings(&s).unwrap();
         let text = std::fs::read_to_string(home.path().join("workbench").join(SETTINGS)).unwrap();
@@ -152,5 +157,18 @@ mod tests {
             Some(v) => std::env::set_var("KATA_HOME", v),
             None => std::env::remove_var("KATA_HOME"),
         }
+    }
+
+    #[test]
+    fn settings_saved_before_github_keep_the_jira_switch_and_email() {
+        let s: Settings =
+            serde_json::from_str(r#"{"jira":{"enabled":true,"email":"dev@acme.test"}}"#).unwrap();
+        assert!(s.tickets.enabled);
+        assert_eq!(s.tickets.jira_email.as_deref(), Some("dev@acme.test"));
+        let text = serde_json::to_string(&s).unwrap();
+        assert!(
+            text.contains(r#""tickets":{"enabled":true,"jiraEmail":"dev@acme.test"}"#),
+            "{text}"
+        );
     }
 }

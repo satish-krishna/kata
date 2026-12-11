@@ -212,12 +212,12 @@ async function capture(base) {
   await cp.locator("[data-moves] [data-move]").first().waitFor();
   await changeShot(cp, "jira-move");
   await cp.locator("[data-new-change]").first().click();
-  await cp.getByLabel("Jira ticket").fill("SHOP-7");
+  await cp.getByLabel("Ticket", { exact: true }).fill("SHOP-7");
   await cp.locator("[data-look-up-ticket]").click();
   await cp.locator("[data-ticket-preview]").waitFor();
   await cp.getByLabel("What the change is for").fill("Only orders from the last 90 days for now.");
   await changeShot(cp, "jira-new-change");
-  await cp.locator("[data-jira-settings]").click();
+  await cp.locator("[data-ticket-settings]").click();
   await cp.getByRole("dialog").waitFor();
   await changeShot(cp, "jira-settings");
   await cp.close();

@@ -7,8 +7,8 @@ import { KataTransport } from '../core/transport/kata-transport';
 import { ToastStore } from '../core/toast/toast.store';
 import { IDLE, reduce, type RunSnapshot } from '../core/run/reduce';
 import type { KataEvent } from '../lib/events';
-import type { JiraSettings } from '@bindings/JiraSettings';
-import { KATA_CHANGES_BACKEND, KATA_CHANGES_HOST, KATA_CHANGES_RUNNER, type KataChangesBackend, type KataChangesHost, type KataJiraBackend } from '../runner/changes-backend';
+import type { TicketSettings } from '@bindings/TicketSettings';
+import { KATA_CHANGES_BACKEND, KATA_CHANGES_HOST, KATA_CHANGES_RUNNER, type KataChangesBackend, type KataChangesHost, type KataTicketBackend } from '../runner/changes-backend';
 import type { KataRunInfo, KataRunnerBackend } from '../runner/runner-backend';
 
 /*
@@ -22,10 +22,10 @@ const FOLDER_KEY = 'kata.changes.folder';
 const TERMINAL = new Set<KataEvent['type']>(['run.completed', 'run.error', 'run.cancelled']);
 
 export class WorkbenchChangesBackend implements KataChangesBackend {
-  readonly jira: KataJiraBackend;
+  readonly tickets: KataTicketBackend;
 
   constructor(private readonly transport: KataTransport) {
-    this.jira = workbenchJira(transport);
+    this.tickets = workbenchTickets(transport);
   }
 
   ready(workdir: string | null) {
@@ -57,18 +57,21 @@ export class WorkbenchChangesBackend implements KataChangesBackend {
   }
 }
 
-/** Jira over the Tauri `jira_*` commands; the settings are the Workbench's own and the token goes to the credential store. */
-function workbenchJira(transport: KataTransport): KataJiraBackend {
+/**
+ * Tickets over the Tauri `ticket_*` commands; the settings are the Workbench's own and the tokens go to the
+ * credential store.
+ */
+function workbenchTickets(transport: KataTransport): KataTicketBackend {
   return {
-    status: (root) => transport.jiraStatus(root),
-    ticket: (root, system, key) => transport.jiraTicket(root, system, key),
-    transitions: (root, system, key) => transport.jiraTransitions(root, system, key),
-    move: (root, system, key, transition) => transport.jiraMove(root, system, key, transition),
-    settings: async () => (await transport.sdlcSettings()).jira,
-    saveSettings: async (settings: JiraSettings) => (await transport.jiraSaveSettings(settings)).jira,
-    saveToken: (host, token) => transport.jiraSaveToken(host, token),
-    saveSite: (root, system, host, project) => transport.jiraSaveSite(root, system, host, project),
-    whoami: (root, system) => transport.jiraWhoami(root, system),
+    status: (root) => transport.ticketStatus(root),
+    ticket: (root, system, key) => transport.ticketShow(root, system, key),
+    moves: (root, system, key) => transport.ticketMoves(root, system, key),
+    move: (root, system, key, id) => transport.ticketMove(root, system, key, id),
+    settings: async () => (await transport.sdlcSettings()).tickets,
+    saveSettings: async (settings: TicketSettings) => (await transport.ticketSaveSettings(settings)).tickets,
+    saveToken: (tracker, host, token) => transport.ticketSaveToken(tracker, host, token),
+    saveSetup: (root, system, setup) => transport.ticketSaveSetup(root, system, setup),
+    whoami: (root, system) => transport.ticketWhoami(root, system),
   };
 }
 

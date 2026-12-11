@@ -1,5 +1,6 @@
-import type { JiraSettings } from '@bindings/JiraSettings';
-import type { JiraStatus } from '@bindings/JiraStatus';
+import type { TicketSettings } from '@bindings/TicketSettings';
+import type { TicketStatus } from '@bindings/TicketStatus';
+import type { TrackerSetup } from '@bindings/TrackerSetup';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject, type Observable } from 'rxjs';
@@ -9,7 +10,7 @@ import { render } from '../../testing/render';
 import { ChangesMock, EMPTY_MOCK_ROOT, MOCK_ROOT } from '../lib/changes-mock';
 import type { KataEvent } from '../lib/events';
 import { previewFixture } from '../lib/mock';
-import { provideKataChanges, type KataChangeRef, type KataChangesBackend, type KataJiraBackend } from './changes-backend';
+import { provideKataChanges, type KataChangeRef, type KataChangesBackend, type KataTicketBackend } from './changes-backend';
 import { KataChangesScreen } from './changes-screen';
 import type { KataRunInfo, KataRunnerBackend } from './runner-backend';
 
@@ -432,12 +433,12 @@ describe('KataChangesScreen with Jira', () => {
   async function renderJira(enabled: boolean, selected: KataChangeRef | null = null) {
     const mock = new ChangesMock();
     const jira = {
-      status: vi.fn(async (root: string) => mock.jiraStatus(root, enabled)),
-      ticket: vi.fn(async (_root: string, _system: string, key: string) => mock.jiraTicket(key, enabled)),
-      transitions: vi.fn(async (_root: string, _system: string, key: string) => mock.jiraTransitions(key, enabled)),
-      move: vi.fn(async (_root: string, _system: string, key: string, t: string) => mock.jiraMove(key, t, enabled)),
-    } satisfies KataJiraBackend;
-    const backend = { ...fakeChanges(), runSpec: vi.fn(async (root: string, request: HoshinRunRequest) => mock.runSpec(request, root, enabled)), jira };
+      status: vi.fn(async (root: string) => mock.ticketStatus(root, enabled)),
+      ticket: vi.fn(async (_root: string, _system: string, key: string) => mock.ticket(key, enabled)),
+      moves: vi.fn(async (_root: string, _system: string, key: string) => mock.moves(key, enabled)),
+      move: vi.fn(async (_root: string, _system: string, key: string, t: string) => mock.move(key, t, enabled)),
+    } satisfies KataTicketBackend;
+    const backend = { ...fakeChanges(), runSpec: vi.fn(async (root: string, request: HoshinRunRequest) => mock.runSpec(request, root, enabled)), tickets: jira };
     const runner = fakeRunner(new Subject<KataEvent>());
     const openUrl = vi.fn();
     const r = await render(KataChangesScreen, {}, [
@@ -484,7 +485,7 @@ describe('KataChangesScreen with Jira', () => {
     await settle();
     const start = container.querySelector<HTMLButtonElement>('[data-start-new-change]')!;
     expect(start.disabled).toBe(true);
-    const ticket = container.querySelector<HTMLInputElement>('input[aria-label="Jira ticket"]')!;
+    const ticket = container.querySelector<HTMLInputElement>('input[aria-label="Ticket"]')!;
     ticket.value = 'shop-7';
     ticket.dispatchEvent(new Event('input', { bubbles: true }));
     await settle();
@@ -501,41 +502,43 @@ describe('KataChangesScreen with Jira', () => {
 
   it('gives a system its Jira site for the first time from the settings [2026-12-10-jira-tickets/R1.4]', async () => {
     const mock = new ChangesMock();
-    let status: JiraStatus = { enabled: true, systems: [], unconfigured: ['shop'], problems: [] };
+    let status: TicketStatus = { enabled: true, systems: [], unconfigured: ['shop'], problems: [] };
     const jira = {
       status: vi.fn(async () => status),
       ticket: vi.fn(),
-      transitions: vi.fn(),
+      moves: vi.fn(),
       move: vi.fn(),
-      settings: vi.fn(async () => ({ enabled: true, email: 'dev@shop.test' })),
-      saveSettings: vi.fn(async (s: JiraSettings) => s),
+      settings: vi.fn(async () => ({ enabled: true, jiraEmail: 'dev@shop.test' })),
+      saveSettings: vi.fn(async (s: TicketSettings) => s),
       saveToken: vi.fn(async () => undefined),
-      saveSite: vi.fn(async (root: string, system: string, host: string, project: string | null) => {
-        status = mock.jiraSaveSite(root, system, host, project, true);
+      saveSetup: vi.fn(async (root: string, system: string, setup: TrackerSetup) => {
+        status = mock.saveSetup(root, system, setup, true);
         status = { ...status, systems: status.systems.filter((x) => x.system === system), unconfigured: [] };
         return status;
       }),
-    } satisfies KataJiraBackend;
-    const backend = { ...fakeChanges(), jira };
+    } satisfies KataTicketBackend;
+    const backend = { ...fakeChanges(), tickets: jira };
     const r = await render(KataChangesScreen, {}, [
       provideKataChanges({ backend, runner: fakeRunner(new Subject<KataEvent>()), host: { folder: signal(MOCK_ROOT), selected: signal(null) } }),
     ]);
     await vi.waitFor(() => expect(jira.status).toHaveBeenCalled());
     await r.fixture.whenStable();
-    r.container.querySelector<HTMLButtonElement>('[data-jira-settings]')!.click();
-    await vi.waitFor(() => expect(document.querySelector('[data-jira-site]')).not.toBeNull());
+    r.container.querySelector<HTMLButtonElement>('[data-ticket-settings]')!.click();
+    await vi.waitFor(() => expect(document.querySelector('[data-tracker-site]')).not.toBeNull());
     const type = (selector: string, value: string) => {
       const input = document.querySelector<HTMLInputElement>(selector)!;
       input.value = value;
       input.dispatchEvent(new Event('input'));
     };
-    expect(document.querySelector('[data-jira-site]')?.textContent).toContain('no Jira site yet');
+    expect(document.querySelector('[data-tracker-site]')?.textContent).toContain('no tracker yet');
     type('[aria-label="Jira site for shop"]', 'https://shop.atlassian.net/');
     type('[aria-label="Project key for shop"]', 'shop');
     type('[aria-label="Token for shop"]', 's3cret');
-    document.querySelector<HTMLButtonElement>('[data-jira-save]')!.click();
-    await vi.waitFor(() => expect(jira.saveSite).toHaveBeenCalledWith(MOCK_ROOT, 'shop', 'https://shop.atlassian.net/', 'shop'));
-    await vi.waitFor(() => expect(jira.saveToken).toHaveBeenCalledWith('https://shop.atlassian.net', 's3cret'));
+    document.querySelector<HTMLButtonElement>('[data-ticket-save]')!.click();
+    await vi.waitFor(() =>
+      expect(jira.saveSetup).toHaveBeenCalledWith(MOCK_ROOT, 'shop', { tracker: 'jira', host: 'https://shop.atlassian.net/', project: 'shop' }),
+    );
+    await vi.waitFor(() => expect(jira.saveToken).toHaveBeenCalledWith('jira', 'https://shop.atlassian.net', 's3cret'));
   });
 
   it('shows nothing of Jira while it is switched off [2026-12-10-jira-tickets/R7.2]', async () => {
@@ -548,5 +551,110 @@ describe('KataChangesScreen with Jira', () => {
     container.querySelector<HTMLButtonElement>('[data-new-change]')!.click();
     await settle();
     expect(container.querySelector('[data-new-ticket]')).toBeNull();
+  });
+});
+
+describe('KataChangesScreen with a GitHub project', () => {
+  beforeEach(() => localStorage.clear());
+
+  const GITHUB: TrackerSetup = { tracker: 'github', host: 'https://github.com', owner: 'acme', number: 3, repository: 'acme/shop', statusField: null };
+
+  it('chooses GitHub for a system and saves its project and token [2026-12-11-github-project-tickets/R6.3]', async () => {
+    let status: TicketStatus = {
+      enabled: true,
+      systems: [{ system: 'shop', setup: { tracker: 'jira', host: 'https://shop.atlassian.net', project: 'SHOP' }, hasToken: true }],
+      unconfigured: [],
+      problems: [],
+    };
+    const tickets = {
+      status: vi.fn(async () => status),
+      ticket: vi.fn(),
+      moves: vi.fn(),
+      move: vi.fn(),
+      settings: vi.fn(async () => ({ enabled: true, jiraEmail: null })),
+      saveSettings: vi.fn(async (s: TicketSettings) => s),
+      saveToken: vi.fn(async () => undefined),
+      saveSetup: vi.fn(async (_root: string, system: string, setup: TrackerSetup) => {
+        status = { ...status, systems: [{ system, setup: { ...setup, host: 'https://github.com' }, hasToken: false }] };
+        return status;
+      }),
+    } satisfies KataTicketBackend;
+    const r = await render(KataChangesScreen, {}, [
+      provideKataChanges({ backend: { ...fakeChanges(), tickets }, runner: fakeRunner(new Subject<KataEvent>()), host: { folder: signal(MOCK_ROOT), selected: signal(null) } }),
+    ]);
+    await vi.waitFor(() => expect(tickets.status).toHaveBeenCalled());
+    await r.fixture.whenStable();
+    r.container.querySelector<HTMLButtonElement>('[data-ticket-settings]')!.click();
+    await vi.waitFor(() => expect(document.querySelector('[data-tracker-github]')).not.toBeNull());
+    expect(document.querySelector('[data-tracker-jira]')?.getAttribute('aria-pressed')).toBe('true');
+    document.querySelector<HTMLButtonElement>('[data-tracker-github]')!.click();
+    await vi.waitFor(() => expect(document.querySelector('[data-github-owner]')).not.toBeNull());
+    expect(document.querySelector('[data-jira-host]')).toBeNull();
+    expect(document.querySelector('[data-tracker-replaces]')?.textContent).toContain('replaces this system\'s Jira setup');
+    const type = (selector: string, value: string) => {
+      const input = document.querySelector<HTMLInputElement>(selector)!;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    };
+    type('[data-github-owner]', 'acme');
+    type('[data-github-number]', '3');
+    type('[data-github-repository]', 'acme/shop');
+    type('[aria-label="Token for shop"]', 'ghp_s3cret');
+    document.querySelector<HTMLButtonElement>('[data-ticket-save]')!.click();
+    await vi.waitFor(() =>
+      expect(tickets.saveSetup).toHaveBeenCalledWith(MOCK_ROOT, 'shop', {
+        tracker: 'github',
+        host: '',
+        owner: 'acme',
+        number: 3,
+        repository: 'acme/shop',
+        statusField: null,
+      }),
+    );
+    await vi.waitFor(() => expect(tickets.saveToken).toHaveBeenCalledWith('github', 'https://github.com', 'ghp_s3cret'));
+  });
+
+  it('shows the issue, its Status and the other statuses to move to [2026-12-11-github-project-tickets/R6.4]', async () => {
+    const issue = {
+      tracker: 'github' as const,
+      key: 'acme/shop#12',
+      summary: 'Greet visitors by name',
+      description: '',
+      issueType: null,
+      status: 'In Progress',
+      inProject: true,
+      url: 'https://github.com/acme/shop/issues/12',
+      fields: [],
+    };
+    const tickets = {
+      status: vi.fn(async (): Promise<TicketStatus> => ({ enabled: true, systems: [{ system: 'shop', setup: GITHUB, hasToken: true }], unconfigured: [], problems: [] })),
+      ticket: vi.fn(async () => issue),
+      moves: vi.fn(async () => [
+        { id: 'opt-todo', name: 'Todo', to: 'Todo', label: '→ Todo' },
+        { id: 'opt-done', name: 'Done', to: 'Done', label: '→ Done' },
+      ]),
+      move: vi.fn(async () => ({ ...issue, status: 'Done' })),
+    } satisfies KataTicketBackend;
+    const openUrl = vi.fn();
+    const show = vi.fn(async (_root: string, system: string, change: string) => {
+      const view = await new ChangesMock().show(change);
+      return { ...view, row: { ...view.row, system }, intent: { ...view.intent, ticket: 'acme/shop#12' } };
+    });
+    const r = await render(KataChangesScreen, {}, [
+      provideKataChanges({
+        backend: { ...fakeChanges(), show, tickets },
+        runner: fakeRunner(new Subject<KataEvent>()),
+        host: { folder: signal(MOCK_ROOT), selected: signal({ system: 'shop', change: 'greet-by-name' }), openUrl },
+      }),
+    ]);
+    await vi.waitFor(() => expect(r.container.querySelector('[data-ticket-status]')).not.toBeNull());
+    expect(r.container.querySelector('[data-ticket]')?.textContent).toContain('acme/shop#12');
+    expect(r.container.querySelector('[data-ticket-status]')?.textContent).toContain('In Progress');
+    expect(r.container.querySelector('[data-open-ticket]')?.getAttribute('aria-label')).toBe('Open acme/shop#12 in GitHub');
+    r.container.querySelector<HTMLButtonElement>('[data-move-ticket]')!.click();
+    await vi.waitFor(() => expect(r.container.querySelectorAll('[data-move]').length).toBe(2));
+    expect([...r.container.querySelectorAll('[data-move]')].map((b) => b.getAttribute('aria-label'))).toEqual(['Move to Todo', 'Move to Done']);
+    r.container.querySelector<HTMLButtonElement>('[aria-label="Move to Done"]')!.click();
+    await vi.waitFor(() => expect(tickets.move).toHaveBeenCalledWith(MOCK_ROOT, 'shop', 'acme/shop#12', 'opt-done'));
   });
 });

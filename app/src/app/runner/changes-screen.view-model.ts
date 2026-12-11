@@ -11,11 +11,13 @@ import type { HoshinReadiness } from '@bindings/HoshinReadiness';
 import type { HoshinRepoView } from '@bindings/HoshinRepoView';
 import type { HoshinRunRequest } from '@bindings/HoshinRunRequest';
 import type { HoshinStepName } from '@bindings/HoshinStepName';
-import type { JiraSettings } from '@bindings/JiraSettings';
-import type { JiraStatus } from '@bindings/JiraStatus';
-import type { JiraSystemStatus } from '@bindings/JiraSystemStatus';
-import type { JiraTicket } from '@bindings/JiraTicket';
-import type { JiraTransition } from '@bindings/JiraTransition';
+import type { Ticket } from '@bindings/Ticket';
+import type { TicketMove } from '@bindings/TicketMove';
+import type { TicketSettings } from '@bindings/TicketSettings';
+import type { TicketStatus } from '@bindings/TicketStatus';
+import type { TicketSystemStatus } from '@bindings/TicketSystemStatus';
+import type { TrackerKind } from '@bindings/TrackerKind';
+import type { TrackerSetup } from '@bindings/TrackerSetup';
 import type { RunSpec } from '@bindings/RunSpec';
 import { IDLE, reduce, type RunSnapshot } from '../core/run/reduce';
 import { groupRows, itemSourceLabel, presetRows, settingRows, toGiven, toggle, type PresetRow } from '../lib/given';
@@ -52,17 +54,56 @@ export type KnowledgeOpen = {
   readonly image: boolean;
 };
 
-/** A system's site and project as the Jira settings dialog shows them; `''` where there is none. */
-export interface JiraSiteRow {
+/** A system as the tickets settings dialog shows it: its tracker and site as saved (`null` when it has none). */
+export interface TrackerRow {
   readonly system: string;
-  readonly host: string;
-  readonly project: string;
+  readonly setup: TrackerSetup | null;
   readonly hasToken: boolean;
 }
-/** The site and project typed for a system in the Jira settings dialog. */
-export interface SiteDraft {
+/** The tracker and site typed for a system in the tickets settings dialog; `''` where nothing is typed. */
+export interface SetupDraft {
+  readonly tracker: TrackerKind;
   readonly host: string;
+  /** Jira's project key. */
   readonly project: string;
+  /** The GitHub project's owner and number. */
+  readonly owner: string;
+  readonly number: string;
+  /** The GitHub repository of a short ref such as `#42`. */
+  readonly repository: string;
+}
+/** The text fields of a `SetupDraft`. */
+export type SetupField = Exclude<keyof SetupDraft, 'tracker'>;
+
+/** How a row's saved setup reads as a draft. */
+function draftOf(setup: TrackerSetup | null): SetupDraft {
+  const blank = { tracker: 'jira', host: '', project: '', owner: '', number: '', repository: '' } as const;
+  if (setup === null) return blank;
+  if (setup.tracker === 'jira') return { ...blank, host: setup.host, project: setup.project ?? '' };
+  return { ...blank, tracker: 'github', host: setup.host, owner: setup.owner, number: String(setup.number), repository: setup.repository ?? '' };
+}
+
+/** The setup a draft asks to save, or `null` when nothing is typed for its tracker. Rust checks and tidies it. */
+function setupOf(draft: SetupDraft, saved: TrackerSetup | null): TrackerSetup | null {
+  const opt = (v: string) => (v.trim() === '' ? null : v.trim());
+  if (draft.tracker === 'jira') {
+    return draft.host.trim() === '' ? null : { tracker: 'jira', host: draft.host, project: opt(draft.project) };
+  }
+  if (draft.owner.trim() === '' && draft.number.trim() === '') return null;
+  const number = Number(draft.number.trim());
+  return {
+    tracker: 'github',
+    host: draft.host,
+    owner: draft.owner,
+    number: Number.isInteger(number) && number > 0 ? number : 0,
+    repository: opt(draft.repository),
+    statusField: saved?.tracker === 'github' ? saved.statusField : null,
+  };
+}
+
+/** The tracker's own name, for the screens' words. */
+export function trackerName(kind: TrackerKind): string {
+  return kind === 'github' ? 'GitHub' : 'Jira';
 }
 
 const NONE = { kind: 'none' } as const;
@@ -387,79 +428,98 @@ export class KataChangesScreenViewModel {
   });
 
   readonly checks = signal<Loaded<readonly HoshinCheck[]>>(NONE);
-  /** The description of a new change, the Jira ticket it comes from, and the system it goes in. */
+  /** The description of a new change, the ticket it comes from, and the system it goes in. */
   readonly newChange = signal<{ system: string; description: string; ticket: string } | null>(null);
-  /** The ticket the person looked up for the new change, as Jira answered. */
-  readonly newTicket = signal<Loaded<JiraTicket>>(NONE);
-  /** Whether the new change can start: it has a description, or a ticket in a system with Jira. */
+  /** The ticket the person looked up for the new change, as its tracker answered. */
+  readonly newTicket = signal<Loaded<Ticket>>(NONE);
+  /** Whether the new change can start: it has a description, or a ticket in a system with a tracker. */
   readonly newChangeReady = computed(() => {
     const draft = this.newChange();
     if (draft === null) return false;
-    return draft.description.trim() !== '' || (draft.ticket.trim() !== '' && this.jiraOf(draft.system) !== null);
+    return draft.description.trim() !== '' || (draft.ticket.trim() !== '' && this.trackerOf(draft.system) !== null);
   });
 
-  /* Jira: on only when the host has it and the library says it is switched on; every rule is `kata_sdlc::jira`'s. */
-  private readonly jira = this.backend.jira;
-  private readonly jiraReads = signal(0);
-  readonly jiraStatus = toSignal(
-    toObservable(computed(() => [this.root(), this.jiraReads()] as const)).pipe(
+  /*
+   * Tickets: on only when the host has them and the library says they are switched on. A system uses one tracker,
+   * Jira or a GitHub project; every rule is `kata_sdlc::tracker`'s.
+   */
+  private readonly tickets = this.backend.tickets;
+  private readonly ticketStatusReads = signal(0);
+  readonly ticketStatus = toSignal(
+    toObservable(computed(() => [this.root(), this.ticketStatusReads()] as const)).pipe(
       switchMap(([root]) =>
-        root === null || this.jira === undefined ? of<Loaded<JiraStatus>>(NONE) : loaded(() => this.jira!.status(root)),
+        root === null || this.tickets === undefined ? of<Loaded<TicketStatus>>(NONE) : loaded(() => this.tickets!.status(root)),
       ),
-      scan(keep<JiraStatus>, NONE as Loaded<JiraStatus>),
+      scan(keep<TicketStatus>, NONE as Loaded<TicketStatus>),
     ),
-    { initialValue: NONE as Loaded<JiraStatus> },
+    { initialValue: NONE as Loaded<TicketStatus> },
   );
-  /** Whether the host offers the Jira settings dialog. */
-  readonly canSetUpJira = typeof this.jira?.saveSettings === 'function';
-  /** The system's Jira site, when Jira is on and the system has a `jira.json`. */
-  jiraOf(system: string): JiraSystemStatus | null {
-    const status = this.jiraStatus();
+  /** Whether the host offers the tickets settings dialog. */
+  readonly canSetUpTickets = typeof this.tickets?.saveSettings === 'function';
+  /** The system's tracker, when tickets are on and the system has a `tracker.json`. */
+  trackerOf(system: string): TicketSystemStatus | null {
+    const status = this.ticketStatus();
     return status.kind === 'ok' && status.value.enabled ? (status.value.systems.find((s) => s.system === system) ?? null) : null;
   }
-  /** The ticket the change on screen came from, when its system has Jira. */
+  /** What the new change's ticket field asks for, by the system's tracker. */
+  ticketHint(site: TicketSystemStatus): string {
+    const setup = site.setup;
+    if (setup.tracker === 'jira') return `Jira ticket, such as ${setup.project ?? 'KEY'}-123`;
+    return setup.repository === null ? 'GitHub issue, such as owner/repo#123' : 'GitHub issue, such as #123';
+  }
+  /** The tracker of the change on screen, by name. */
+  readonly trackerWord = computed(() => {
+    const view = this.view();
+    const site = view === null ? null : this.trackerOf(view.row.system);
+    return site === null ? '' : trackerName(site.setup.tracker);
+  });
+  /** The ticket the change on screen came from, when its system has a tracker. */
   readonly ticketKey = computed(() => {
     const view = this.view();
-    return view?.intent.ticket && this.jiraOf(view.row.system) !== null ? view.intent.ticket : null;
+    return view?.intent.ticket && this.trackerOf(view.row.system) !== null ? view.intent.ticket : null;
   });
-  /** The change's ticket as Jira answers it now. */
+  /** The change's ticket as its tracker answers it now. */
   private readonly ticketReads = signal(0);
   readonly ticket = toSignal(
     toObservable(computed(() => [this.root(), this.view()?.row.system ?? null, this.ticketKey(), this.ticketReads()] as const)).pipe(
       switchMap(([root, system, key]) =>
-        root === null || system === null || key === null || this.jira === undefined
-          ? of<Loaded<JiraTicket>>(NONE)
-          : loaded(() => this.jira!.ticket(root, system, key)),
+        root === null || system === null || key === null || this.tickets === undefined
+          ? of<Loaded<Ticket>>(NONE)
+          : loaded(() => this.tickets!.ticket(root, system, key)),
       ),
     ),
-    { initialValue: NONE as Loaded<JiraTicket> },
+    { initialValue: NONE as Loaded<Ticket> },
   );
-  /** The moves Jira offers the change's ticket, once the person asks to move it. */
-  readonly moves = signal<Loaded<readonly JiraTransition[]>>(NONE);
-  /** The Jira settings dialog: open, the switch and email being edited, a token typed per site. */
-  readonly jiraSettingsOpen = signal(false);
-  readonly jiraDraft = signal<JiraSettings>({ enabled: false, email: null });
+  /** The moves the change's ticket can make, once the person asks to move it. */
+  readonly moves = signal<Loaded<readonly TicketMove[]>>(NONE);
+  /** The tickets settings dialog: open, the switch and Jira email being edited, a token typed per system. */
+  readonly ticketSettingsOpen = signal(false);
+  readonly settingsDraft = signal<TicketSettings>({ enabled: false, jiraEmail: null });
   /** A token typed per system, kept for that system's site on Save. */
   readonly tokenDrafts = signal<Readonly<Record<string, string>>>({});
-  /** The site and project typed per system, saved to its `jira.json` on Save. */
-  readonly siteDrafts = signal<Readonly<Record<string, SiteDraft>>>({});
-  /** Whether the host can write a system's `jira.json`, so the dialog lets the engineer set or change its site. */
-  readonly canSetSites = typeof this.jira?.saveSite === 'function';
-  /** Every system of the repository with its site as saved: set up ones first, then the ones with no `jira.json`. */
-  readonly jiraRows = computed((): readonly JiraSiteRow[] => {
-    const status = this.jiraStatus();
+  /** The tracker and site typed per system, saved to its `tracker.json` on Save. */
+  readonly setupDrafts = signal<Readonly<Record<string, SetupDraft>>>({});
+  /** Whether the host can write a system's `tracker.json`, so the dialog lets the engineer set or change it. */
+  readonly canSetTrackers = typeof this.tickets?.saveSetup === 'function';
+  /** Every system of the repository with its tracker as saved: set up ones first, then the ones with none. */
+  readonly trackerRows = computed((): readonly TrackerRow[] => {
+    const status = this.ticketStatus();
     if (status.kind !== 'ok') return [];
     return [
-      ...status.value.systems.map((s) => ({ system: s.system, host: s.host, project: s.project ?? '', hasToken: s.hasToken })),
-      ...status.value.unconfigured.map((system) => ({ system, host: '', project: '', hasToken: false })),
+      ...status.value.systems.map((s) => ({ system: s.system, setup: s.setup, hasToken: s.hasToken })),
+      ...status.value.unconfigured.map((system) => ({ system, setup: null, hasToken: false })),
     ];
   });
-  /** What the dialog shows for a system's site: the draft typed, or the site as saved. */
-  siteDraft(row: JiraSiteRow): SiteDraft {
-    return this.siteDrafts()[row.system] ?? { host: row.host, project: row.project };
+  /** What the dialog shows for a system: the draft typed, or the tracker as saved. */
+  setupDraft(row: TrackerRow): SetupDraft {
+    return this.setupDrafts()[row.system] ?? draftOf(row.setup);
   }
-  readonly jiraProblems = computed(() => {
-    const status = this.jiraStatus();
+  /** Whether saving the row's draft would put the other tracker in place of the saved one. */
+  replacesTracker(row: TrackerRow): boolean {
+    return row.setup !== null && row.setup.tracker !== this.setupDraft(row).tracker;
+  }
+  readonly ticketProblems = computed(() => {
+    const status = this.ticketStatus();
     return status.kind === 'ok' ? status.value.problems : [];
   });
   /** The system name entered when building context for a repository that has no systems yet. */
@@ -726,10 +786,10 @@ export class KataChangesScreenViewModel {
     const root = this.root();
     const draft = this.newChange();
     const key = draft?.ticket.trim() ?? '';
-    if (root === null || draft === null || key === '' || this.jira === undefined) return;
+    if (root === null || draft === null || key === '' || this.tickets === undefined) return;
     this.newTicket.set(LOADING);
     try {
-      const ticket = await this.jira.ticket(root, draft.system, key);
+      const ticket = await this.tickets.ticket(root, draft.system, key);
       if (this.newChange()?.ticket.trim() === key) this.newTicket.set({ kind: 'ok', value: ticket });
     } catch (e) {
       this.newTicket.set({ kind: 'error', message: messageOf(e) });
@@ -740,7 +800,7 @@ export class KataChangesScreenViewModel {
     const root = this.root();
     const draft = this.newChange();
     if (root === null || draft === null || this.busy() || !this.newChangeReady()) return;
-    const ticket = this.jiraOf(draft.system) !== null && draft.ticket.trim() !== '' ? draft.ticket.trim() : undefined;
+    const ticket = this.trackerOf(draft.system) !== null && draft.ticket.trim() !== '' ? draft.ticket.trim() : undefined;
     await this.preview(root, { kind: 'newChange', system: draft.system, description: draft.description, ticket }, () => {
       this.newChange.set(null);
       this.newTicket.set(NONE);
@@ -754,15 +814,15 @@ export class KataChangesScreenViewModel {
   }
   readonly opensUrls = typeof this.host.openUrl === 'function';
 
-  /** Reads the moves Jira offers the change's ticket now. */
+  /** Reads the moves the change's ticket can make now. */
   async listMoves(): Promise<void> {
     const root = this.root();
     const view = this.view();
     const key = this.ticketKey();
-    if (root === null || view === null || key === null || this.jira === undefined) return;
+    if (root === null || view === null || key === null || this.tickets === undefined) return;
     this.moves.set(LOADING);
     try {
-      this.moves.set({ kind: 'ok', value: await this.jira.transitions(root, view.row.system, key) });
+      this.moves.set({ kind: 'ok', value: await this.tickets.moves(root, view.row.system, key) });
     } catch (e) {
       this.moves.set({ kind: 'error', message: messageOf(e) });
     }
@@ -772,101 +832,107 @@ export class KataChangesScreenViewModel {
     this.moves.set(NONE);
   }
 
-  /** Moves the change's ticket with the transition the person picked. */
-  async moveTicket(move: JiraTransition): Promise<void> {
+  /** Moves the change's ticket with the move the person picked. */
+  async moveTicket(move: TicketMove): Promise<void> {
     const root = this.root();
     const view = this.view();
     const key = this.ticketKey();
-    if (root === null || view === null || key === null || this.jira === undefined) return;
+    if (root === null || view === null || key === null || this.tickets === undefined) return;
     await this.guarded(async () => {
-      const after = await this.jira!.move(root, view.row.system, key, move.id);
+      const after = await this.tickets!.move(root, view.row.system, key, move.id);
       this.moves.set(NONE);
       this.ticketReads.update((n) => n + 1);
       this.host.notify?.({ title: `Moved ${after.key} to ${after.status ?? move.to}`, level: 'success' });
     });
   }
 
-  async openJiraSettings(): Promise<void> {
-    if (this.jira?.settings === undefined) return;
+  async openTicketSettings(): Promise<void> {
+    if (this.tickets?.settings === undefined) return;
     try {
-      this.jiraDraft.set(await this.jira.settings());
+      this.settingsDraft.set(await this.tickets.settings());
       this.tokenDrafts.set({});
-      this.siteDrafts.set({});
-      this.jiraSettingsOpen.set(true);
+      this.setupDrafts.set({});
+      this.ticketSettingsOpen.set(true);
     } catch (e) {
-      this.notifyError('Could not read the Jira settings', e);
+      this.notifyError('Could not read the ticket settings', e);
     }
   }
 
-  closeJiraSettings(): void {
-    this.jiraSettingsOpen.set(false);
+  closeTicketSettings(): void {
+    this.ticketSettingsOpen.set(false);
     this.tokenDrafts.set({});
-    this.siteDrafts.set({});
+    this.setupDrafts.set({});
   }
 
-  setJiraEnabled(enabled: boolean): void {
-    this.jiraDraft.update((d) => ({ ...d, enabled }));
+  setTicketsEnabled(enabled: boolean): void {
+    this.settingsDraft.update((d) => ({ ...d, enabled }));
   }
 
-  setJiraEmail(email: string): void {
-    this.jiraDraft.update((d) => ({ ...d, email }));
+  setJiraEmail(jiraEmail: string): void {
+    this.settingsDraft.update((d) => ({ ...d, jiraEmail }));
   }
 
   setTokenDraft(system: string, token: string): void {
     this.tokenDrafts.update((t) => ({ ...t, [system]: token }));
   }
 
-  setSiteHost(row: JiraSiteRow, host: string): void {
-    this.siteDrafts.update((d) => ({ ...d, [row.system]: { ...this.siteDraft(row), host } }));
+  /** Picks the system's tracker in the dialog: the saved setup when it is that tracker, else an empty one. */
+  setTracker(row: TrackerRow, tracker: TrackerKind): void {
+    const saved = draftOf(row.setup);
+    const next = saved.tracker === tracker ? saved : { ...draftOf(null), tracker };
+    this.setupDrafts.update((d) => ({ ...d, [row.system]: next }));
   }
 
-  setSiteProject(row: JiraSiteRow, project: string): void {
-    this.siteDrafts.update((d) => ({ ...d, [row.system]: { ...this.siteDraft(row), project } }));
+  setSetupField(row: TrackerRow, field: SetupField, value: string): void {
+    this.setupDrafts.update((d) => ({ ...d, [row.system]: { ...this.setupDraft(row), [field]: value } }));
   }
 
   /**
-   * Saves the switch and the email, then each site changed (writing the system's `jira.json`, the first time too),
-   * then every token typed under its system's site as saved. Stops at the first refusal, which it shows.
+   * Saves the switch and the Jira email, then each system whose tracker or site changed (writing its `tracker.json`,
+   * the first time too), then every token typed under its system's tracker and site as saved. Stops at the first
+   * refusal, which it shows.
    */
-  async saveJiraSettings(): Promise<void> {
-    const jira = this.jira;
+  async saveTicketSettings(): Promise<void> {
+    const tickets = this.tickets;
     const root = this.root();
-    if (jira?.saveSettings === undefined || root === null) return;
+    if (tickets?.saveSettings === undefined || root === null) return;
     try {
-      this.jiraDraft.set(await jira.saveSettings(this.jiraDraft()));
-      for (const row of this.jiraRows()) {
-        const draft = this.siteDrafts()[row.system];
-        if (draft === undefined || jira.saveSite === undefined) continue;
-        if (draft.host.trim() === row.host && draft.project.trim().toUpperCase() === row.project) continue;
-        if (draft.host.trim() === '' && row.host === '') continue;
-        await jira.saveSite(root, row.system, draft.host, draft.project.trim() === '' ? null : draft.project);
+      this.settingsDraft.set(await tickets.saveSettings(this.settingsDraft()));
+      for (const row of this.trackerRows()) {
+        const draft = this.setupDrafts()[row.system];
+        if (draft === undefined || tickets.saveSetup === undefined) continue;
+        if (JSON.stringify(draft) === JSON.stringify(draftOf(row.setup))) continue;
+        const setup = setupOf(draft, row.setup);
+        if (setup === null) continue;
+        await tickets.saveSetup(root, row.system, setup);
       }
-      const status = await jira.status(root);
+      const status = await tickets.status(root);
       for (const [system, token] of Object.entries(this.tokenDrafts())) {
-        const host = status.systems.find((s) => s.system === system)?.host;
-        if (host !== undefined && token.trim() !== '') await jira.saveToken?.(host, token.trim());
+        const setup = status.systems.find((s) => s.system === system)?.setup;
+        if (setup !== undefined && token.trim() !== '') await tickets.saveToken?.(setup.tracker, setup.host, token.trim());
       }
-      this.closeJiraSettings();
-      this.jiraReads.update((n) => n + 1);
+      this.closeTicketSettings();
+      this.ticketStatusReads.update((n) => n + 1);
       this.ticketReads.update((n) => n + 1);
-      this.host.notify?.({ title: 'Saved the Jira settings', level: 'success' });
+      this.host.notify?.({ title: 'Saved the ticket settings', level: 'success' });
     } catch (e) {
-      this.notifyError('Could not save the Jira settings', e);
+      this.notifyError('Could not save the ticket settings', e);
     }
   }
 
-  /** Signs in to a system's site with the saved token and says as whom. */
-  async testJira(system: string): Promise<void> {
+  /** Signs in to a system's tracker with the saved token and says as whom. */
+  async testTracker(row: TrackerRow): Promise<void> {
     const root = this.root();
-    if (root === null || this.jira?.whoami === undefined) return;
+    if (root === null || row.setup === null || this.tickets?.whoami === undefined) return;
+    const name = trackerName(row.setup.tracker);
     try {
-      const name = await this.jira.whoami(root, system);
-      this.host.notify?.({ title: `Jira signs ${system} in as ${name}`, level: 'success' });
+      const who = await this.tickets.whoami(root, row.system);
+      this.host.notify?.({ title: `${name} signs ${row.system} in as ${who}`, level: 'success' });
     } catch (e) {
-      this.notifyError(`Could not sign in to Jira for ${system}`, e);
+      this.notifyError(`Could not sign in to ${name} for ${row.system}`, e);
     }
   }
-  readonly canTestJira = typeof this.jira?.whoami === 'function';
+  readonly canTestTracker = typeof this.tickets?.whoami === 'function';
 
   async runChecks(): Promise<void> {
     const root = this.root();

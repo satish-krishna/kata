@@ -161,7 +161,7 @@ Feature: Start changes from Jira tickets and move the tickets on
     Scenario: With Jira off nothing reaches Jira
       Given Jira is switched off and system "kata" has a jira.json
       When the engineer previews a new change from ticket "KATA-42"
-      Then no request reaches Jira and the engineer reads that Jira is switched off
+      Then no request reaches Jira and the engineer reads that tickets are switched off
 
     @R7.3
     Scenario: The token comes from the environment before the credential store
@@ -180,7 +180,7 @@ Feature: Start changes from Jira tickets and move the tickets on
 
     @R8.1
     Scenario: kata changes ticket show prints the ticket as JSON
-      Given a repository whose system "kata" has a jira.json, and Jira switched on through KATA_JIRA_ENABLED
+      Given a repository whose system "kata" has a jira.json, and Jira switched on through KATA_TICKETS_ENABLED
       When a host runs "kata changes ticket show <repo> kata KATA-42"
       Then it prints the ticket's key, summary, status and URL as JSON and exits 0
 
