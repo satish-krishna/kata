@@ -251,10 +251,10 @@ fn sdlc_settings() -> sdlc::store::Settings {
 
 #[tauri::command]
 fn sdlc_save_settings(settings: sdlc::store::Settings) -> Result<(), String> {
-    // The mode screen owns the mode; the Jira settings are saved by `jira_save_settings` and kept as stored.
+    // The mode screen owns the mode; the ticket settings are saved by `ticket_save_settings` and kept as stored.
     let stored = sdlc::store::load_settings();
     sdlc::store::save_settings(&sdlc::store::Settings {
-        jira: stored.jira,
+        tickets: stored.tickets,
         ..settings
     })
     .map_err(|e| e.to_string())
@@ -590,14 +590,14 @@ pub fn run() {
             changes::changes_delete,
             changes::changes_check,
             changes::changes_runspec,
-            changes::jira_status,
-            changes::jira_ticket,
-            changes::jira_transitions,
-            changes::jira_move,
-            changes::jira_whoami,
-            changes::jira_save_site,
-            changes::jira_save_settings,
-            changes::jira_save_token,
+            changes::ticket_status,
+            changes::ticket_show,
+            changes::ticket_moves,
+            changes::ticket_move,
+            changes::ticket_whoami,
+            changes::ticket_save_setup,
+            changes::ticket_save_settings,
+            changes::ticket_save_token,
             catalog,
             app_versions,
             load_spec,

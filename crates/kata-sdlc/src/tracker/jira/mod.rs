@@ -1,10 +1,15 @@
-//! The Jira web API client: Cloud (REST v3, Basic `email:token`) or Data Center (REST v2, a Bearer personal access
-//! token), told apart by asking the site. Only the site's own address is ever called, over https.
+//! Jira: the web API client for Cloud (REST v3, Basic `email:token`) or Data Center (REST v2, a Bearer personal
+//! access token), told apart by asking the site. Only the site's own address is ever called, over https.
+
+pub mod adf;
+#[cfg(test)]
+pub(crate) mod fake;
+pub mod moves;
 
 use super::config::JiraConfig;
-use super::moves::{self, Default};
-use super::{adf, Access, JiraError};
+use super::{Access, Ticket, TicketError, TicketField, TicketMove, TrackerKind};
 use base64::Engine;
+use moves::Default;
 use serde::Serialize;
 use serde_json::{Map, Value};
 use std::collections::HashMap;
@@ -44,13 +49,13 @@ pub fn auth_header(
     host: &str,
     email: Option<&str>,
     token: &str,
-) -> Result<String, JiraError> {
+) -> Result<String, TicketError> {
     match variant {
         Variant::Cloud => {
             let email = email
                 .map(str::trim)
                 .filter(|e| !e.is_empty())
-                .ok_or_else(|| JiraError::NoEmail {
+                .ok_or_else(|| TicketError::NoEmail {
                     host: host.to_string(),
                 })?;
             let pair = format!("{email}:{token}");
@@ -64,18 +69,22 @@ pub fn auth_header(
 }
 
 /// The error for a non-success answer to a request about ticket `key` (if any).
-pub fn refusal(status: u16, key: Option<&str>, host: &str, body: &str) -> JiraError {
+pub fn refusal(status: u16, key: Option<&str>, host: &str, body: &str) -> TicketError {
     match status {
-        401 => JiraError::Unauthorized {
+        401 => TicketError::Unauthorized {
+            tracker: JIRA,
             host: host.to_string(),
         },
-        403 => JiraError::Forbidden {
+        403 => TicketError::Forbidden {
+            tracker: JIRA,
             host: host.to_string(),
         },
-        404 if key.is_some() => JiraError::NotFound {
+        404 if key.is_some() => TicketError::NotFound {
+            tracker: JIRA,
             key: key.unwrap_or_default().to_string(),
         },
-        _ => JiraError::Refused {
+        _ => TicketError::Refused {
+            tracker: JIRA,
             status,
             message: jira_message(body),
         },
@@ -109,49 +118,26 @@ fn jira_message(body: &str) -> String {
     }
 }
 
-/// A ticket field the system's `jira.json` maps, under its heading.
-#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-#[cfg_attr(feature = "ts", ts(export, export_to = "../../../app/src/bindings/"))]
-pub struct JiraTicketField {
-    pub heading: String,
-    pub text: String,
-}
+const JIRA: TrackerKind = TrackerKind::Jira;
 
-/// A ticket as Kata reads it.
-#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-#[cfg_attr(feature = "ts", ts(export, export_to = "../../../app/src/bindings/"))]
-pub struct JiraTicket {
-    pub key: String,
-    pub summary: String,
-    /// Markdown on Cloud; Jira's own wiki text on Data Center.
-    pub description: String,
-    pub issue_type: Option<String>,
-    pub status: Option<String>,
-    /// The ticket's page: `<host>/browse/<key>`.
-    pub url: String,
-    pub fields: Vec<JiraTicketField>,
-}
-
-/// A move Jira offers a ticket now.
-#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-#[cfg_attr(feature = "ts", ts(export, export_to = "../../../app/src/bindings/"))]
-pub struct JiraTransition {
-    pub id: String,
-    pub name: String,
-    /// The status the ticket lands in.
-    pub to: String,
-}
-
-impl JiraTransition {
-    /// How a picker shows it: `Start review → In Review`.
-    pub fn label(&self) -> String {
-        format!("{} → {}", self.name, self.to)
+/// A ticket key as Jira writes it (`KATA-42`), or why `key` is not one.
+pub fn ticket_key(key: &str) -> Result<String, TicketError> {
+    let key = key.trim().to_ascii_uppercase();
+    let ok = key.split_once('-').is_some_and(|(project, n)| {
+        project
+            .chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_alphabetic())
+            && project
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_')
+            && !n.is_empty()
+            && n.chars().all(|c| c.is_ascii_digit())
+    });
+    if ok {
+        Ok(key)
+    } else {
+        Err(TicketError::BadKey { tracker: JIRA, key })
     }
 }
 
@@ -182,11 +168,11 @@ pub struct Client {
 
 impl Client {
     /// Asks the site which Jira it runs (once per site and process) and signs in with `access`'s token.
-    pub fn connect(cfg: &JiraConfig, access: &Access) -> Result<Client, JiraError> {
-        let token = access.token(&cfg.host)?;
+    pub fn connect(cfg: &JiraConfig, access: &Access) -> Result<Client, TicketError> {
+        let token = access.token(JIRA, &cfg.host)?;
         let agent = agent();
         let variant = detect(&agent, &cfg.host)?;
-        let auth = auth_header(variant, &cfg.host, access.email.as_deref(), &token)?;
+        let auth = auth_header(variant, &cfg.host, access.jira_email.as_deref(), &token)?;
         Ok(Client {
             agent,
             host: cfg.host.clone(),
@@ -203,14 +189,14 @@ impl Client {
         format!("{}/rest/api/{}/{path}", self.host, self.variant.api())
     }
 
-    fn network(&self, e: ureq::Error) -> JiraError {
-        JiraError::Network {
+    fn network(&self, e: ureq::Error) -> TicketError {
+        TicketError::Network {
             host: self.host.clone(),
             reason: e.to_string(),
         }
     }
 
-    fn get(&self, path: &str, key: Option<&str>) -> Result<Value, JiraError> {
+    fn get(&self, path: &str, key: Option<&str>) -> Result<Value, TicketError> {
         let mut resp = self
             .agent
             .get(&self.url(path))
@@ -223,10 +209,13 @@ impl Client {
         if !(200..300).contains(&status) {
             return Err(refusal(status, key, &self.host, &body));
         }
-        serde_json::from_str(&body).map_err(|e| JiraError::Unreadable(e.to_string()))
+        serde_json::from_str(&body).map_err(|e| TicketError::Unreadable {
+            tracker: JIRA,
+            reason: e.to_string(),
+        })
     }
 
-    fn post(&self, path: &str, key: Option<&str>, body: &Value) -> Result<(), JiraError> {
+    fn post(&self, path: &str, key: Option<&str>, body: &Value) -> Result<(), TicketError> {
         let mut resp = self
             .agent
             .post(&self.url(path))
@@ -243,7 +232,7 @@ impl Client {
     }
 
     /// The display name of the account the token signs in as.
-    pub fn myself(&self) -> Result<String, JiraError> {
+    pub fn myself(&self) -> Result<String, TicketError> {
         let me = self.get("myself", None)?;
         Ok(me
             .get("displayName")
@@ -253,8 +242,8 @@ impl Client {
             .to_string())
     }
 
-    /// Field ids by id and by display name (lower case), for the `jira.json` rules.
-    fn field_ids(&self, cfg: &JiraConfig) -> Result<HashMap<String, String>, JiraError> {
+    /// Field ids by id and by display name (lower case), for the `tracker.json` rules.
+    fn field_ids(&self, cfg: &JiraConfig) -> Result<HashMap<String, String>, TicketError> {
         let mut ids = HashMap::new();
         if cfg.fields.is_empty() {
             return Ok(ids);
@@ -279,7 +268,7 @@ impl Client {
     }
 
     /// Ticket `key` with the fields `cfg` maps.
-    pub fn ticket(&self, cfg: &JiraConfig, key: &str) -> Result<JiraTicket, JiraError> {
+    pub fn ticket(&self, cfg: &JiraConfig, key: &str) -> Result<Ticket, TicketError> {
         let ids = self.field_ids(cfg)?;
         let mapped: Vec<(String, String)> = cfg
             .fields
@@ -303,7 +292,7 @@ impl Client {
     }
 
     /// The moves Jira offers ticket `key` now.
-    pub fn transitions(&self, key: &str) -> Result<Vec<JiraTransition>, JiraError> {
+    pub fn transitions(&self, key: &str) -> Result<Vec<TicketMove>, TicketError> {
         let answer = self.get(&format!("issue/{key}/transitions"), Some(key))?;
         Ok(read_transitions(&answer)
             .into_iter()
@@ -317,14 +306,15 @@ impl Client {
         cfg: &JiraConfig,
         key: &str,
         transition: &str,
-    ) -> Result<(), JiraError> {
+    ) -> Result<(), TicketError> {
         let answer = self.get(
             &format!("issue/{key}/transitions?expand=transitions.fields"),
             Some(key),
         )?;
         let offered = read_transitions(&answer);
         let Some((_, accepted)) = offered.into_iter().find(|(t, _)| t.id == transition) else {
-            return Err(JiraError::NotOffered {
+            return Err(TicketError::NotOffered {
+                tracker: JIRA,
                 key: key.to_string(),
             });
         };
@@ -373,7 +363,7 @@ pub fn transition_body(transition: &str, fields: Map<String, Value>) -> Value {
 }
 
 /// The transitions of a `/transitions` answer, each with the fields its screen accepts (by id).
-pub fn read_transitions(answer: &Value) -> Vec<(JiraTransition, Map<String, Value>)> {
+pub fn read_transitions(answer: &Value) -> Vec<(TicketMove, Map<String, Value>)> {
     answer
         .get("transitions")
         .and_then(Value::as_array)
@@ -397,18 +387,13 @@ pub fn read_transitions(answer: &Value) -> Vec<(JiraTransition, Map<String, Valu
                 .and_then(Value::as_object)
                 .cloned()
                 .unwrap_or_default();
-            Some((JiraTransition { id, name, to }, fields))
+            Some((TicketMove::transition(id, name, to), fields))
         })
         .collect()
 }
 
 /// A ticket from an `/issue/<key>` answer; `mapped` pairs a field id with its heading.
-pub fn read_ticket(
-    host: &str,
-    key: &str,
-    issue: &Value,
-    mapped: &[(String, String)],
-) -> JiraTicket {
+pub fn read_ticket(host: &str, key: &str, issue: &Value, mapped: &[(String, String)]) -> Ticket {
     let fields = issue.get("fields").cloned().unwrap_or(Value::Null);
     let name = |f: &str| {
         fields
@@ -422,7 +407,9 @@ pub fn read_ticket(
         .and_then(Value::as_str)
         .unwrap_or(key)
         .to_string();
-    JiraTicket {
+    Ticket {
+        tracker: JIRA,
+        in_project: true,
         url: format!("{host}/browse/{key}"),
         summary: fields
             .get("summary")
@@ -439,7 +426,7 @@ pub fn read_ticket(
             .iter()
             .filter_map(|(id, heading)| {
                 let text = fields.get(id).map(field_text).unwrap_or_default();
-                (!text.trim().is_empty()).then(|| JiraTicketField {
+                (!text.trim().is_empty()).then(|| TicketField {
                     heading: heading.clone(),
                     text,
                 })
@@ -475,7 +462,7 @@ pub fn field_text(value: &Value) -> String {
     }
 }
 
-fn detect(agent: &ureq::Agent, host: &str) -> Result<Variant, JiraError> {
+fn detect(agent: &ureq::Agent, host: &str) -> Result<Variant, TicketError> {
     if let Some(v) = VARIANTS
         .lock()
         .ok()
@@ -487,7 +474,7 @@ fn detect(agent: &ureq::Agent, host: &str) -> Result<Variant, JiraError> {
         .get(&format!("{host}/rest/api/2/serverInfo"))
         .header("Accept", "application/json")
         .call()
-        .map_err(|e| JiraError::Network {
+        .map_err(|e| TicketError::Network {
             host: host.to_string(),
             reason: e.to_string(),
         })?;
@@ -520,6 +507,23 @@ pub(crate) mod tests {
     use serde_json::json;
 
     #[test]
+    fn ticket_keys_are_checked_and_upper_cased() {
+        assert_eq!(ticket_key(" kata-42 ").unwrap(), "KATA-42");
+        assert_eq!(ticket_key("AB_1-7").unwrap(), "AB_1-7");
+        for bad in [
+            "",
+            "KATA",
+            "KATA-",
+            "42-KATA",
+            "KATA-4x",
+            "../KATA-1",
+            "KATA-1/x",
+        ] {
+            assert!(ticket_key(bad).is_err(), "{bad:?}");
+        }
+    }
+
+    #[test]
     #[allow(non_snake_case)]
     fn the_sites_deployment_type_picks_the_api_and_the_sign_in__2026_12_10_jira_tickets_r2_1() {
         for (kind, api, auth) in [
@@ -547,7 +551,7 @@ pub(crate) mod tests {
         );
         assert!(matches!(
             auth_header(Variant::Cloud, "https://h.test", None, "t0k"),
-            Err(JiraError::NoEmail { .. })
+            Err(TicketError::NoEmail { .. })
         ));
     }
 
@@ -583,7 +587,7 @@ pub(crate) mod tests {
             {"id": "31", "name": "Done", "to": {"name": "Done"}, "fields": {"resolution": {"required": true}}}
         ]});
         let listed = read_transitions(&answer);
-        let labels: Vec<String> = listed.iter().map(|(t, _)| t.label()).collect();
+        let labels: Vec<String> = listed.iter().map(|(t, _)| t.label.clone()).collect();
         assert_eq!(labels, ["Start review → In Review", "Done → Done"]);
         assert!(listed[1].1.contains_key("resolution"));
     }
@@ -614,11 +618,11 @@ pub(crate) mod tests {
         assert_eq!(
             t.fields,
             vec![
-                JiraTicketField {
+                TicketField {
                     heading: "Acceptance criteria".into(),
                     text: "Rows keep their order".into()
                 },
-                JiraTicketField {
+                TicketField {
                     heading: "Size".into(),
                     text: "3".into()
                 },

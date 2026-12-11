@@ -334,7 +334,7 @@ fn kata_changes_ticket_show_prints_the_ticket_as_json__2026_12_10_jira_tickets_r
                 "demo",
                 "KATA-42",
             ])
-            .env("KATA_JIRA_ENABLED", enabled)
+            .env("KATA_TICKETS_ENABLED", enabled)
             .env("KATA_JIRA_TOKEN", "t0k")
             .output()
             .unwrap()
@@ -348,5 +348,112 @@ fn kata_changes_ticket_show_prints_the_ticket_as_json__2026_12_10_jira_tickets_r
 
     let off = run("0");
     assert_eq!(off.status.code(), Some(2));
-    assert!(String::from_utf8_lossy(&off.stderr).contains("Jira is switched off"));
+    assert!(String::from_utf8_lossy(&off.stderr).contains("tickets are switched off"));
+}
+
+/// A GitHub on the loopback address whose project acme/3 has Status options Todo and Done, and whose issue
+/// acme/app#42 sits at Todo. Answers 401 to any token but `t0k`.
+fn github_site() -> String {
+    use std::io::{BufRead, BufReader, Read, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let host = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
+    std::thread::spawn(move || {
+        for stream in listener.incoming().flatten() {
+            let mut stream = stream;
+            let mut reader = BufReader::new(stream.try_clone().unwrap());
+            let mut line = String::new();
+            reader.read_line(&mut line).unwrap_or_default();
+            let (mut auth, mut length) = (String::new(), 0usize);
+            loop {
+                let mut h = String::new();
+                if reader.read_line(&mut h).unwrap_or(0) == 0 || h.trim().is_empty() {
+                    break;
+                }
+                let lower = h.to_ascii_lowercase();
+                if lower.starts_with("authorization:") {
+                    auth = h[14..].trim().to_string();
+                } else if lower.starts_with("content-length:") {
+                    length = h[15..].trim().parse().unwrap_or(0);
+                }
+            }
+            let mut body = vec![0; length];
+            let _ = reader.read_exact(&mut body);
+            let body = String::from_utf8_lossy(&body);
+            let (status, answer) = if auth != "Bearer t0k" {
+                (401, String::new())
+            } else if body.contains("repositoryOwner") {
+                (
+                    200,
+                    r#"{"data":{"repositoryOwner":{"projectV2":{"id":"P3","fields":{"nodes":[
+                        {"id":"F-status","name":"Status","dataType":"SINGLE_SELECT",
+                         "options":[{"id":"opt-todo","name":"Todo"},{"id":"opt-done","name":"Done"}]}]}}}}}"#
+                        .to_string(),
+                )
+            } else if body.contains("projectItems") {
+                (
+                    200,
+                    r#"{"data":{"repository":{"issue":{"id":"I42","title":"Export to CSV","body":"","url":"https://github.com/acme/app/issues/42",
+                        "labels":{"nodes":[]},"assignees":{"nodes":[]},"milestone":null,
+                        "projectItems":{"nodes":[{"id":"item-42","project":{"number":3,"owner":{"login":"acme"}},
+                        "fieldValues":{"nodes":[{"name":"Todo","optionId":"opt-todo","field":{"name":"Status"}}]}}]}}}}}"#
+                        .to_string(),
+                )
+            } else {
+                (400, r#"{"message":"unexpected"}"#.to_string())
+            };
+            let reply = format!(
+                "HTTP/1.1 {status} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{answer}",
+                answer.len()
+            );
+            let _ = stream.write_all(reply.as_bytes());
+        }
+    });
+    host
+}
+
+#[test]
+#[allow(non_snake_case)]
+fn kata_changes_ticket_moves_prints_the_github_moves_as_json__2026_12_11_github_project_tickets_r6_2(
+) {
+    let (_dir, root) = repo();
+    let host = github_site();
+    let root_s = root.to_str().unwrap();
+    let ticket = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_kata"))
+            .args(["changes", "ticket"])
+            .args(args)
+            .env("KATA_TICKETS_ENABLED", "1")
+            .env("KATA_GITHUB_TOKEN", "t0k")
+            .env_remove("GITHUB_TOKEN")
+            .output()
+            .unwrap()
+    };
+    let setup = format!(
+        r#"{{"tracker":"github","host":"{host}","owner":"acme","number":3,"repository":"acme/app","statusField":null}}"#
+    );
+    let status = json(&ticket(&["setup", root_s, "demo", &setup]));
+    assert_eq!(status["systems"][0]["setup"]["tracker"], "github");
+    assert_eq!(status["systems"][0]["setup"]["owner"], "acme");
+    assert_eq!(status["systems"][0]["hasToken"], true);
+    let tracker_json = std::fs::read_to_string(root.join("intent/demo/tracker.json")).unwrap();
+    assert!(tracker_json.contains("\"github\""), "{tracker_json}");
+
+    let moves = json(&ticket(&["moves", root_s, "demo", "#42"]));
+    assert_eq!(
+        moves,
+        serde_json::json!([{"id": "opt-done", "name": "Done", "to": "Done", "label": "→ Done"}])
+    );
+    let shown = json(&ticket(&["show", root_s, "demo", "42"]));
+    assert_eq!(shown["key"], "acme/app#42");
+    assert_eq!(shown["tracker"], "github");
+    assert_eq!(shown["status"], "Todo");
+    assert_eq!(shown["inProject"], true);
+
+    let bad = ticket(&[
+        "setup",
+        root_s,
+        "demo",
+        r#"{"tracker":"github","host":"","owner":"-x","number":3,"repository":null,"statusField":null}"#,
+    ]);
+    assert_eq!(bad.status.code(), Some(2));
 }

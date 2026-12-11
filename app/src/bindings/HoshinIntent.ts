@@ -6,6 +6,6 @@ import type { HoshinDocStatus } from "./HoshinDocStatus";
  */
 export type HoshinIntent = { title: string | null, author: string | null, date: string | null, scope: string | null, status: HoshinDocStatus, 
 /**
- * The Jira ticket the change came from: the front matter's `ticket` line.
+ * The ticket the change came from (`KATA-42`, `owner/repo#42`): the front matter's `ticket` line.
  */
 ticket: string | null, };

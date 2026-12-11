@@ -26,8 +26,8 @@
             <ng-icon name="lucideRefreshCw" size="14" />
           </button>
         }
-        @if (vm.canSetUpJira && vm.root() !== null) {
-          <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Jira settings" data-jira-settings (click)="vm.openJiraSettings()">
+        @if (vm.canSetUpTickets && vm.root() !== null) {
+          <button hlmBtn variant="ghost" size="icon-sm" type="button" aria-label="Ticket settings" data-ticket-settings (click)="vm.openTicketSettings()">
             <ng-icon name="lucideSettings" size="14" />
           </button>
         }
@@ -302,11 +302,11 @@
           </div>
           <div class="kc-scroll">
             <div class="kc-doc">
-              @if (vm.jiraOf(draft.system); as site) {
-                <p class="kc-note">Give the change's Jira ticket, describe the change, or both. The intent skill starts from the ticket's text, writes its intent.md with the ticket's key, and asks you what it cannot tell.</p>
+              @if (vm.trackerOf(draft.system); as site) {
+                <p class="kc-note">Give the change's {{ site.setup.tracker === 'github' ? 'GitHub issue' : 'Jira ticket' }}, describe the change, or both. The intent skill starts from the ticket's text, writes its intent.md with the ticket's key, and asks you what it cannot tell.</p>
                 @switch (vm.newTicket().kind) {
                   @case ('loading') {
-                    <p class="kc-note" data-ticket-loading>Reading {{ draft.ticket.trim().toUpperCase() }} from {{ site.host }}…</p>
+                    <p class="kc-note" data-ticket-loading>Reading {{ draft.ticket.trim() }} from {{ site.setup.host }}…</p>
                   }
                   @case ('error') {
                     <p class="kc-note kc-note--error" data-ticket-error>{{ $any(vm.newTicket()).message }}</p>
@@ -325,13 +325,13 @@
             </div>
           </div>
           <div class="kc-composer">
-            @if (vm.jiraOf(draft.system); as site) {
+            @if (vm.trackerOf(draft.system); as site) {
               <div class="kc-open" data-new-ticket>
                 <input
                   hlmInput
                   variant="mono"
-                  aria-label="Jira ticket"
-                  [placeholder]="'Jira ticket, such as ' + (site.project ?? 'KEY') + '-123'"
+                  aria-label="Ticket"
+                  [placeholder]="vm.ticketHint(site)"
                   [value]="draft.ticket"
                   (input)="vm.setNewChangeTicket(text($event))"
                   (keydown.enter)="vm.lookUpTicket()"
@@ -343,7 +343,7 @@
               hlmTextarea
               rows="4"
               aria-label="What the change is for"
-              [placeholder]="vm.jiraOf(draft.system) ? 'Your own notes for the intent (optional with a ticket)' : 'Describe the change: what it is for and who asked for it'"
+              [placeholder]="vm.trackerOf(draft.system) ? 'Your own notes for the intent (optional with a ticket)' : 'Describe the change: what it is for and who asked for it'"
               [value]="draft.description"
               (input)="vm.setNewChangeText(text($event))"
             ></textarea>
@@ -536,14 +536,14 @@
               @switch (vm.ticket().kind) {
                 @case ('ok') {
                   @if (vm.ticket().kind === 'ok') {
-                    <span class="k-status k-status--idle" data-ticket-status><span class="k-status__dot"></span>{{ $any(vm.ticket()).value.status ?? 'no status' }}</span>
+                    <span class="k-status k-status--idle" data-ticket-status><span class="k-status__dot"></span>{{ $any(vm.ticket()).value.inProject ? ($any(vm.ticket()).value.status ?? 'no status') : 'not in project' }}</span>
                     @if (vm.opensUrls) {
-                      <button hlmBtn variant="ghost" size="icon-sm" type="button" [attr.aria-label]="'Open ' + key + ' in Jira'" data-open-ticket (click)="vm.openTicket($any(vm.ticket()).value.url)">
+                      <button hlmBtn variant="ghost" size="icon-sm" type="button" [attr.aria-label]="'Open ' + key + ' in ' + vm.trackerWord()" data-open-ticket (click)="vm.openTicket($any(vm.ticket()).value.url)">
                         <ng-icon name="lucideExternalLink" size="14" />
                       </button>
                     } @else {
                       <a class="kc-chip" [href]="$any(vm.ticket()).value.url" target="_blank" rel="noopener noreferrer" data-open-ticket>
-                        <ng-icon name="lucideExternalLink" size="12" />Jira
+                        <ng-icon name="lucideExternalLink" size="12" />{{ vm.trackerWord() }}
                       </a>
                     }
                   }
@@ -576,18 +576,18 @@
             <div class="kc-composer__row kc-moves" role="group" [attr.aria-label]="'Move ' + (vm.ticketKey() ?? '')" data-moves>
               @switch (vm.moves().kind) {
                 @case ('loading') {
-                  <p class="kc-note">Reading the moves Jira offers…</p>
+                  <p class="kc-note">Reading the moves {{ vm.trackerWord() }} offers…</p>
                 }
                 @case ('error') {
                   <p class="kc-note kc-note--error">{{ $any(vm.moves()).message }}</p>
                 }
                 @case ('ok') {
-                  <p class="kc-note">Move {{ vm.ticketKey() }}@if (vm.ticket().kind === 'ok') { from {{ $any(vm.ticket()).value.status }}} to:</p>
+                  <p class="kc-note">Move {{ vm.ticketKey() }}@if (vm.ticket().kind === 'ok' && $any(vm.ticket()).value.status !== null) { from {{ $any(vm.ticket()).value.status }}} to:</p>
                   <div class="kr-head__actions">
                     @for (move of $any(vm.moves()).value; track move.id) {
                       <button hlmBtn variant="secondary" size="sm" type="button" data-move [disabled]="vm.busy()" [attr.aria-label]="move.name === move.to ? 'Move to ' + move.to : 'Move to ' + move.to + ' (' + move.name + ')'" (click)="vm.moveTicket(move)">{{ move.to }}@if (move.name !== move.to) {<span class="kc-move__via">{{ move.name }}</span>}</button>
                     } @empty {
-                      <span class="kc-note">Jira offers no move for this ticket now.</span>
+                      <span class="kc-note">{{ vm.trackerWord() }} offers no move for this ticket now.</span>
                     }
                   </div>
                 }
@@ -945,72 +945,125 @@
   }
 </div>
 
-<hlm-dialog [state]="vm.jiraSettingsOpen() ? 'open' : 'closed'" (stateChanged)="onJiraSettingsState($event)">
-  <hlm-dialog-content *hlmDialogPortal="let ctx" data-jira-dialog>
-    <div hlmDialogTitle>Jira</div>
+<hlm-dialog [state]="vm.ticketSettingsOpen() ? 'open' : 'closed'" (stateChanged)="onTicketSettingsState($event)">
+  <hlm-dialog-content *hlmDialogPortal="let ctx" data-ticket-dialog>
+    <div hlmDialogTitle>Tickets</div>
     <p hlmDialogDescription>
-      Start changes from Jira tickets and move the tickets on. A system's site and project are saved to intent/&lt;system&gt;/jira.json in the repository, so the team shares them; your email and token stay on this machine, the token in its credential store.
+      Start changes from tickets and move the tickets on. Each system uses one tracker, Jira or a GitHub project, saved to intent/&lt;system&gt;/tracker.json in the repository so the team shares it; your email and tokens stay on this machine, the tokens in its credential store.
     </p>
     <label hlmLabel class="kc-open">
-      <hlm-switch size="sm" [checked]="vm.jiraDraft().enabled" aria-label="Use Jira" data-jira-enabled (checkedChange)="vm.setJiraEnabled($event)" />
-      <span>Use Jira</span>
+      <hlm-switch size="sm" [checked]="vm.settingsDraft().enabled" aria-label="Use tickets" data-tickets-enabled (checkedChange)="vm.setTicketsEnabled($event)" />
+      <span>Use tickets</span>
     </label>
     <input
       hlmInput
       aria-label="Atlassian email"
       placeholder="Atlassian email (Jira Cloud only)"
-      [value]="vm.jiraDraft().email ?? ''"
+      [value]="vm.settingsDraft().jiraEmail ?? ''"
       (input)="vm.setJiraEmail(text($event))"
     />
-    @if (vm.jiraDraft().enabled) {
-      @for (row of vm.jiraRows(); track row.system) {
-        <div class="kc-jira-site" data-jira-site>
-          <p class="kc-jira-site__name">{{ row.system }}@if (row.host === '') {<span class="kc-note"> · no Jira site yet</span>}</p>
-          <input
-            hlmInput
-            variant="mono"
-            [attr.aria-label]="'Jira site for ' + row.system"
-            placeholder="https://your-site.atlassian.net"
-            [readOnly]="!vm.canSetSites"
-            [value]="vm.siteDraft(row).host"
-            (input)="vm.setSiteHost(row, text($event))"
-            data-jira-host
-          />
-          <input
-            hlmInput
-            variant="mono"
-            [attr.aria-label]="'Project key for ' + row.system"
-            placeholder="Project key"
-            [readOnly]="!vm.canSetSites"
-            [value]="vm.siteDraft(row).project"
-            (input)="vm.setSiteProject(row, text($event))"
-            data-jira-project
-          />
+    @if (vm.settingsDraft().enabled) {
+      @for (row of vm.trackerRows(); track row.system) {
+        <div class="kc-tracker-site" data-tracker-site>
+          <p class="kc-tracker-site__name">{{ row.system }}@if (row.setup === null) {<span class="kc-note"> · no tracker yet</span>}</p>
+          <div class="kc-tracker-site__kind" role="group" [attr.aria-label]="'Tracker for ' + row.system">
+            <button hlmBtn [variant]="vm.setupDraft(row).tracker === 'jira' ? 'secondary' : 'ghost'" size="sm" type="button" [disabled]="!vm.canSetTrackers" [attr.aria-pressed]="vm.setupDraft(row).tracker === 'jira'" data-tracker-jira (click)="vm.setTracker(row, 'jira')">Jira</button>
+            <button hlmBtn [variant]="vm.setupDraft(row).tracker === 'github' ? 'secondary' : 'ghost'" size="sm" type="button" [disabled]="!vm.canSetTrackers" [attr.aria-pressed]="vm.setupDraft(row).tracker === 'github'" data-tracker-github (click)="vm.setTracker(row, 'github')">GitHub</button>
+            @if (vm.replacesTracker(row)) {
+              <span class="kc-note" data-tracker-replaces>Saving replaces this system's {{ row.setup?.tracker === 'github' ? 'GitHub' : 'Jira' }} setup and its field rules.</span>
+            }
+          </div>
+          @if (vm.setupDraft(row).tracker === 'jira') {
+            <input
+              hlmInput
+              variant="mono"
+              [attr.aria-label]="'Jira site for ' + row.system"
+              placeholder="https://your-site.atlassian.net"
+              [readOnly]="!vm.canSetTrackers"
+              [value]="vm.setupDraft(row).host"
+              (input)="vm.setSetupField(row, 'host', text($event))"
+              data-jira-host
+            />
+            <input
+              hlmInput
+              variant="mono"
+              [attr.aria-label]="'Project key for ' + row.system"
+              placeholder="Project key"
+              [readOnly]="!vm.canSetTrackers"
+              [value]="vm.setupDraft(row).project"
+              (input)="vm.setSetupField(row, 'project', text($event))"
+              data-jira-project
+            />
+          } @else {
+            <input
+              hlmInput
+              variant="mono"
+              [attr.aria-label]="'GitHub project owner for ' + row.system"
+              placeholder="Project owner, such as acme"
+              [readOnly]="!vm.canSetTrackers"
+              [value]="vm.setupDraft(row).owner"
+              (input)="vm.setSetupField(row, 'owner', text($event))"
+              data-github-owner
+            />
+            <input
+              hlmInput
+              variant="mono"
+              inputmode="numeric"
+              [attr.aria-label]="'GitHub project number for ' + row.system"
+              placeholder="Project number"
+              [readOnly]="!vm.canSetTrackers"
+              [value]="vm.setupDraft(row).number"
+              (input)="vm.setSetupField(row, 'number', text($event))"
+              data-github-number
+            />
+            <input
+              hlmInput
+              variant="mono"
+              class="kc-tracker-site__wide"
+              [attr.aria-label]="'GitHub repository for ' + row.system"
+              placeholder="Repository for #123, such as acme/app"
+              [readOnly]="!vm.canSetTrackers"
+              [value]="vm.setupDraft(row).repository"
+              (input)="vm.setSetupField(row, 'repository', text($event))"
+              data-github-repository
+            />
+            <input
+              hlmInput
+              variant="mono"
+              class="kc-tracker-site__wide"
+              [attr.aria-label]="'GitHub address for ' + row.system"
+              placeholder="https://github.com"
+              [readOnly]="!vm.canSetTrackers"
+              [value]="vm.setupDraft(row).host"
+              (input)="vm.setSetupField(row, 'host', text($event))"
+              data-github-host
+            />
+          }
           <input
             hlmInput
             variant="mono"
             type="password"
             autocomplete="off"
-            class="kc-jira-site__token"
+            class="kc-tracker-site__token"
             [attr.aria-label]="'Token for ' + row.system"
-            [placeholder]="row.hasToken ? 'Token saved; type to replace it' : 'API token (Cloud) or personal access token'"
+            [placeholder]="row.hasToken ? 'Token saved; type to replace it' : vm.setupDraft(row).tracker === 'github' ? 'GitHub token with the project scope' : 'API token (Cloud) or personal access token'"
             [value]="vm.tokenDrafts()[row.system] ?? ''"
             (input)="vm.setTokenDraft(row.system, text($event))"
           />
-          @if (vm.canTestJira && row.hasToken) {
-            <button hlmBtn variant="ghost" size="sm" type="button" (click)="vm.testJira(row.system)">Test</button>
+          @if (vm.canTestTracker && row.hasToken) {
+            <button hlmBtn variant="ghost" size="sm" type="button" (click)="vm.testTracker(row)">Test</button>
           }
         </div>
       } @empty {
-        <p class="kc-note">This repository has no system yet. Build context first, then give its system a Jira site here.</p>
+        <p class="kc-note">This repository has no system yet. Build context first, then give its system a tracker here.</p>
       }
     }
-    @for (problem of vm.jiraProblems(); track problem) {
+    @for (problem of vm.ticketProblems(); track problem) {
       <p class="kc-note kc-note--error">{{ problem }}</p>
     }
     <hlm-dialog-footer>
-      <button hlmBtn variant="ghost" size="sm" type="button" (click)="vm.closeJiraSettings()">Cancel</button>
-      <button hlmBtn variant="primary" size="sm" type="button" data-jira-save (click)="vm.saveJiraSettings()">Save</button>
+      <button hlmBtn variant="ghost" size="sm" type="button" (click)="vm.closeTicketSettings()">Cancel</button>
+      <button hlmBtn variant="primary" size="sm" type="button" data-ticket-save (click)="vm.saveTicketSettings()">Save</button>
     </hlm-dialog-footer>
   </hlm-dialog-content>
 </hlm-dialog>

@@ -15,11 +15,11 @@ Scenarios: R1.1, R1.2, R1.3, R1.4, R1.5, R7.1, R7.4
 
 ### Tests
 
-- `crates/kata-sdlc/src/jira/config.rs`: `a_system_with_a_jira_json_has_jira__2026_12_10_jira_tickets_r1_1 [2026-12-10-jira-tickets/R1.1]`, asserting the host, project and field rules load from `intent/kata/jira.json`.
-- `crates/kata-sdlc/src/jira/config.rs`: `a_system_without_a_jira_json_has_no_jira__2026_12_10_jira_tickets_r1_2 [2026-12-10-jira-tickets/R1.2]`, asserting no file means no Jira for that system, not an error.
-- `crates/kata-sdlc/src/jira/config.rs`: `a_field_entry_needs_a_mapping_or_a_default__2026_12_10_jira_tickets_r1_3 [2026-12-10-jira-tickets/R1.3]`, asserting a field with neither `as` nor `default` is refused, naming the field.
-- `crates/kata-sdlc/src/jira/config.rs`: `the_engineer_sets_a_systems_site_for_the_first_time__2026_12_10_jira_tickets_r1_4 [2026-12-10-jira-tickets/R1.4]`, asserting the file is made with the host without its slash and the project in capitals, and a bad host, a bad project key or an unknown system is refused.
-- `crates/kata-sdlc/src/jira/config.rs`: `changing_the_site_keeps_the_fields__2026_12_10_jira_tickets_r1_5 [2026-12-10-jira-tickets/R1.5]`, asserting the field rules survive and an empty project is taken out.
+- `crates/kata-sdlc/src/tracker/config.rs`: `a_system_with_a_jira_json_has_jira__2026_12_10_jira_tickets_r1_1 [2026-12-10-jira-tickets/R1.1]`, asserting the host, project and field rules load from `intent/kata/jira.json`.
+- `crates/kata-sdlc/src/tracker/config.rs`: `a_system_without_a_jira_json_has_no_jira__2026_12_10_jira_tickets_r1_2 [2026-12-10-jira-tickets/R1.2]`, asserting no file means no Jira for that system, not an error.
+- `crates/kata-sdlc/src/tracker/config.rs`: `a_field_entry_needs_a_mapping_or_a_default__2026_12_10_jira_tickets_r1_3 [2026-12-10-jira-tickets/R1.3]`, asserting a field with neither `as` nor `default` is refused, naming the field.
+- `crates/kata-sdlc/src/tracker/config.rs`: `the_engineer_sets_a_systems_site_for_the_first_time__2026_12_10_jira_tickets_r1_4 [2026-12-10-jira-tickets/R1.4]`, asserting the file is made with the host without its slash and the project in capitals, and a bad host, a bad project key or an unknown system is refused.
+- `crates/kata-sdlc/src/tracker/config.rs`: `changing_the_site_keeps_the_fields__2026_12_10_jira_tickets_r1_5 [2026-12-10-jira-tickets/R1.5]`, asserting the field rules survive and an empty project is taken out.
 - `crates/kata-sdlc/src/store.rs`: `settings_start_with_jira_off__2026_12_10_jira_tickets_r7_1 [2026-12-10-jira-tickets/R7.1]`, asserting a fresh settings file has Jira off and no email.
 - `crates/kata-sdlc/src/store.rs`: `the_settings_file_never_holds_the_token__2026_12_10_jira_tickets_r7_4 [2026-12-10-jira-tickets/R7.4]`, asserting the saved file holds the switch and the email and no token.
 
@@ -36,8 +36,8 @@ Scenarios: R7.3, R8.2
 
 ### Tests
 
-- `crates/kata-sdlc/src/jira/token.rs`: `the_token_comes_from_the_environment_before_the_store__2026_12_10_jira_tickets_r7_3 [2026-12-10-jira-tickets/R7.3]`, asserting `KATA_JIRA_TOKEN` wins over a saved token.
-- `crates/kata-sdlc/src/jira/token.rs`: `kata_changes_ticket_login_reads_the_token_from_standard_input__2026_12_10_jira_tickets_r8_2 [2026-12-10-jira-tickets/R8.2]`, asserting a piped token is trimmed and saved under `jira:<host>`.
+- `crates/kata-sdlc/src/tracker/token.rs`: `the_token_comes_from_the_environment_before_the_store__2026_12_10_jira_tickets_r7_3 [2026-12-10-jira-tickets/R7.3]`, asserting `KATA_JIRA_TOKEN` wins over a saved token.
+- `crates/kata-sdlc/src/tracker/token.rs`: `kata_changes_ticket_login_reads_the_token_from_standard_input__2026_12_10_jira_tickets_r8_2 [2026-12-10-jira-tickets/R8.2]`, asserting a piped token is trimmed and saved under `jira:<host>`.
 
 ### Steps
 
@@ -49,9 +49,9 @@ Scenarios: R2.1, R3.3, R6.1
 
 ### Tests
 
-- `crates/kata-sdlc/src/jira/client.rs`: `the_sites_deployment_type_picks_the_api_and_the_sign_in__2026_12_10_jira_tickets_r2_1 [2026-12-10-jira-tickets/R2.1]`, run over a Cloud and a Data Center fake site, asserting v3 with Basic and v2 with Bearer.
-- `crates/kata-sdlc/src/jira/adf.rs`: `a_cloud_description_reads_as_markdown__2026_12_10_jira_tickets_r3_3 [2026-12-10-jira-tickets/R3.3]`, asserting headings, lists, code and links come out as Markdown.
-- `crates/kata-sdlc/src/jira/client.rs`: `the_moves_jira_offers_are_listed__2026_12_10_jira_tickets_r6_1 [2026-12-10-jira-tickets/R6.1]`, asserting each transition's name and target status.
+- `crates/kata-sdlc/src/tracker/jira/mod.rs`: `the_sites_deployment_type_picks_the_api_and_the_sign_in__2026_12_10_jira_tickets_r2_1 [2026-12-10-jira-tickets/R2.1]`, run over a Cloud and a Data Center fake site, asserting v3 with Basic and v2 with Bearer.
+- `crates/kata-sdlc/src/tracker/jira/adf.rs`: `a_cloud_description_reads_as_markdown__2026_12_10_jira_tickets_r3_3 [2026-12-10-jira-tickets/R3.3]`, asserting headings, lists, code and links come out as Markdown.
+- `crates/kata-sdlc/src/tracker/jira/mod.rs`: `the_moves_jira_offers_are_listed__2026_12_10_jira_tickets_r6_1 [2026-12-10-jira-tickets/R6.1]`, asserting each transition's name and target status.
 
 ### Steps
 
@@ -65,11 +65,11 @@ Scenarios: R4.2, R6.2, R6.3, R6.4, R7.2
 
 ### Tests
 
-- `crates/kata-sdlc/src/jira/mod.rs`: `no_token_means_no_request__2026_12_10_jira_tickets_r4_2 [2026-12-10-jira-tickets/R4.2]`, asserting the fake site saw no request.
-- `crates/kata-sdlc/src/jira/moves.rs`: `a_move_fills_an_empty_field_the_transition_accepts__2026_12_10_jira_tickets_r6_2 [2026-12-10-jira-tickets/R6.2]`, asserting the default labels go in the move.
-- `crates/kata-sdlc/src/jira/moves.rs`: `a_default_never_overwrites_a_value_the_ticket_has__2026_12_10_jira_tickets_r6_3 [2026-12-10-jira-tickets/R6.3]`, asserting a set field is left out.
-- `crates/kata-sdlc/src/jira/mod.rs`: `a_transition_jira_no_longer_offers_is_refused__2026_12_10_jira_tickets_r6_4 [2026-12-10-jira-tickets/R6.4]`, asserting nothing is posted.
-- `crates/kata-sdlc/src/jira/mod.rs`: `with_jira_off_nothing_reaches_jira__2026_12_10_jira_tickets_r7_2 [2026-12-10-jira-tickets/R7.2]`, asserting every call refuses with "Jira is switched off" and the site saw no request.
+- `crates/kata-sdlc/src/tracker/mod.rs`: `no_token_means_no_request__2026_12_10_jira_tickets_r4_2 [2026-12-10-jira-tickets/R4.2]`, asserting the fake site saw no request.
+- `crates/kata-sdlc/src/tracker/jira/moves.rs`: `a_move_fills_an_empty_field_the_transition_accepts__2026_12_10_jira_tickets_r6_2 [2026-12-10-jira-tickets/R6.2]`, asserting the default labels go in the move.
+- `crates/kata-sdlc/src/tracker/jira/moves.rs`: `a_default_never_overwrites_a_value_the_ticket_has__2026_12_10_jira_tickets_r6_3 [2026-12-10-jira-tickets/R6.3]`, asserting a set field is left out.
+- `crates/kata-sdlc/src/tracker/mod.rs`: `a_transition_jira_no_longer_offers_is_refused__2026_12_10_jira_tickets_r6_4 [2026-12-10-jira-tickets/R6.4]`, asserting nothing is posted.
+- `crates/kata-sdlc/src/tracker/mod.rs`: `with_jira_off_nothing_reaches_jira__2026_12_10_jira_tickets_r7_2 [2026-12-10-jira-tickets/R7.2]`, asserting every call refuses with "tickets are switched off" and the site saw no request.
 
 ### Steps
 
@@ -85,7 +85,7 @@ Scenarios: R3.1, R3.2, R4.1, R5.1
 - `crates/kata-sdlc/src/repo/runspec.rs`: `the_ticket_fills_the_new_changes_description__2026_12_10_jira_tickets_r3_1 [2026-12-10-jira-tickets/R3.1]`, asserting the ticket is fenced as quoted material and the skill is told to record `ticket: KATA-42`.
 - `crates/kata-sdlc/src/repo/runspec.rs`: `the_engineers_own_words_go_with_the_ticket__2026_12_10_jira_tickets_r3_2 [2026-12-10-jira-tickets/R3.2]`, asserting the notes follow the ticket.
 - `crates/kata-sdlc/src/repo/runspec.rs`: `a_refused_read_stops_the_preview__2026_12_10_jira_tickets_r4_1 [2026-12-10-jira-tickets/R4.1]`, asserting the preview fails with Jira's reason.
-- `crates/kata-sdlc/src/jira/client.rs`: `a_refused_read_stops_with_jiras_reason__2026_12_10_jira_tickets_r4_1 [2026-12-10-jira-tickets/R4.1]`, asserting a 404 reads as not found.
+- `crates/kata-sdlc/src/tracker/jira/mod.rs`: `a_refused_read_stops_with_jiras_reason__2026_12_10_jira_tickets_r4_1 [2026-12-10-jira-tickets/R4.1]`, asserting a 404 reads as not found.
 - `crates/kata-sdlc/src/repo/docs.rs`: `the_intents_front_matter_names_the_ticket__2026_12_10_jira_tickets_r5_1 [2026-12-10-jira-tickets/R5.1]`, asserting `HoshinIntent.ticket`.
 
 ### Steps
@@ -103,7 +103,7 @@ Scenarios: R8.1
 
 ### Steps
 
-1. Add `kata changes ticket` with `status`, `show`, `transitions`, `move`, `whoami`, `site` and `login`, with Jira on through `KATA_JIRA_ENABLED` and `KATA_JIRA_EMAIL`.
+1. Add `kata changes ticket` with `status`, `show`, `transitions`, `move`, `whoami`, `site` and `login`, with Jira on through `KATA_TICKETS_ENABLED` and `KATA_JIRA_EMAIL`.
 2. In `app/src-tauri/src/changes.rs`, add the `jira_*` commands and register them; `sdlc_save_settings` keeps the stored Jira settings.
 3. In `dotnet/`, add the ticket calls to `IKataChanges`.
 

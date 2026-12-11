@@ -61,7 +61,7 @@ if [ "$cmd" = "changes" ]; then
   done
   stdin=""
   if [ "$verb" = "ticket" ] && [ "$2" = "login" ]; then stdin=$(cat); fi
-  printf '{"verb":"%s","args":[%s],"jira":"%s","email":"%s","stdin":"%s"}\n' "$verb" "$args" "${KATA_JIRA_ENABLED:-}" "${KATA_JIRA_EMAIL:-}" "$stdin"
+  printf '{"verb":"%s","args":[%s],"tickets":"%s","email":"%s","stdin":"%s"}\n' "$verb" "$args" "${KATA_TICKETS_ENABLED:-}" "${KATA_JIRA_EMAIL:-}" "$stdin"
   exit 0
 fi
 

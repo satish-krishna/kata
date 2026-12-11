@@ -2,12 +2,14 @@
 //! `kata changes` prints for other hosts.
 
 use kata_core::RunSpec;
-use kata_sdlc::jira::{self, Access, JiraStatus, JiraTicket, JiraTransition};
 use kata_sdlc::repo::{
     accept, checks, delete, diff, knowledge, machine,
     runspec::{self, HoshinRunRequest},
     stage::HoshinAction,
     view,
+};
+use kata_sdlc::tracker::{
+    self, Access, Ticket, TicketMove, TicketStatus, TrackerKind, TrackerSetup,
 };
 use std::path::{Path, PathBuf};
 
@@ -123,54 +125,50 @@ pub async fn changes_runspec(folder: String, request: HoshinRunRequest) -> Resul
     .await
 }
 
-/// What this machine gives a Jira call: the Workbench's switch and email, the token from `KATA_JIRA_TOKEN` or
+/// What this machine gives a ticket call: the Workbench's switch and Jira email, each token from its variable or
 /// the credential store.
 fn access() -> Access {
-    Access::from_settings(&kata_sdlc::store::load_settings().jira)
+    Access::from_settings(&kata_sdlc::store::load_settings().tickets)
 }
 
-/// Which systems of the repository have Jira, and whether a token is kept for each site.
+/// Which systems of the repository have a tracker, and whether a token is kept for each site.
 #[tauri::command]
-pub async fn jira_status(folder: String) -> Result<JiraStatus, String> {
-    blocking(move || Ok(jira::status(&root(&folder)?, &access()))).await
+pub async fn ticket_status(folder: String) -> Result<TicketStatus, String> {
+    blocking(move || Ok(tracker::status(&root(&folder)?, &access()))).await
 }
 
-/// One ticket with the fields the system's `jira.json` maps.
+/// One ticket with the fields the system's `tracker.json` maps.
 #[tauri::command]
-pub async fn jira_ticket(
-    folder: String,
-    system: String,
-    key: String,
-) -> Result<JiraTicket, String> {
+pub async fn ticket_show(folder: String, system: String, key: String) -> Result<Ticket, String> {
     blocking(move || {
-        jira::ticket(&root(&folder)?, &system, &key, &access()).map_err(|e| e.to_string())
+        tracker::ticket(&root(&folder)?, &system, &key, &access()).map_err(|e| e.to_string())
     })
     .await
 }
 
-/// The moves Jira offers the ticket now.
+/// The moves the ticket can make now.
 #[tauri::command]
-pub async fn jira_transitions(
+pub async fn ticket_moves(
     folder: String,
     system: String,
     key: String,
-) -> Result<Vec<JiraTransition>, String> {
+) -> Result<Vec<TicketMove>, String> {
     blocking(move || {
-        jira::transitions(&root(&folder)?, &system, &key, &access()).map_err(|e| e.to_string())
+        tracker::moves(&root(&folder)?, &system, &key, &access()).map_err(|e| e.to_string())
     })
     .await
 }
 
-/// Moves the ticket with the transition the engineer picked; answers the ticket as it reads after.
+/// Moves the ticket with the move the engineer picked; answers the ticket as it reads after.
 #[tauri::command]
-pub async fn jira_move(
+pub async fn ticket_move(
     folder: String,
     system: String,
     key: String,
-    transition: String,
-) -> Result<JiraTicket, String> {
+    id: String,
+) -> Result<Ticket, String> {
     blocking(move || {
-        jira::move_ticket(&root(&folder)?, &system, &key, &transition, &access())
+        tracker::move_ticket(&root(&folder)?, &system, &key, &id, &access())
             .map_err(|e| e.to_string())
     })
     .await
@@ -178,43 +176,37 @@ pub async fn jira_move(
 
 /// The account the token signs in as on the system's site.
 #[tauri::command]
-pub async fn jira_whoami(folder: String, system: String) -> Result<String, String> {
-    blocking(move || jira::whoami(&root(&folder)?, &system, &access()).map_err(|e| e.to_string()))
-        .await
-}
-
-/// Sets a system's Jira site and project in its `jira.json`, making the file the first time; answers the status.
-#[tauri::command]
-pub async fn jira_save_site(
-    folder: String,
-    system: String,
-    host: String,
-    project: Option<String>,
-) -> Result<JiraStatus, String> {
+pub async fn ticket_whoami(folder: String, system: String) -> Result<String, String> {
     blocking(move || {
-        jira::save_site(
-            &root(&folder)?,
-            &system,
-            &host,
-            project.as_deref(),
-            &access(),
-        )
-        .map_err(|e| e.to_string())
+        tracker::whoami(&root(&folder)?, &system, &access()).map_err(|e| e.to_string())
     })
     .await
 }
 
-/// Saves the Jira switch and email, keeping the rest of the settings; answers the settings as saved.
+/// Sets a system's tracker and site in its `tracker.json`, making the file the first time; answers the status.
 #[tauri::command]
-pub async fn jira_save_settings(
-    settings: kata_sdlc::store::JiraSettings,
+pub async fn ticket_save_setup(
+    folder: String,
+    system: String,
+    setup: TrackerSetup,
+) -> Result<TicketStatus, String> {
+    blocking(move || {
+        tracker::save_setup(&root(&folder)?, &system, &setup, &access()).map_err(|e| e.to_string())
+    })
+    .await
+}
+
+/// Saves the tickets switch and the Jira email, keeping the rest of the settings; answers the settings as saved.
+#[tauri::command]
+pub async fn ticket_save_settings(
+    settings: kata_sdlc::store::TicketSettings,
 ) -> Result<kata_sdlc::store::Settings, String> {
     blocking(move || {
         let mut all = kata_sdlc::store::load_settings();
-        all.jira = kata_sdlc::store::JiraSettings {
+        all.tickets = kata_sdlc::store::TicketSettings {
             enabled: settings.enabled,
-            email: settings
-                .email
+            jira_email: settings
+                .jira_email
                 .map(|e| e.trim().to_string())
                 .filter(|e| !e.is_empty()),
         };
@@ -224,14 +216,19 @@ pub async fn jira_save_settings(
     .await
 }
 
-/// Keeps a token for a site in the credential store, or forgets it when `token` is empty. The token goes one
-/// way: no command reads it back.
+/// Keeps a token for a tracker's site in the credential store, or forgets it when `token` is empty. The token goes
+/// one way: no command reads it back.
 #[tauri::command]
-pub async fn jira_save_token(host: String, token: String) -> Result<(), String> {
+pub async fn ticket_save_token(
+    kind: TrackerKind,
+    host: String,
+    token: String,
+) -> Result<(), String> {
     blocking(move || {
-        let host = jira::config::normalize_host(&host)
+        let host = tracker::config::normalize_host(&host)
             .ok_or_else(|| format!("{host:?} is not an https address"))?;
-        jira::token::save(&host, &token, &jira::token::Keychain).map_err(|e| e.to_string())
+        tracker::token::save(kind, &host, &token, &tracker::token::Keychain)
+            .map_err(|e| e.to_string())
     })
     .await
 }

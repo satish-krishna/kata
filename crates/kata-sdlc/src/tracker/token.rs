@@ -1,17 +1,22 @@
-//! Where the engineer's Jira token lives: the operating system's credential store (Credential Manager, Keychain or
-//! the Secret Service), one entry per site that every Kata host on the machine shares, or `KATA_JIRA_TOKEN`, which
-//! wins when set. The token is never written to a file, a run-spec, an event or a log.
+//! Where the engineer's tracker tokens live: the operating system's credential store (Credential Manager, Keychain
+//! or the Secret Service), one entry per tracker and site that every Kata host on the machine shares, or the
+//! tracker's own variable (`KATA_JIRA_TOKEN`, `KATA_GITHUB_TOKEN`), which wins when set. `GITHUB_TOKEN` and
+//! `GH_TOKEN` are never read: on CI and in shells they often hold a token meant for something else. A token is
+//! never written to a file, a run-spec, an event or a log.
 
-use super::JiraError;
+use super::{TicketError, TrackerKind};
 
-/// The environment variable that supplies the token instead of the credential store.
-pub const ENV_TOKEN: &str = "KATA_JIRA_TOKEN";
+/// The environment variable that supplies the Jira token instead of the credential store.
+pub const ENV_JIRA_TOKEN: &str = "KATA_JIRA_TOKEN";
+/// The environment variable that supplies the GitHub token instead of the credential store.
+pub const ENV_GITHUB_TOKEN: &str = "KATA_GITHUB_TOKEN";
 /// The credential store's service name for every Kata entry.
 pub const SERVICE: &str = "kata";
 
-/// The store entry's account for `host`: `jira:https://acme.atlassian.net`.
-pub fn account(host: &str) -> String {
-    format!("jira:{host}")
+/// The store entry's account for `kind`'s site at `host`: `jira:https://acme.atlassian.net`,
+/// `github:https://github.com`.
+pub fn account(kind: TrackerKind, host: &str) -> String {
+    format!("{}:{host}", kind.id())
 }
 
 /// A place tokens are kept. The real one is [`Keychain`]; tests pass their own.
@@ -48,35 +53,53 @@ impl Store for Keychain {
     }
 }
 
-/// The token for `host`: `env` (the value of `KATA_JIRA_TOKEN`) when it is set and not empty, else the store's.
-pub fn resolve(host: &str, env: Option<String>, store: &dyn Store) -> Result<String, JiraError> {
+/// The token for `kind`'s site at `host`: `env` (the value of the tracker's variable) when it is set and not empty,
+/// else the store's.
+pub fn resolve(
+    kind: TrackerKind,
+    host: &str,
+    env: Option<String>,
+    store: &dyn Store,
+) -> Result<String, TicketError> {
     if let Some(token) = env.map(|t| t.trim().to_string()).filter(|t| !t.is_empty()) {
         return Ok(token);
     }
-    match store.get(&account(host)) {
+    match store.get(&account(kind, host)) {
         Ok(Some(token)) if !token.trim().is_empty() => Ok(token.trim().to_string()),
-        Ok(_) => Err(JiraError::NoToken {
+        Ok(_) => Err(TicketError::NoToken {
+            tracker: kind,
             host: host.to_string(),
         }),
-        Err(reason) => Err(JiraError::Store(reason)),
+        Err(reason) => Err(TicketError::Store {
+            tracker: kind,
+            reason,
+        }),
     }
 }
 
-/// Keeps `token` for `host`, or forgets the site's token when `token` is empty.
-pub fn save(host: &str, token: &str, store: &dyn Store) -> Result<(), JiraError> {
+/// Keeps `token` for `kind`'s site at `host`, or forgets the site's token when `token` is empty.
+pub fn save(
+    kind: TrackerKind,
+    host: &str,
+    token: &str,
+    store: &dyn Store,
+) -> Result<(), TicketError> {
     let token = token.trim();
     let result = if token.is_empty() {
-        store.delete(&account(host))
+        store.delete(&account(kind, host))
     } else {
-        store.set(&account(host), token)
+        store.set(&account(kind, host), token)
     };
-    result.map_err(JiraError::Store)
+    result.map_err(|reason| TicketError::Store {
+        tracker: kind,
+        reason,
+    })
 }
 
 /// Whether a token is kept for `host`, from the environment or the store. A store that cannot be read counts as
 /// none.
-pub fn has(host: &str, env: Option<String>, store: &dyn Store) -> bool {
-    resolve(host, env, store).is_ok()
+pub fn has(kind: TrackerKind, host: &str, env: Option<String>, store: &dyn Store) -> bool {
+    resolve(kind, host, env, store).is_ok()
 }
 
 /// Reads a token a host pipes in: the first line of `input`, trimmed.
@@ -113,33 +136,34 @@ pub(crate) mod tests {
     }
 
     const HOST: &str = "https://acme.atlassian.net";
+    const J: TrackerKind = TrackerKind::Jira;
 
     #[test]
     #[allow(non_snake_case)]
     fn the_token_comes_from_the_environment_before_the_store__2026_12_10_jira_tickets_r7_3() {
         let store = Memory::default();
-        save(HOST, "from-store", &store).unwrap();
+        save(J, HOST, "from-store", &store).unwrap();
         assert_eq!(
-            resolve(HOST, Some("from-env".into()), &store).unwrap(),
+            resolve(J, HOST, Some("from-env".into()), &store).unwrap(),
             "from-env"
         );
         assert_eq!(
-            resolve(HOST, Some(" ".into()), &store).unwrap(),
+            resolve(J, HOST, Some(" ".into()), &store).unwrap(),
             "from-store"
         );
-        assert_eq!(resolve(HOST, None, &store).unwrap(), "from-store");
+        assert_eq!(resolve(J, HOST, None, &store).unwrap(), "from-store");
     }
 
     #[test]
     fn no_token_is_a_plain_error() {
-        let err = resolve(HOST, None, &Memory::default()).unwrap_err();
+        let err = resolve(J, HOST, None, &Memory::default()).unwrap_err();
         assert!(err
             .to_string()
             .contains("no Jira token is saved for https://acme.atlassian.net"));
         let store = Memory::default();
-        save(HOST, "t", &store).unwrap();
-        save(HOST, "", &store).unwrap();
-        assert!(!has(HOST, None, &store));
+        save(J, HOST, "t", &store).unwrap();
+        save(J, HOST, "", &store).unwrap();
+        assert!(!has(J, HOST, None, &store));
     }
 
     #[test]
@@ -148,7 +172,7 @@ pub(crate) mod tests {
     {
         let store = Memory::default();
         let token = read_piped("t0k\n".as_bytes()).unwrap();
-        save(HOST, &token, &store).unwrap();
+        save(J, HOST, &token, &store).unwrap();
         assert_eq!(
             store
                 .0
@@ -156,6 +180,39 @@ pub(crate) mod tests {
                 .get("jira:https://acme.atlassian.net")
                 .map(String::as_str),
             Some("t0k")
+        );
+    }
+
+    #[test]
+    #[allow(non_snake_case)]
+    fn the_github_token_comes_from_its_own_variable_before_the_store__2026_12_11_github_project_tickets_r4_1(
+    ) {
+        let g = TrackerKind::GitHub;
+        let store = Memory::default();
+        save(g, "https://github.com", "from-store", &store).unwrap();
+        assert_eq!(
+            store
+                .0
+                .borrow()
+                .get("github:https://github.com")
+                .map(String::as_str),
+            Some("from-store")
+        );
+        assert_eq!(
+            resolve(g, "https://github.com", Some("from-env".into()), &store).unwrap(),
+            "from-env"
+        );
+        assert_eq!(
+            resolve(g, "https://github.com", None, &store).unwrap(),
+            "from-store"
+        );
+        // A Jira token for the same address is a different entry.
+        assert!(!has(J, "https://github.com", None, &store));
+        assert_eq!(g.token_env(), "KATA_GITHUB_TOKEN");
+        let err = resolve(g, "https://ghe.acme.test", None, &store).unwrap_err();
+        assert_eq!(
+            err.to_string(),
+            "no GitHub token is saved for https://ghe.acme.test: add one in Settings, or set KATA_GITHUB_TOKEN"
         );
     }
 }

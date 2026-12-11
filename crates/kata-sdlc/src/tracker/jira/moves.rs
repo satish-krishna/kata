@@ -1,4 +1,4 @@
-//! Which fields a move fills: a `jira.json` default goes in only when the chosen transition's screen accepts the
+//! Which fields a move fills: a `tracker.json` default goes in only when the chosen transition's screen accepts the
 //! field and the ticket has no value for it. A default never overwrites.
 
 use serde_json::{Map, Value};

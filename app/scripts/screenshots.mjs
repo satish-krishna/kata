@@ -212,14 +212,38 @@ async function capture(base) {
   await cp.locator("[data-moves] [data-move]").first().waitFor();
   await changeShot(cp, "jira-move");
   await cp.locator("[data-new-change]").first().click();
-  await cp.getByLabel("Jira ticket").fill("SHOP-7");
+  await cp.getByLabel("Ticket", { exact: true }).fill("SHOP-7");
   await cp.locator("[data-look-up-ticket]").click();
   await cp.locator("[data-ticket-preview]").waitFor();
   await cp.getByLabel("What the change is for").fill("Only orders from the last 90 days for now.");
   await changeShot(cp, "jira-new-change");
-  await cp.locator("[data-jira-settings]").click();
+  await cp.locator("[data-ticket-settings]").click();
   await cp.getByRole("dialog").waitFor();
   await changeShot(cp, "jira-settings");
+
+  // The same system switched to a GitHub project: the README's GitHub table.
+  await cp.locator("[data-tracker-github]").click();
+  await cp.locator("[data-github-owner]").fill("acme");
+  await cp.locator("[data-github-number]").fill("3");
+  await cp.locator("[data-github-repository]").fill("acme/shop");
+  await cp.getByLabel("Token for shop").fill("ghp_example");
+  await changeShot(cp, "github-settings");
+  await cp.locator("[data-ticket-save]").click();
+  await cp.getByRole("dialog").waitFor({ state: "detached" });
+  await cp.getByLabel("Read the repository again").click();
+  await cp.getByLabel("Open change Greet visitors by name").click();
+  await cp.locator("[data-ticket]", { hasText: "acme/shop#12" }).waitFor();
+  await cp.getByText("Saved the ticket settings").waitFor({ state: "detached", timeout: 15_000 });
+  await changeShot(cp, "github-ticket");
+  await cp.locator("[data-move-ticket]").click();
+  await cp.locator("[data-moves] [data-move]").first().waitFor();
+  await changeShot(cp, "github-move");
+  await cp.locator("[data-new-change]").first().click();
+  await cp.getByLabel("Ticket", { exact: true }).fill("#7");
+  await cp.locator("[data-look-up-ticket]").click();
+  await cp.locator("[data-ticket-preview]").waitFor();
+  await cp.getByLabel("What the change is for").fill("Only orders from the last 90 days for now.");
+  await changeShot(cp, "github-new-change");
   await cp.close();
 
   const empty = await browser.newPage({ viewport: VIEWPORT, deviceScaleFactor: SCALE });
