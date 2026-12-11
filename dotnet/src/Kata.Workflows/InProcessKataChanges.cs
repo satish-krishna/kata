@@ -294,19 +294,19 @@ public sealed class InProcessKataChanges : IKataChanges
     }
 
     /// <summary>
-    /// Passes the engineer's Jira switch and email to <c>kata</c> as <c>KATA_JIRA_ENABLED</c> and
+    /// Passes the engineer's tickets switch and Jira email to <c>kata</c> as <c>KATA_TICKETS_ENABLED</c> and
     /// <c>KATA_JIRA_EMAIL</c>. No token: the binary reads it from the credential store.
     /// </summary>
-    internal static void SetJira(ProcessStartInfo startInfo, KataTicketAccess tickets)
+    internal static void SetTickets(ProcessStartInfo startInfo, KataTicketAccess tickets)
     {
-        startInfo.Environment["KATA_JIRA_ENABLED"] = jira.Enabled ? "1" : "0";
-        if (string.IsNullOrWhiteSpace(jira.Email))
+        startInfo.Environment["KATA_TICKETS_ENABLED"] = tickets.Enabled ? "1" : "0";
+        if (string.IsNullOrWhiteSpace(tickets.JiraEmail))
         {
             startInfo.Environment.Remove("KATA_JIRA_EMAIL");
         }
         else
         {
-            startInfo.Environment["KATA_JIRA_EMAIL"] = jira.Email;
+            startInfo.Environment["KATA_JIRA_EMAIL"] = tickets.JiraEmail;
         }
     }
 
