@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "product": {
+    "name": "Kata Workbench",
+    "shortName": "Kata",
+    "tagline": "Compose a run-spec, launch it, watch it."
+  },
+  "assets": {
+    "logoMark": "mark.svg",
+    "favicon": "favicon.svg"
+  },
+  "typography": {
+    "sans": "IBM Plex Sans",
+    "mono": "IBM Plex Mono"
+  },
+  "shape": {
+    "radius": "5px"
+  },
+  "themes": {
+    "light": {
+      "background": "#f5f1ea",
+      "foreground": "#1b1916",
+      "card": "#fbf8f3",
+      "card-foreground": "#1b1916",
+      "popover": "#fbf8f3",
+      "popover-foreground": "#1b1916",
+      "primary": "#145e8c",
+      "primary-foreground": "#ffffff",
+      "secondary": "#ede7de",
+      "secondary-foreground": "#1b1916",
+      "muted": "#ede7de",
+      "muted-foreground": "#5a5249",
+      "accent": "#e6dfd3",
+      "accent-foreground": "#1b1916",
+      "destructive": "#b4232f",
+      "destructive-foreground": "#ffffff",
+      "border": "#d7d0c6",
+      "input": "#d7d0c6",
+      "ring": "#1577bc",
+      "success": "#2f7d4f",
+      "success-foreground": "#ffffff",
+      "warning": "#8a5a12",
+      "warning-foreground": "#ffffff",
+      "info": "#145e8c",
+      "info-foreground": "#ffffff",
+      "sidebar": "#ede7de",
+      "sidebar-foreground": "#1b1916",
+      "sidebar-primary": "#145e8c",
+      "sidebar-primary-foreground": "#ffffff",
+      "sidebar-accent": "#e0d8cb",
+      "sidebar-accent-foreground": "#1b1916",
+      "sidebar-muted": "#5a5249",
+      "sidebar-muted-foreground": "#5a5249",
+      "sidebar-border": "#d7d0c6",
+      "sidebar-ring": "#1577bc"
+    },
+    "dark": {
+      "background": "#0c0b0a",
+      "foreground": "#ede7de",
+      "card": "#1b1916",
+      "card-foreground": "#ede7de",
+      "popover": "#1b1916",
+      "popover-foreground": "#ede7de",
+      "primary": "#1e92d8",
+      "primary-foreground": "#07121f",
+      "secondary": "#1b1916",
+      "secondary-foreground": "#ede7de",
+      "muted": "#211e1a",
+      "muted-foreground": "#b3aba0",
+      "accent": "#26221d",
+      "accent-foreground": "#ede7de",
+      "destructive": "#f04458",
+      "destructive-foreground": "#0c0b0a",
+      "border": "#38332d",
+      "input": "#38332d",
+      "ring": "#3fa7e6",
+      "success": "#4fb477",
+      "success-foreground": "#0c0b0a",
+      "warning": "#e2a03f",
+      "warning-foreground": "#0c0b0a",
+      "info": "#74c0ec",
+      "info-foreground": "#0c0b0a",
+      "sidebar": "#121110",
+      "sidebar-foreground": "#ede7de",
+      "sidebar-primary": "#1e92d8",
+      "sidebar-primary-foreground": "#07121f",
+      "sidebar-accent": "#26221d",
+      "sidebar-accent-foreground": "#ede7de",
+      "sidebar-muted": "#b3aba0",
+      "sidebar-muted-foreground": "#b3aba0",
+      "sidebar-border": "#2e2a24",
+      "sidebar-ring": "#3fa7e6"
+    }
+  },
+  "defaultTheme": "dark",
+  "terms": {
+    "run": "Run"
+  }
+}

@@ -2227,6 +2227,7 @@ dependencies = [
 name = "kata-app"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "kata-core",
  "kata-sdlc",
  "serde",

@@ -1,3 +1,4 @@
+mod brand;
 mod changes;
 mod close_guard;
 mod history;
@@ -269,6 +270,36 @@ fn app_versions(app: tauri::AppHandle) -> versions::Versions {
         cfg!(debug_assertions),
         versions::find_hoshin(None),
     )
+}
+
+/// The brand the Workbench runs under, or every problem with its bundle. The window takes the brand's
+/// name as its title and the theme for its frame.
+#[tauri::command(async)]
+fn get_brand(app: AppHandle) -> brand::BrandLoad {
+    let load = brand::current();
+    if let (brand::BrandLoad::Ready { brand }, Some(window)) =
+        (&load, app.get_webview_window("main"))
+    {
+        let _ = window.set_title(&brand.name);
+        let _ = window.set_theme(Some(window_theme(brand.theme)));
+    }
+    load
+}
+
+/// Show and remember the theme the engineer picked.
+#[tauri::command]
+fn set_theme(app: AppHandle, theme: brand::Theme) -> Result<(), String> {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.set_theme(Some(window_theme(theme)));
+    }
+    brand::save_theme(theme)
+}
+
+fn window_theme(theme: brand::Theme) -> tauri::Theme {
+    match theme {
+        brand::Theme::Light => tauri::Theme::Light,
+        brand::Theme::Dark => tauri::Theme::Dark,
+    }
 }
 
 /// Relay a non-JSON stdout/stderr line as a warn-level log event.
@@ -600,6 +631,8 @@ pub fn run() {
             changes::ticket_save_token,
             catalog,
             app_versions,
+            get_brand,
+            set_theme,
             load_spec,
             save_spec,
             validate_spec,

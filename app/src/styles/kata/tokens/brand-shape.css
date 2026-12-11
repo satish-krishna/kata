@@ -1,0 +1,20 @@
+/* ============================================================
+   KATA · BRAND TYPE AND SHAPE (Workbench only)
+   The brand's fonts and corner radius, over the literal values in
+   typography.css and spacing.css. Imported after both. The runner
+   package does not read this file: in a host, the fonts and radii
+   are the host's (see package/theme.css).
+   The scale keeps the design system's ratios around the brand's
+   radius, which is the inputs-and-buttons step (--radius-sm); the
+   built-in brand's 5px gives 3 / 5 / 7 / 10 / 14px.
+   ============================================================ */
+:root {
+  --font-sans: var(--brand-font-sans);
+  --font-mono: var(--brand-font-mono);
+
+  --radius-xs: calc(var(--brand-radius) * 0.6);
+  --radius-sm: var(--brand-radius);
+  --radius-md: calc(var(--brand-radius) * 1.4);
+  --radius-lg: calc(var(--brand-radius) * 2);
+  --radius-xl: calc(var(--brand-radius) * 2.8);
+}

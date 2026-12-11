@@ -1,6 +1,6 @@
 <div class="wb">
   <header class="wb-toolbar">
-    <div class="wb-brand"><span class="wb-seal">型</span></div>
+    <div class="wb-brand"><span class="wb-seal" aria-hidden="true"></span></div>
     <div class="wb-sep"></div>
     <span class="wb-title">Library</span>
     <div class="wb-toolbar__spacer"></div>
@@ -167,6 +167,7 @@
     </span>
     <div class="wb-statusbar__spacer"></div>
     <span class="wb-statusbar__item"><ng-icon name="lucideFolder" size="13" /> ~/.kata/runs</span>
+    <app-theme-toggle [theme]="vm.theme()" (toggle)="vm.toggleTheme()" />
     <app-version-line [versions]="vm.versions()" (copy)="vm.copyVersions()" />
   </footer>
 </div>

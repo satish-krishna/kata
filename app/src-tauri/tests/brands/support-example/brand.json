@@ -1,0 +1,162 @@
+{
+  "schemaVersion": 1,
+  "product": {
+    "name": "Harbor Support Desk",
+    "shortName": "Harbor",
+    "tagline": "Sample brand: a customer support Dojo under its own name."
+  },
+  "assets": {
+    "logoMark": "mark.svg",
+    "favicon": "favicon.svg"
+  },
+  "typography": {
+    "sans": "Helvetica Neue",
+    "mono": "Menlo"
+  },
+  "shape": {
+    "radius": "0.75rem"
+  },
+  "themes": {
+    "light": {
+      "background": "#f7f9fa",
+      "foreground": "#12202b",
+      "card": "#ffffff",
+      "card-foreground": "#12202b",
+      "popover": "#ffffff",
+      "popover-foreground": "#12202b",
+      "primary": "#0f6b66",
+      "primary-foreground": "#ffffff",
+      "secondary": "#e8eef1",
+      "secondary-foreground": "#12202b",
+      "muted": "#e8eef1",
+      "muted-foreground": "#4a5a66",
+      "accent": "#dde7ec",
+      "accent-foreground": "#12202b",
+      "destructive": "#b42318",
+      "destructive-foreground": "#ffffff",
+      "border": "#d3dde3",
+      "input": "#d3dde3",
+      "ring": "#0f6b66",
+      "success": "#1f7a45",
+      "success-foreground": "#ffffff",
+      "warning": "#8f5b0b",
+      "warning-foreground": "#ffffff",
+      "info": "#1d5fa8",
+      "info-foreground": "#ffffff",
+      "sidebar": "#12202b",
+      "sidebar-foreground": "#e8eef1",
+      "sidebar-primary": "#5cc6be",
+      "sidebar-primary-foreground": "#0b1620",
+      "sidebar-accent": "#1e3240",
+      "sidebar-accent-foreground": "#e8eef1",
+      "sidebar-muted": "#a9bac6",
+      "sidebar-muted-foreground": "#a9bac6",
+      "sidebar-border": "#1e3240",
+      "sidebar-ring": "#5cc6be"
+    },
+    "dark": {
+      "background": "#0b1620",
+      "foreground": "#e8eef1",
+      "card": "#12202b",
+      "card-foreground": "#e8eef1",
+      "popover": "#12202b",
+      "popover-foreground": "#e8eef1",
+      "primary": "#5cc6be",
+      "primary-foreground": "#0b1620",
+      "secondary": "#1e3240",
+      "secondary-foreground": "#e8eef1",
+      "muted": "#1e3240",
+      "muted-foreground": "#a9bac6",
+      "accent": "#1e3240",
+      "accent-foreground": "#e8eef1",
+      "destructive": "#f97066",
+      "destructive-foreground": "#0b1620",
+      "border": "#24394a",
+      "input": "#24394a",
+      "ring": "#5cc6be",
+      "success": "#47c58a",
+      "success-foreground": "#0b1620",
+      "warning": "#f0b44c",
+      "warning-foreground": "#0b1620",
+      "info": "#7cb4f0",
+      "info-foreground": "#0b1620",
+      "sidebar": "#081019",
+      "sidebar-foreground": "#e8eef1",
+      "sidebar-primary": "#5cc6be",
+      "sidebar-primary-foreground": "#0b1620",
+      "sidebar-accent": "#1e3240",
+      "sidebar-accent-foreground": "#e8eef1",
+      "sidebar-muted": "#a9bac6",
+      "sidebar-muted-foreground": "#a9bac6",
+      "sidebar-border": "#1e3240",
+      "sidebar-ring": "#5cc6be"
+    }
+  },
+  "defaultTheme": "light",
+  "modules": {
+    "home": {
+      "label": "Overview",
+      "description": "Open requests, reviews waiting on you, and recent jobs.",
+      "icon": "icon:house"
+    },
+    "catalog": {
+      "label": "Assistants",
+      "description": "The support assistants this desk can run.",
+      "icon": "icon:bot"
+    },
+    "knowledge": {
+      "label": "Knowledge base",
+      "description": "The articles and policies assistants read before they draft.",
+      "icon": "icon:book-open"
+    },
+    "workflows": {
+      "label": "Playbooks",
+      "description": "The steps a request goes through, with a review at each save.",
+      "icon": "icon:workflow"
+    },
+    "statecharts": {
+      "label": "Lifecycles",
+      "description": "Author and validate the lifecycle states and rules for support cases.",
+      "icon": "icon:git-branch"
+    },
+    "entities": {
+      "label": "Records",
+      "description": "Active case lifecycles, child items, and transition history.",
+      "icon": "icon:boxes"
+    },
+    "runs": {
+      "label": "Jobs",
+      "description": "Every assistant job and what it did.",
+      "icon": "icon:play"
+    },
+    "code": {
+      "label": "Code",
+      "description": "Not used by a support desk.",
+      "icon": "icon:code-xml"
+    },
+    "requests": {
+      "label": "Requests",
+      "description": "Customer requests with a drafted reply for a person to approve.",
+      "icon": "icon:inbox"
+    },
+    "gate": {
+      "label": "Reviews",
+      "description": "Every drafted reply and change waits here for a reviewer.",
+      "icon": "icon:shield-check"
+    }
+  },
+  "groups": {
+    "daily": {
+      "label": "Every day"
+    },
+    "setup": {
+      "label": "Configure"
+    }
+  },
+  "terms": {
+    "gate": "Review",
+    "run": "Job",
+    "approver": "Reviewer",
+    "flavor": "Support"
+  }
+}

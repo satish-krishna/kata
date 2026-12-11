@@ -31,6 +31,30 @@ The Workbench is a desktop app — Layout A: compose the run-spec on the left, o
 
 Before any run starts, Run opens a preview of what the run will start with: its settings and where each came from, the safety rules, the names of the environment variables it will see, and the hooks, skills, plugins, instructions and tool servers it would load, with a switch on each one that can be left out. After the run, the Observe pane shows what the run was actually given.
 
+## Branding the Workbench
+
+The Workbench takes its name, mark, fonts, corner radius and colours from a brand bundle, the same `brand.json` Dojo reads, so one folder brands both. Kata's sumi-ink look is just the built-in bundle (`app/src-tauri/brand/kata/`), and every brand has a light and a dark theme; the sun or moon in the status bar switches between them and the Workbench remembers the choice.
+
+| Built-in brand, dark | Built-in brand, light |
+| --- | --- |
+| ![Kata, dark](docs/images/branding-kata-dark.png) | ![Kata, light](docs/images/branding-kata-light.png) |
+| **Dojo's sample Harbor brand, light** | **Harbor, dark** |
+| ![Harbor, light](docs/images/branding-harbor-light.png) | ![Harbor, dark](docs/images/branding-harbor-dark.png) |
+
+To brand it, put a bundle folder where the Workbench looks, first match wins:
+
+1. the folder named by the `KATA_BRAND` environment variable;
+2. `~/.kata/brand/` (or `$KATA_HOME/brand/`);
+3. otherwise the built-in Kata brand.
+
+A bundle is `brand.json` plus the files it names. The Workbench uses `product` (`name` becomes the window title), `assets.logoMark` (the seal in the toolbar) and `assets.favicon`, `typography` (`sans`, `mono`, and an optional `stylesheet` of `@font-face` rules whose font files are inlined), `shape.radius`, all 35 colour tokens for both `themes.light` and `themes.dark`, and `defaultTheme`. Dojo's `modules`, `groups` and `terms` are accepted and ignored, so a Dojo deployment folder works unchanged; see Dojo's `docs/white-labelling.md` for the full shape.
+
+The bundle is checked the way Dojo checks it: every colour is six-digit hex, every file stays inside the folder, and text pairs clear WCAG AA 4.5:1 and the focus ring 3:1 in both themes. A bundle that fails is never half-applied: the Workbench opens on a page listing every problem, and runs nothing until the bundle is fixed or moved away.
+
+![A refused brand bundle](docs/images/branding-problem.png)
+
+The installer, the app icon and the `kata` command keep Kata's name. In Dojo, the run screens (`@satish-krishna/kata-runner`) already take their colours, fonts and radius from Dojo's own brand.
+
 ## AI-SDLC mode
 
 The same app has a second mode for taking a change from an idea to a pull request in one git repository with the `hoshin` plugin, which Kata ships and loads into every run: the repository's `intent/` folder holds each system's knowledge base and every change's intent, spec, plan, build log and review. Kata reads those files itself, decides where each change stands and what it offers next, and starts the plugin's skills through the same `kata run` path. Pick the mode on first launch and switch any time from the toolbar.

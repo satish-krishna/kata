@@ -27,7 +27,8 @@
   border-bottom: 1px solid var(--border-default);
 }
 .wb-brand { display: flex; align-items: center; gap: var(--space-3); flex: none; }
-.wb-seal { width: 26px; height: 26px; border-radius: var(--radius-xs); background: var(--accent); display: flex; align-items: center; justify-content: center; font-family: var(--font-seal); font-size: var(--text-lg); color: var(--text-primary); line-height: 1; }
+/* The brand's mark, from --brand-mark (tokens/brand.css, or the active brand). Decorative: the window title names the product. */
+.wb-seal { width: 26px; height: 26px; flex: none; border-radius: var(--radius-xs); background-image: var(--brand-mark); background-position: center; background-size: contain; background-repeat: no-repeat; }
 .wb-spec { display: flex; align-items: center; gap: var(--space-3); flex: none; }
 .wb-specname { background: transparent; border: 1px solid transparent; border-radius: var(--radius-sm); height: 28px; padding: 0 var(--space-3); font: var(--weight-semibold) var(--text-md)/1 var(--font-sans); color: var(--text-primary); width: 240px; }
 .wb-specname:hover { background: var(--surface-card); }
@@ -294,6 +295,17 @@
 .k-shell__page > router-outlet { display: contents; }
 .wb-statusbar__version { color: var(--text-muted); cursor: pointer; }
 .wb-statusbar__version:hover { color: var(--text-secondary); }
+.wb-statusbar__theme { color: var(--text-muted); cursor: pointer; }
+.wb-statusbar__theme:hover { color: var(--text-secondary); }
+
+/* The page shown in place of the screens when the brand bundle was refused. */
+.k-brandproblem { display: grid; place-items: center; height: 100%; min-height: 0; background: var(--surface-app); color: var(--text-primary); padding: var(--space-6); }
+.k-brandproblem__panel { display: grid; gap: var(--space-4); width: min(100%, 44rem); padding: var(--space-6); background: var(--surface-panel); border: 1px solid var(--error-border); border-radius: var(--radius-md); box-shadow: var(--shadow-md); }
+.k-brandproblem__heading { font: var(--weight-semibold) var(--text-lg)/1.2 var(--font-sans); margin: 0; }
+.k-brandproblem__body { margin: 0; color: var(--text-secondary); }
+.k-brandproblem__body code { font-family: var(--font-mono); }
+.k-brandproblem__source { overflow-wrap: anywhere; }
+.k-brandproblem__issues { display: grid; gap: var(--space-2); margin: 0; padding-left: var(--space-5); font: var(--font-code-sm); color: var(--error-text); }
 
 /* The stage cell of the changes table: the stage text and its button wrap instead of touching or overlapping. */
 

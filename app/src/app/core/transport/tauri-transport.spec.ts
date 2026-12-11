@@ -53,6 +53,8 @@ const rows: Row[] = [
   ['sdlcCloseAnswer', (t) => t.sdlcCloseAnswer(true), 'sdlc_close_answer', { confirm: true }],
   ['zoom', (t) => t.zoom('in'), 'zoom', { step: 'in' }],
   ['appVersions', (t) => t.appVersions(), 'app_versions', undefined],
+  ['brand', (t) => t.brand(), 'get_brand', undefined],
+  ['setTheme', (t) => t.setTheme('light'), 'set_theme', { theme: 'light' }],
 ];
 
 describe('TauriTransport', () => {

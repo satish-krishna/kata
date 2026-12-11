@@ -21,6 +21,9 @@ import { seedCatalog, validateLocal, previewFixture, runScriptHead, runScriptMid
 import { history, runDetailFixture, katasFixture, presetsFixture } from '../../lib/library';
 import type { ZoomStep } from '../../lib/zoom-keys';
 import { KataTransport, NO_BACKEND } from './kata-transport';
+import type { BrandLoad } from '@bindings/BrandLoad';
+import type { Theme } from '@bindings/Theme';
+import { mockBrand } from '../../lib/brand-mock';
 import type { Ticket } from '@bindings/Ticket';
 import type { TicketMove } from '@bindings/TicketMove';
 import type { TicketSettings } from '@bindings/TicketSettings';
@@ -63,6 +66,8 @@ export class MockTransport extends KataTransport {
   private nextRun = 0;
   /** The repository mode's fixture repository. */
   private readonly changes = new ChangesMock();
+  /** The theme the engineer last picked in this browser session; null until they pick one. */
+  private theme: Theme | null = null;
   private settings: Settings = { mode: 'workbench', remember: true, tickets: { enabled: true, jiraEmail: 'dev@shop.test' } };
   /** Everything each run said, in order, for a screen opened late. */
   private readonly histories = new Map<string, HistoryEntry[]>();
@@ -117,6 +122,11 @@ export class MockTransport extends KataTransport {
   /** A plain browser has no window to zoom. */
   zoom(_step: ZoomStep): Promise<number> { return Promise.resolve(1); }
   appVersions(): Promise<Versions> { return Promise.resolve(mockVersions(demoParam())); }
+  brand(): Promise<BrandLoad> { return Promise.resolve(mockBrand(demoParam(), this.theme)); }
+  setTheme(theme: Theme): Promise<void> {
+    this.theme = theme;
+    return Promise.resolve();
+  }
   copyText(text: string): Promise<void> { return navigator.clipboard.writeText(text); }
   pickDirectory(): Promise<string | null> { return Promise.resolve(null); }
   pickOpenSpec(): Promise<string | null> { return Promise.resolve(null); }
